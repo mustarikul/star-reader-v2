@@ -11,6 +11,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
@@ -20,7 +21,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -408,6 +412,155 @@ fun SettingsGearIcon(modifier: Modifier = Modifier.size(22.dp), tint: Color = Lo
                 end = Offset(c.x + dx * r * 1.48f, c.y + dy * r * 1.48f),
                 strokeWidth = stroke * 1.05f,
                 cap = StrokeCap.Round,
+            )
+        }
+    }
+}
+
+/** Animated bookmark icon with distinct pop-up+twist on add vs soft settle on remove. */
+@Composable
+fun AnimatedBookmarkIcon(
+    filled: Boolean,
+    modifier: Modifier = Modifier.size(20.dp),
+    tint: Color = LocalContentColor.current,
+) {
+    val scale = remember { androidx.compose.animation.core.Animatable(1f) }
+    val tilt = remember { androidx.compose.animation.core.Animatable(0f) }
+    val ring = remember { androidx.compose.animation.core.Animatable(0f) }
+    val first = remember { androidx.compose.runtime.mutableStateOf(true) }
+
+    androidx.compose.runtime.LaunchedEffect(filled) {
+        if (first.value) {
+            first.value = false
+            return@LaunchedEffect
+        }
+        coroutineScope {
+            if (filled) {
+                ring.snapTo(0.01f)
+                scale.snapTo(0.78f)
+                tilt.snapTo(-10f)
+                launch { scale.animateTo(1f, ExpressiveMotion.bouncy()) }
+                launch { tilt.animateTo(0f, ExpressiveMotion.spatialFast()) }
+                launch {
+                    ring.animateTo(1f, tween(420, easing = FastOutSlowInEasing))
+                    ring.snapTo(0f)
+                }
+            } else {
+                scale.snapTo(1.06f)
+                tilt.snapTo(9f)
+                launch { scale.animateTo(1f, ExpressiveMotion.effectsDefault()) }
+                launch { tilt.animateTo(0f, ExpressiveMotion.effectsDefault()) }
+            }
+        }
+    }
+
+    androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
+        if (ring.value > 0f) {
+            Canvas(Modifier.size(34.dp)) {
+                drawCircle(
+                    color = tint.copy(alpha = (1f - ring.value) * 0.55f),
+                    radius = size.minDimension * (0.28f + ring.value * 0.45f),
+                    style = Stroke(width = 2.dp.toPx()),
+                )
+            }
+        }
+        BookmarkIcon(
+            filled = filled,
+            tint = tint,
+            modifier = modifier.graphicsLayer {
+                scaleX = scale.value
+                scaleY = scale.value
+                rotationZ = tilt.value
+                translationY = if (filled && scale.value > 1.02f) -4.dp.toPx() * (scale.value - 1f) * 3f else 0f
+            },
+        )
+    }
+}
+
+/** M3 Expressive refresh pill housing morphing organic shapes + completion check state. */
+@Composable
+fun ExpressiveRefreshPill(
+    label: String,
+    refreshing: Boolean,
+    done: Boolean = false,
+    progress: (() -> Float)? = null,
+    modifier: Modifier = Modifier,
+) {
+    val bg by androidx.compose.animation.animateColorAsState(
+        targetValue = if (done) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.primaryContainer,
+        animationSpec = ExpressiveMotion.effectsDefault(),
+        label = "refreshPillBg",
+    )
+    val fg by androidx.compose.animation.animateColorAsState(
+        targetValue = if (done) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onPrimaryContainer,
+        animationSpec = ExpressiveMotion.effectsDefault(),
+        label = "refreshPillFg",
+    )
+    androidx.compose.material3.Surface(
+        modifier = modifier,
+        shape = androidx.compose.foundation.shape.CircleShape,
+        color = bg,
+        contentColor = fg,
+        shadowElevation = 8.dp,
+        tonalElevation = 4.dp,
+    ) {
+        androidx.compose.foundation.layout.Row(
+            modifier = Modifier.padding(start = 6.dp, end = 16.dp, top = 5.dp, bottom = 5.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
+        ) {
+            if (done) {
+                Canvas(Modifier.size(28.dp)) {
+                    val s = size.minDimension
+                    val path = Path().apply {
+                        moveTo(s * 0.25f, s * 0.52f)
+                        lineTo(s * 0.43f, s * 0.70f)
+                        lineTo(s * 0.76f, s * 0.34f)
+                    }
+                    drawPath(path, fg, style = Stroke(width = 2.6.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+                }
+            } else {
+                ContainedLoadingIndicator(
+                    modifier = Modifier.size(30.dp),
+                    progress = if (refreshing) null else progress,
+                    containerColor = Color.Transparent,
+                    indicatorColor = fg,
+                )
+            }
+            androidx.compose.material3.Text(
+                text = label,
+                style = MaterialTheme.typography.labelLarge,
+                color = fg,
+                maxLines = 1,
+            )
+        }
+    }
+}
+
+/** Live audio equalizer bars for the expressive Narration Studio player. */
+@Composable
+fun EqualizerBars(
+    playing: Boolean,
+    color: Color = MaterialTheme.colorScheme.primary,
+    modifier: Modifier = Modifier,
+) {
+    val infinite = rememberInfiniteTransition(label = "eq")
+    val p1 by infinite.animateFloat(0.25f, 1f, infiniteRepeatable(tween(460), RepeatMode.Reverse), label = "e1")
+    val p2 by infinite.animateFloat(0.95f, 0.28f, infiniteRepeatable(tween(380), RepeatMode.Reverse), label = "e2")
+    val p3 by infinite.animateFloat(0.35f, 0.92f, infiniteRepeatable(tween(520), RepeatMode.Reverse), label = "e3")
+    val p4 by infinite.animateFloat(0.8f, 0.25f, infiniteRepeatable(tween(410), RepeatMode.Reverse), label = "e4")
+    val bars = if (playing) listOf(p1, p2, p3, p4) else listOf(0.28f, 0.28f, 0.28f, 0.28f)
+
+    Canvas(modifier.size(width = 22.dp, height = 18.dp)) {
+        val barW = 3.dp.toPx()
+        val gap = (size.width - barW * 4) / 3f
+        bars.forEachIndexed { idx, frac ->
+            val h = size.height * frac.coerceIn(0.2f, 1f)
+            drawRoundRect(
+                color = color,
+                topLeft = Offset(idx * (barW + gap), (size.height - h) / 2f),
+                size = Size(barW, h),
+                cornerRadius = CornerRadius(barW / 2f),
             )
         }
     }

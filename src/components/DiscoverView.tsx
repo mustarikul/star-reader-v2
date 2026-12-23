@@ -19,9 +19,9 @@ export function DiscoverView({ onSelectSection }: DiscoverViewProps) {
   };
 
   return (
-    <div className="phone-scroll h-full overflow-y-auto bg-[var(--sr-surface)] px-4 pt-6 pb-28 text-[var(--sr-on-surface)]">
+    <div className="animate-tab-enter phone-scroll h-full overflow-y-auto bg-[var(--sr-surface)] px-4 pt-6 pb-28 text-[var(--sr-on-surface)]">
       <div className="mb-4 space-y-1">
-        <h1 className="font-editorial text-[34px] font-bold tracking-tight leading-none">Discover</h1>
+        <h1 className="font-display-expressive text-[36px] font-extrabold leading-none">Discover</h1>
         <p className="text-sm text-[var(--sr-on-surface-variant)]">
           Jump straight into any desk or sub-topic.
         </p>

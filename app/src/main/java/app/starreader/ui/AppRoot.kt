@@ -5,8 +5,10 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -93,12 +95,14 @@ fun AppRoot(vm: NewsViewModel, isDark: Boolean) {
             )
         }
 
-        // Slide-over immersive reader
+        // Expressive morph-up immersive reader
         AnimatedVisibility(
             visible = reader !is ReaderState.Closed,
-            enter = slideInHorizontally(ExpressiveMotion.intOffsetSpatial) { it } +
+            enter = scaleIn(initialScale = 0.92f, animationSpec = ExpressiveMotion.spatialDefault()) +
+                slideInVertically(ExpressiveMotion.intOffsetSpatial) { it / 8 } +
                 fadeIn(ExpressiveMotion.effectsDefault()),
-            exit = slideOutHorizontally(ExpressiveMotion.intOffsetSpatial) { it } +
+            exit = scaleOut(targetScale = 0.94f, animationSpec = ExpressiveMotion.spatialFast()) +
+                slideOutVertically(ExpressiveMotion.intOffsetSpatial) { it / 10 } +
                 fadeOut(ExpressiveMotion.effectsFast()),
         ) {
             val shown = if (reader !is ReaderState.Closed) reader else lastReader
@@ -107,6 +111,8 @@ fun AppRoot(vm: NewsViewModel, isDark: Boolean) {
                     state = shown,
                     fontScale = fontScale,
                     isBookmarked = shown.url in savedUrls,
+                    isDark = isDark,
+                    amoled = amoled,
                     narration = NarrationControls(
                         state = narration,
                         onListen = vm::listen,

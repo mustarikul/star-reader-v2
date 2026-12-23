@@ -354,6 +354,8 @@ export default function App() {
           article={selectedArticle}
           detail={articleDetail}
           isBookmarked={savedUrls.has(selectedArticle.url)}
+          isDark={isDark}
+          amoled={amoled}
           loading={articleLoading}
           error={articleError}
           fontScale={fontScale}

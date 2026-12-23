@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
-  Bookmark,
+  BookOpen,
   ExternalLink,
   Pause,
   Play,
@@ -12,6 +12,9 @@ import {
   X,
 } from 'lucide-react';
 import { articleTag, sourceById, type Article, type ArticleDetail } from '../data/sources';
+import { buildTonalPalette, extractSeedColor } from '../utils/dynamicColor';
+import { haptics } from '../utils/haptics';
+import { BookmarkButton } from './BookmarkButton';
 import { LoadingShape } from './LoadingShape';
 import { NewsImage } from './NewsImage';
 import { SummarySheet } from './SummarySheet';
@@ -23,6 +26,8 @@ interface ReaderViewProps {
   article: Article;
   detail: ArticleDetail | null;
   isBookmarked: boolean;
+  isDark: boolean;
+  amoled: boolean;
   loading: boolean;
   error: string | null;
   fontScale: number;
@@ -36,6 +41,8 @@ export function ReaderView({
   article,
   detail,
   isBookmarked,
+  isDark,
+  amoled,
   loading,
   error,
   fontScale,
@@ -47,14 +54,40 @@ export function ReaderView({
   const siteName = sourceById(article.source)?.name ?? 'Star Reader';
   const [toast, setToast] = useState<string | null>(null);
   const [readProgress, setReadProgress] = useState(0);
+  const [scrollTop, setScrollTop] = useState(0);
+  const [toolbarHidden, setToolbarHidden] = useState(false);
 
+  // Dynamic M3 Expressive palette extracted from the opened story's thumbnail
+  const [seedHex, setSeedHex] = useState<string | null>(null);
+  const heroUrl = detail?.imageUrl ?? article.imageUrl ?? null;
+
+  useEffect(() => {
+    let alive = true;
+    setSeedHex(null);
+    if (!heroUrl) return;
+    extractSeedColor(heroUrl).then((hex) => {
+      if (alive && hex) setSeedHex(hex);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [heroUrl]);
+
+  const dynamicStyle = useMemo(
+    () => buildTonalPalette(seedHex, isDark, amoled),
+    [seedHex, isDark, amoled],
+  );
+
+  // Summary state
   const [summaryOpen, setSummaryOpen] = useState(false);
   const [summaryLoading, setSummaryLoading] = useState(false);
   const [summaryText, setSummaryText] = useState<string | null>(null);
   const [summaryError, setSummaryError] = useState<string | null>(null);
 
+  // Narration studio state
   const [narrationStatus, setNarrationStatus] = useState<'idle' | 'playing' | 'paused'>('idle');
   const [narratedIndex, setNarratedIndex] = useState<number>(-1);
+  const [narratedPos, setNarratedPos] = useState<number>(0);
   const [rateIdx, setRateIdx] = useState<number>(1);
   const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
   const [voiceIdx, setVoiceIdx] = useState<number>(0);
@@ -64,7 +97,6 @@ export function ReaderView({
   const blockRefs = useRef<Map<number, HTMLElement>>(new Map());
   const sessionRef = useRef(0);
   const lastScrollTop = useRef(0);
-  const [toolbarHidden, setToolbarHidden] = useState(false);
 
   const showToast = useCallback((msg: string) => {
     setToast(msg);
@@ -88,10 +120,13 @@ export function ReaderView({
     if (speechSupported) window.speechSynthesis.cancel();
     setNarrationStatus('idle');
     setNarratedIndex(-1);
+    setNarratedPos(0);
   }, [speechSupported]);
 
   useEffect(() => {
     setReadProgress(0);
+    setScrollTop(0);
+    setToolbarHidden(false);
     return () => {
       sessionRef.current += 1;
       if (speechSupported) window.speechSynthesis.cancel();
@@ -104,6 +139,12 @@ export function ReaderView({
       { idx: -1, text: detail.title },
       ...detail.blocks.map((b, i) => ({ idx: i, text: b.text })),
     ];
+  }, [detail]);
+
+  const readMinutes = useMemo(() => {
+    if (!detail) return 1;
+    const words = detail.blocks.reduce((sum, b) => sum + b.text.split(/\s+/).filter(Boolean).length, 0);
+    return Math.max(1, Math.round(words / 210));
   }, [detail]);
 
   const speakFrom = useCallback(
@@ -122,6 +163,7 @@ export function ReaderView({
       window.speechSynthesis.cancel();
       const seg = segments[pos];
       setNarratedIndex(seg.idx);
+      setNarratedPos(pos);
       setNarrationStatus('playing');
       setToolbarHidden(false);
       blockRefs.current.get(seg.idx)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -144,11 +186,7 @@ export function ReaderView({
   );
 
   const handleTogglePlay = () => {
-    try {
-      navigator.vibrate?.(10);
-    } catch {
-      // Unsupported
-    }
+    haptics.toggle(narrationStatus !== 'playing');
     if (narrationStatus === 'playing') {
       sessionRef.current += 1;
       if (speechSupported) window.speechSynthesis.cancel();
@@ -160,11 +198,13 @@ export function ReaderView({
   };
 
   const handleStep = (delta: number) => {
+    haptics.segmentTick();
     const cur = Math.max(0, segments.findIndex((s) => s.idx === narratedIndex));
     speakFrom(Math.max(0, Math.min(segments.length - 1, cur + delta)));
   };
 
   const handleCycleRate = () => {
+    haptics.segmentTick();
     const next = (rateIdx + 1) % RATES.length;
     setRateIdx(next);
     if (narrationStatus === 'playing') {
@@ -174,6 +214,7 @@ export function ReaderView({
 
   const handleCycleVoice = () => {
     if (!voices.length) return;
+    haptics.segmentTick();
     const next = (voiceIdx + 1) % voices.length;
     setVoiceIdx(next);
     if (narrationStatus === 'playing') {
@@ -183,6 +224,7 @@ export function ReaderView({
 
   const fetchSummary = useCallback(async () => {
     if (!detail) return;
+    haptics.confirm();
     setSummaryOpen(true);
     setSummaryLoading(true);
     setSummaryError(null);
@@ -204,6 +246,7 @@ export function ReaderView({
   }, [detail]);
 
   const handleShare = async () => {
+    haptics.cardTap();
     const url = detail?.url ?? article.url;
     const title = detail?.title ?? article.title;
     try {
@@ -220,13 +263,14 @@ export function ReaderView({
   const handleScroll = () => {
     const el = scrollContainerRef.current;
     if (!el) return;
+    const top = el.scrollTop;
+    setScrollTop(top);
     const maxScroll = Math.max(1, el.scrollHeight - el.clientHeight);
-    setReadProgress(Math.max(0, Math.min(1, el.scrollTop / maxScroll)));
+    setReadProgress(Math.max(0, Math.min(1, top / maxScroll)));
 
     if (narrationStatus !== 'idle') return;
-    const top = el.scrollTop;
-    if (top > lastScrollTop.current + 12 && top > 80) setToolbarHidden(true);
-    else if (top < lastScrollTop.current - 6 || top < 40) setToolbarHidden(false);
+    if (top > lastScrollTop.current + 14 && top > 110) setToolbarHidden(true);
+    else if (top < lastScrollTop.current - 6 || top < 60) setToolbarHidden(false);
     lastScrollTop.current = top;
   };
 
@@ -236,321 +280,500 @@ export function ReaderView({
     return !first.startsWith(detail.standfirst.slice(0, 40));
   }, [detail]);
 
-  const metaLine = useMemo(() => {
-    if (!detail) return '';
-    return [detail.author ? `By ${detail.author}` : null, detail.published].filter(Boolean).join(' · ');
-  }, [detail]);
+  const firstBodyIdx = useMemo(
+    () => (detail ? detail.blocks.findIndex((b) => !b.heading && !b.bullet && b.text.length > 60) : -1),
+    [detail],
+  );
 
+  const bookmarkTarget: Article = detail
+    ? {
+        url: detail.url,
+        title: detail.title,
+        imageUrl: detail.imageUrl,
+        category: detail.category,
+        source: detail.source,
+        publishedAt: 0,
+      }
+    : article;
+
+  const hasHero = Boolean(heroUrl && !error);
+  const collapsed = hasHero ? scrollTop > 160 : scrollTop > 28;
+  const parallaxY = Math.min(72, scrollTop * 0.36);
   const voiceLabel = voices[voiceIdx]?.name?.split(' ').slice(0, 2).join(' ') ?? '';
   const listening = narrationStatus !== 'idle';
+  const narrationProgress = segments.length > 1 ? narratedPos / (segments.length - 1) : 0;
 
   return (
-    <div className="relative flex h-full flex-col bg-[var(--sr-surface)] text-[var(--sr-on-surface)]">
-      {/* Top App Bar + live WavyProgressBar */}
-      <header className="shrink-0 bg-[var(--sr-surface)] pb-1">
-        <div className="flex h-13 items-center justify-between gap-1 px-1.5">
-          <div className="flex min-w-0 items-center gap-0.5">
+    <div
+      style={dynamicStyle}
+      className="animate-reader-enter theme-morph relative flex h-full flex-col overflow-hidden bg-[var(--sr-surface)] text-[var(--sr-on-surface)]"
+    >
+      {/* Floating adaptive chrome bar that morphs from translucent hero buttons into a crisp tonal bar */}
+      <header
+        className={`theme-morph absolute inset-x-0 top-0 z-30 transition-all duration-300 ${
+          collapsed || !hasHero
+            ? 'bg-[var(--sr-surface-container)]/92 shadow-[0_1px_0_var(--sr-outline-variant)]/70 backdrop-blur-md'
+            : 'bg-transparent'
+        }`}
+      >
+        <div className="flex h-14 items-center justify-between gap-2 px-3">
+          <div className="flex min-w-0 items-center gap-2">
             <button
               type="button"
               onClick={() => {
+                haptics.cardTap();
                 stopNarration();
                 onBack();
               }}
               aria-label="Back to headlines"
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full hover:bg-[var(--sr-surface-high)]"
+              className={`spring-morph flex h-11 w-11 shrink-0 items-center justify-center rounded-full active:scale-90 ${
+                collapsed || !hasHero
+                  ? 'bg-[var(--sr-surface-highest)] text-[var(--sr-on-surface)]'
+                  : 'bg-black/42 text-white backdrop-blur-md hover:bg-black/58'
+              }`}
             >
               <ArrowLeft className="h-5 w-5" />
             </button>
-            <span className="truncate text-[15px] font-semibold">{siteName}</span>
-          </div>
-
-          <div className="flex shrink-0 items-center gap-0.5">
-            <button
-              type="button"
-              onClick={() => {
-                try {
-                  navigator.vibrate?.(8);
-                } catch {
-                  // Unsupported
-                }
-                onToggleBookmark(
-                  detail
-                    ? {
-                        url: detail.url,
-                        title: detail.title,
-                        imageUrl: detail.imageUrl,
-                        category: detail.category,
-                        source: detail.source,
-                        publishedAt: 0,
-                      }
-                    : article,
-                );
-              }}
-              aria-label={isBookmarked ? 'Remove bookmark' : 'Save story'}
-              className={`flex h-10 w-10 items-center justify-center rounded-full hover:bg-[var(--sr-surface-high)] ${
-                isBookmarked ? 'text-[var(--sr-primary)]' : 'text-[var(--sr-on-surface)]'
+            <div
+              className={`min-w-0 transition-all duration-300 ${
+                collapsed || !hasHero ? 'translate-y-0 opacity-100' : 'translate-y-1 opacity-0 pointer-events-none'
               }`}
             >
-              <Bookmark className={`h-[19px] w-[19px] ${isBookmarked ? 'fill-current' : ''}`} />
-            </button>
-            <button
-              type="button"
-              onClick={fetchSummary}
-              disabled={!detail}
-              aria-label="Summarise article"
-              className="flex h-10 w-10 items-center justify-center rounded-full text-[var(--sr-primary)] hover:bg-[var(--sr-surface-high)] disabled:opacity-40"
-            >
-              <Sparkles className="h-[19px] w-[19px]" />
-            </button>
+              <div className="truncate text-[13px] font-bold text-[var(--sr-on-surface)]">
+                {detail?.title ?? siteName}
+              </div>
+              <div className="truncate text-[11px] font-medium text-[var(--sr-on-surface-variant)]">
+                {siteName}
+                {detail ? ` · ${readMinutes} min read` : ''}
+              </div>
+            </div>
+          </div>
+
+          <div className="flex shrink-0 items-center gap-1.5">
+            <BookmarkButton
+              saved={isBookmarked}
+              variant={collapsed || !hasHero ? 'reader' : 'overlay'}
+              onToggle={() => onToggleBookmark(bookmarkTarget)}
+            />
             <button
               type="button"
               onClick={handleShare}
               aria-label="Share article"
-              className="flex h-10 w-10 items-center justify-center rounded-full hover:bg-[var(--sr-surface-high)]"
+              className={`spring-morph flex h-11 w-11 items-center justify-center rounded-full active:scale-90 ${
+                collapsed || !hasHero
+                  ? 'bg-[var(--sr-surface-container)] text-[var(--sr-on-surface)] hover:bg-[var(--sr-surface-highest)]'
+                  : 'bg-black/42 text-white backdrop-blur-md hover:bg-black/58'
+              }`}
             >
               <Share2 className="h-[18px] w-[18px]" />
             </button>
           </div>
         </div>
-        {detail && <WavyProgressBar progress={readProgress} />}
+
+        {/* Live Wavy Reading Progress Bar anchored beneath the morphed top bar */}
+        {detail && (collapsed || readProgress > 0.02) && (
+          <div className="px-3 pb-1.5">
+            <WavyProgressBar progress={readProgress} />
+          </div>
+        )}
       </header>
 
+      {/* Scrollable Article Experience */}
       <div
         ref={scrollContainerRef}
         onScroll={handleScroll}
-        className="phone-scroll flex-1 overflow-y-auto px-5 pt-3 pb-32"
+        className="phone-scroll flex-1 overflow-y-auto pb-36"
       >
-        {loading && (
-          <div className="flex min-h-[340px] flex-col items-center justify-center gap-4 text-center">
-            <LoadingShape />
-            <p className="font-editorial max-w-sm text-lg font-semibold leading-snug">{article.title}</p>
-          </div>
-        )}
-
-        {!loading && error && (
-          <div className="flex min-h-[340px] flex-col items-center justify-center gap-4 px-4 text-center">
-            <p className="text-base font-medium leading-relaxed">{error}</p>
-            <div className="flex flex-wrap justify-center gap-3">
-              <button
-                type="button"
-                onClick={onRetry}
-                className="rounded-full bg-[var(--sr-primary)] px-5 py-2.5 text-sm font-semibold text-[var(--sr-on-primary)]"
-              >
-                Retry
-              </button>
-              <a
-                href={article.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="rounded-full border border-[var(--sr-outline)] px-5 py-2.5 text-sm font-semibold"
-              >
-                Open in browser
-              </a>
-            </div>
-          </div>
-        )}
-
-        {!loading && !error && detail && (
-          <article className="mx-auto max-w-[65ch] space-y-4">
-            {detail.imageUrl && (
-              <NewsImage
-                url={detail.imageUrl}
-                source={detail.source}
-                alt={detail.title}
-                className="aspect-[16/10] w-full rounded-[26px]"
-              />
-            )}
-
-            <div className="text-xs font-bold text-[var(--sr-primary)]">{articleTag(detail, true)}</div>
-
-            <h1
-              ref={(el) => {
-                if (el) blockRefs.current.set(-1, el);
-              }}
-              className={`font-editorial rounded-[16px] text-[26px] leading-[1.18] font-bold transition-colors duration-200 text-balance ${
-                listening && narratedIndex === -1 ? 'bg-[var(--sr-secondary-container)] px-3 py-2 -mx-3' : ''
-              }`}
+        {/* Full-bleed Parallax Hero Artwork */}
+        {hasHero && heroUrl && (
+          <div className="relative h-[272px] w-full overflow-hidden bg-[var(--sr-primary-container)]">
+            <div
+              className="h-[120%] w-full will-change-transform"
+              style={{ transform: `translateY(${parallaxY}px)` }}
             >
-              {detail.title}
-            </h1>
-
-            {metaLine && (
-              <p className="text-xs font-medium text-[var(--sr-on-surface-variant)]">{metaLine}</p>
-            )}
-
-            {showStandfirst && (
-              <p className="font-editorial text-[16.5px] leading-relaxed italic text-[var(--sr-on-surface-variant)]">
-                {detail.standfirst}
-              </p>
-            )}
-
-            <div className="space-y-4 pt-1">
-              {detail.blocks.map((block, i) => {
-                const active = listening && narratedIndex === i;
-                const highlight = active
-                  ? 'bg-[var(--sr-secondary-container)] px-3 py-2 -mx-3 rounded-[16px]'
-                  : '';
-                const bodyStyle = { fontSize: `${17 * fontScale}px`, lineHeight: 1.68 };
-                if (block.heading) {
-                  return (
-                    <h2
-                      key={i}
-                      ref={(el) => {
-                        if (el) blockRefs.current.set(i, el);
-                      }}
-                      className={`font-editorial pt-2 text-xl font-bold leading-snug ${highlight}`}
-                    >
-                      {block.text}
-                    </h2>
-                  );
-                }
-                if (block.bullet) {
-                  return (
-                    <div
-                      key={i}
-                      ref={(el) => {
-                        if (el) blockRefs.current.set(i, el);
-                      }}
-                      className={`flex gap-3 ${highlight}`}
-                      style={bodyStyle}
-                    >
-                      <span className="font-bold text-[var(--sr-primary)]" aria-hidden="true">
-                        •
-                      </span>
-                      <p className="font-editorial flex-1">{block.text}</p>
-                    </div>
-                  );
-                }
-                return (
-                  <p
-                    key={i}
-                    ref={(el) => {
-                      if (el) blockRefs.current.set(i, el);
-                    }}
-                    className={`font-editorial ${highlight}`}
-                    style={bodyStyle}
-                  >
-                    {block.text}
-                  </p>
-                );
-              })}
+              <NewsImage
+                url={heroUrl}
+                source={article.source}
+                alt={detail?.title ?? article.title}
+                hq
+                className="h-full w-full"
+              />
             </div>
-
-            <div className="space-y-3 pt-4">
-              <a
-                href={detail.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 rounded-full bg-[var(--sr-secondary-container)] px-5 py-2.5 text-sm font-semibold text-[var(--sr-on-secondary-container)] hover:bg-[var(--sr-surface-highest)]"
-              >
-                Read on {siteName}
-                <ExternalLink className="h-4 w-4" />
-              </a>
-              <p className="text-xs leading-relaxed text-[var(--sr-on-surface-variant)]">
-                Content belongs to {siteName}. Unofficial personal reader preview.
-              </p>
+            <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/45 via-transparent to-black/52" />
+            <div className="pointer-events-none absolute inset-x-0 bottom-10 px-5">
+              <div className="inline-flex items-center gap-1.5 text-[11.5px] font-bold tracking-wide text-white/95 drop-shadow">
+                <span>{articleTag(detail ?? article, true)}</span>
+                {seedHex && (
+                  <span
+                    className="inline-block h-2 w-2 rounded-full ring-2 ring-white/80"
+                    style={{ backgroundColor: seedHex }}
+                    aria-hidden="true"
+                  />
+                )}
+              </div>
             </div>
-          </article>
+          </div>
         )}
-      </div>
 
-      {/* Floating reader toolbar -> morphs into expressive Narration Player */}
-      {!loading && detail && (
+        {/* Curved expressive article sheet overlapping the hero */}
         <div
-          className={`pointer-events-none absolute inset-x-0 bottom-4 z-30 flex justify-center px-3 transition-transform duration-200 ${
-            toolbarHidden && !listening ? 'translate-y-24' : 'translate-y-0'
+          className={`theme-morph relative bg-[var(--sr-surface)] ${
+            hasHero ? '-mt-7 rounded-t-[36px] px-5 pt-6 shadow-[0_-10px_30px_-14px_rgba(0,0,0,0.2)]' : 'px-5 pt-20'
           }`}
         >
+          {/* Loading state */}
+          {loading && (
+            <div className="flex min-h-[260px] flex-col items-center justify-center gap-5 py-10 text-center">
+              <LoadingShape size="lg" />
+              <div className="max-w-sm space-y-2">
+                <p className="font-display-expressive text-[22px] font-bold leading-snug text-balance">
+                  {article.title}
+                </p>
+                <p className="text-xs font-medium text-[var(--sr-on-surface-variant)]">
+                  Preparing your expressive reading view…
+                </p>
+              </div>
+            </div>
+          )}
+
+          {/* Error state */}
+          {!loading && error && (
+            <div className="flex min-h-[300px] flex-col items-center justify-center gap-4 px-4 py-12 text-center">
+              <div className="flex h-20 w-20 items-center justify-center rounded-[28px] bg-[var(--sr-primary-container)] text-[var(--sr-on-primary-container)]">
+                <BookOpen className="h-9 w-9" />
+              </div>
+              <p className="max-w-xs text-base font-semibold leading-relaxed">{error}</p>
+              <div className="flex flex-wrap justify-center gap-3">
+                <button
+                  type="button"
+                  onClick={onRetry}
+                  className="spring-morph rounded-full bg-[var(--sr-primary)] px-6 py-2.5 text-sm font-bold text-[var(--sr-on-primary)] active:scale-95"
+                >
+                  Retry
+                </button>
+                <a
+                  href={article.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="spring-morph rounded-full border border-[var(--sr-outline)] px-5 py-2.5 text-sm font-bold active:scale-95"
+                >
+                  Open in browser
+                </a>
+              </div>
+            </div>
+          )}
+
+          {/* Full Expressive Article Body */}
+          {!loading && !error && detail && (
+            <article className="mx-auto max-w-[65ch] space-y-5">
+              {/* Quiet metadata line above headline */}
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-bold text-[var(--sr-primary)]">
+                {!hasHero && (
+                  <>
+                    <span>{articleTag(detail, true)}</span>
+                    <span aria-hidden="true" className="opacity-45">·</span>
+                  </>
+                )}
+                <span className="tabular-nums">{readMinutes} min read</span>
+                {detail.published && (
+                  <>
+                    <span aria-hidden="true" className="opacity-45">·</span>
+                    <span className="font-semibold text-[var(--sr-on-surface-variant)]">
+                      {detail.published}
+                    </span>
+                  </>
+                )}
+              </div>
+
+              {/* Expressive Variable Display Headline */}
+              <h1
+                ref={(el) => {
+                  if (el) blockRefs.current.set(-1, el);
+                }}
+                className={`animate-pop-in font-display-expressive rounded-[20px] text-[28px] leading-[1.12] font-extrabold text-balance transition-colors duration-300 ${
+                  listening && narratedIndex === -1
+                    ? '-mx-3 bg-[var(--sr-primary-container)] px-3 py-2 text-[var(--sr-on-primary-container)]'
+                    : ''
+                }`}
+              >
+                {detail.title}
+              </h1>
+
+              {/* Author line + Quick AI Summary action row */}
+              <div className="flex flex-wrap items-center justify-between gap-3 border-y border-[var(--sr-outline-variant)]/70 py-3">
+                <div className="min-w-0 text-xs leading-snug">
+                  <div className="font-bold text-[var(--sr-on-surface)]">
+                    {detail.author ? `By ${detail.author}` : siteName}
+                  </div>
+                  <div className="text-[var(--sr-on-surface-variant)]">{siteName}</div>
+                </div>
+                <button
+                  type="button"
+                  onClick={fetchSummary}
+                  className="spring-morph inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[var(--sr-primary-container)] px-4 py-2 text-xs font-bold text-[var(--sr-on-primary-container)] active:scale-95"
+                >
+                  <Sparkles className="h-3.5 w-3.5" />
+                  Key points
+                </button>
+              </div>
+
+              {/* Standfirst / Deck */}
+              {showStandfirst && (
+                <p
+                  className="animate-pop-in font-editorial text-[18px] leading-[1.52] italic text-[var(--sr-on-surface-variant)]"
+                  style={{ animationDelay: '55ms' }}
+                >
+                  {detail.standfirst}
+                </p>
+              )}
+
+              {/* Article Paragraphs with drop cap on lead paragraph */}
+              <div className="space-y-4.5 pt-1">
+                {detail.blocks.map((block, i) => {
+                  const active = listening && narratedIndex === i;
+                  const highlight = active
+                    ? '-mx-3 rounded-[18px] bg-[var(--sr-primary-container)] px-3 py-2 text-[var(--sr-on-primary-container)]'
+                    : '';
+                  const bodyStyle = { fontSize: `${17.2 * fontScale}px`, lineHeight: 1.72 };
+
+                  if (block.heading) {
+                    return (
+                      <h2
+                        key={i}
+                        ref={(el) => {
+                          if (el) blockRefs.current.set(i, el);
+                        }}
+                        className={`font-display-expressive pt-3 text-[22px] leading-tight font-bold transition-colors duration-300 ${highlight}`}
+                      >
+                        {block.text}
+                      </h2>
+                    );
+                  }
+                  if (block.bullet) {
+                    return (
+                      <div
+                        key={i}
+                        ref={(el) => {
+                          if (el) blockRefs.current.set(i, el);
+                        }}
+                        className={`flex gap-3 transition-colors duration-300 ${highlight}`}
+                        style={bodyStyle}
+                      >
+                        <span
+                          className="mt-[0.58em] h-2 w-2 shrink-0 rounded-[3px] bg-[var(--sr-primary)]"
+                          aria-hidden="true"
+                        />
+                        <p className="font-reading flex-1">{block.text}</p>
+                      </div>
+                    );
+                  }
+                  return (
+                    <p
+                      key={i}
+                      ref={(el) => {
+                        if (el) blockRefs.current.set(i, el);
+                      }}
+                      className={`font-reading transition-colors duration-300 ${
+                        i === firstBodyIdx && !active ? 'article-dropcap' : ''
+                      } ${highlight}`}
+                      style={bodyStyle}
+                    >
+                      {block.text}
+                    </p>
+                  );
+                })}
+              </div>
+
+              {/* Expressive End-of-Story Card */}
+              <div className="theme-morph mt-6 space-y-4 rounded-[30px] bg-[var(--sr-surface-high)] p-5">
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <div className="font-display-expressive text-lg font-bold">Finished reading</div>
+                    <p className="text-xs text-[var(--sr-on-surface-variant)]">
+                      Story published by {siteName}
+                    </p>
+                  </div>
+                  <BookmarkButton
+                    saved={isBookmarked}
+                    variant="reader"
+                    onToggle={() => onToggleBookmark(bookmarkTarget)}
+                  />
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={fetchSummary}
+                    className="spring-morph inline-flex items-center gap-1.5 rounded-full bg-[var(--sr-primary)] px-4 py-2.5 text-xs font-bold text-[var(--sr-on-primary)] active:scale-95"
+                  >
+                    <Sparkles className="h-3.5 w-3.5" />
+                    Summarize story
+                  </button>
+                  <a
+                    href={detail.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="spring-morph inline-flex items-center gap-1.5 rounded-full bg-[var(--sr-surface)] px-4 py-2.5 text-xs font-bold text-[var(--sr-on-surface)] active:scale-95"
+                  >
+                    Read on {siteName}
+                    <ExternalLink className="h-3.5 w-3.5" />
+                  </a>
+                </div>
+              </div>
+            </article>
+          )}
+        </div>
+      </div>
+
+      {/* Reimagined Floating Reading Capsule -> Morphs into Expressive Narration Studio */}
+      {!loading && detail && (
+        <div
+          className={`pointer-events-none absolute inset-x-0 bottom-4 z-30 flex justify-center px-3 transition-transform duration-300 ${
+            toolbarHidden && !listening ? 'translate-y-28' : 'translate-y-0'
+          }`}
+          style={{ transitionTimingFunction: 'var(--spring-spatial)' }}
+        >
           <div
-            className={`spring-morph pointer-events-auto bg-[var(--sr-secondary-container)] text-[var(--sr-on-secondary-container)] shadow-xl ${
-              listening ? 'rounded-[30px] px-3 py-2.5' : 'rounded-full px-2 py-1.5'
+            className={`spring-morph theme-morph pointer-events-auto shadow-[0_18px_42px_-12px_rgba(0,0,0,0.34)] ring-1 ring-[var(--sr-outline-variant)]/40 backdrop-blur-md ${
+              listening
+                ? 'w-full max-w-[368px] rounded-[32px] bg-[var(--sr-surface-highest)]/96 px-4 py-3 text-[var(--sr-on-surface)]'
+                : 'rounded-full bg-[var(--sr-secondary-container)]/95 px-2 py-1.5 text-[var(--sr-on-secondary-container)]'
             }`}
           >
             {listening ? (
-              <div className="flex flex-col items-center gap-2">
-                <div className="flex items-center gap-1.5">
+              <div className="space-y-2.5">
+                {/* Equalizer + active paragraph position */}
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <div className="flex h-5 items-end gap-[3px]" aria-hidden="true">
+                      {[0, 120, 240, 80].map((delay, idx) => (
+                        <span
+                          key={idx}
+                          className={`w-[3px] rounded-full bg-[var(--sr-primary)] ${
+                            narrationStatus === 'playing' ? 'animate-eq-bar h-full' : 'h-1.5'
+                          }`}
+                          style={{ animationDelay: `${delay}ms` }}
+                        />
+                      ))}
+                    </div>
+                    <div className="min-w-0">
+                      <div className="truncate text-xs font-bold">
+                        {narrationStatus === 'playing' ? 'Listening live' : 'Paused'}
+                      </div>
+                      <div className="text-[10.5px] font-medium text-[var(--sr-on-surface-variant)] tabular-nums">
+                        Paragraph {Math.min(segments.length, narratedPos + 1)} of {segments.length}
+                      </div>
+                    </div>
+                  </div>
                   <button
                     type="button"
-                    onClick={() => handleStep(-1)}
-                    aria-label="Previous paragraph"
-                    className="flex h-10 w-10 items-center justify-center rounded-full hover:bg-black/10"
+                    onClick={() => {
+                      haptics.cardTap();
+                      stopNarration();
+                    }}
+                    aria-label="Close audio player"
+                    className="spring-morph flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--sr-surface)] text-[var(--sr-on-surface-variant)] active:scale-90"
                   >
-                    <SkipBack className="h-5 w-5" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleTogglePlay}
-                    aria-label={narrationStatus === 'playing' ? 'Pause' : 'Resume'}
-                    className={`spring-morph flex h-13 w-13 items-center justify-center bg-[var(--sr-primary)] text-[var(--sr-on-primary)] ${
-                      narrationStatus === 'playing' ? 'rounded-[16px]' : 'rounded-full'
-                    }`}
-                  >
-                    {narrationStatus === 'playing' ? (
-                      <Pause className="h-6 w-6 fill-current" />
-                    ) : (
-                      <Play className="ml-0.5 h-6 w-6 fill-current" />
-                    )}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleStep(1)}
-                    aria-label="Next paragraph"
-                    className="flex h-10 w-10 items-center justify-center rounded-full hover:bg-black/10"
-                  >
-                    <SkipForward className="h-5 w-5" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={stopNarration}
-                    aria-label="Stop listening"
-                    className="flex h-10 w-10 items-center justify-center rounded-full hover:bg-black/10"
-                  >
-                    <X className="h-5 w-5" />
+                    <X className="h-4 w-4" />
                   </button>
                 </div>
-                <div className="flex items-center gap-2">
+
+                <WavyProgressBar progress={narrationProgress} />
+
+                {/* Transport controls */}
+                <div className="flex items-center justify-between gap-2">
                   <button
                     type="button"
                     onClick={handleCycleRate}
-                    className="rounded-full bg-[var(--sr-surface)]/80 px-3 py-1 text-xs font-bold whitespace-nowrap tabular-nums"
+                    className="spring-morph rounded-full bg-[var(--sr-surface)] px-3 py-1.5 text-xs font-bold tabular-nums active:scale-95"
                   >
-                    Speed {RATES[rateIdx]}×
+                    {RATES[rateIdx]}×
                   </button>
-                  {voiceLabel && (
+
+                  <div className="flex items-center gap-1.5">
                     <button
                       type="button"
-                      onClick={handleCycleVoice}
-                      className="max-w-[140px] truncate rounded-full bg-[var(--sr-surface)]/80 px-3 py-1 text-xs font-bold whitespace-nowrap"
+                      onClick={() => handleStep(-1)}
+                      aria-label="Previous paragraph"
+                      className="spring-morph flex h-10 w-10 items-center justify-center rounded-full bg-[var(--sr-surface)] active:scale-90"
                     >
-                      {voiceLabel}
+                      <SkipBack className="h-4 w-4" />
                     </button>
-                  )}
+                    <button
+                      type="button"
+                      onClick={handleTogglePlay}
+                      aria-label={narrationStatus === 'playing' ? 'Pause' : 'Resume'}
+                      className={`spring-morph flex h-13 w-13 items-center justify-center bg-[var(--sr-primary)] text-[var(--sr-on-primary)] shadow-md active:scale-90 ${
+                        narrationStatus === 'playing' ? 'rounded-[18px]' : 'rounded-full'
+                      }`}
+                    >
+                      {narrationStatus === 'playing' ? (
+                        <Pause className="h-6 w-6 fill-current" />
+                      ) : (
+                        <Play className="ml-0.5 h-6 w-6 fill-current" />
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleStep(1)}
+                      aria-label="Next paragraph"
+                      className="spring-morph flex h-10 w-10 items-center justify-center rounded-full bg-[var(--sr-surface)] active:scale-90"
+                    >
+                      <SkipForward className="h-4 w-4" />
+                    </button>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={handleCycleVoice}
+                    disabled={!voiceLabel}
+                    className="spring-morph max-w-[78px] truncate rounded-full bg-[var(--sr-surface)] px-3 py-1.5 text-xs font-bold disabled:opacity-40 active:scale-95"
+                  >
+                    {voiceLabel || 'Voice'}
+                  </button>
                 </div>
               </div>
             ) : (
-              <div className="flex items-center gap-1">
+              <div className="flex items-center gap-0.5">
                 <button
                   type="button"
-                  onClick={() => onFontScale(Math.max(0.8, Number((fontScale - 0.1).toFixed(1))))}
-                  className="flex h-10 min-w-[40px] items-center justify-center rounded-full px-2 text-sm font-bold hover:bg-black/10"
+                  onClick={fetchSummary}
+                  aria-label="Summarize article"
+                  className="spring-morph flex h-10 w-10 items-center justify-center rounded-full bg-[var(--sr-primary-container)] text-[var(--sr-on-primary-container)] active:scale-90"
+                >
+                  <Sparkles className="h-[18px] w-[18px]" />
+                </button>
+                <div className="mx-1 h-5 w-px bg-[var(--sr-on-secondary-container)]/18" />
+                <button
+                  type="button"
+                  onClick={() => {
+                    haptics.segmentTick();
+                    onFontScale(Math.max(0.8, Number((fontScale - 0.1).toFixed(1))));
+                  }}
+                  className="spring-morph flex h-10 min-w-[38px] items-center justify-center rounded-full px-1.5 text-sm font-extrabold hover:bg-black/8 active:scale-90"
                 >
                   A−
                 </button>
-                <span className="min-w-[42px] text-center text-xs font-bold tabular-nums">
+                <span className="min-w-[40px] text-center text-xs font-extrabold tabular-nums">
                   {Math.round(fontScale * 100)}%
                 </span>
                 <button
                   type="button"
-                  onClick={() => onFontScale(Math.min(1.6, Number((fontScale + 0.1).toFixed(1))))}
-                  className="flex h-10 min-w-[40px] items-center justify-center rounded-full px-2 text-sm font-bold hover:bg-black/10"
+                  onClick={() => {
+                    haptics.segmentTick();
+                    onFontScale(Math.min(1.6, Number((fontScale + 0.1).toFixed(1))));
+                  }}
+                  className="spring-morph flex h-10 min-w-[38px] items-center justify-center rounded-full px-1.5 text-sm font-extrabold hover:bg-black/8 active:scale-90"
                 >
                   A+
                 </button>
-                <div className="mx-1 h-5 w-px bg-[var(--sr-on-secondary-container)]/20" />
+                <div className="mx-1 h-5 w-px bg-[var(--sr-on-secondary-container)]/18" />
                 <button
                   type="button"
-                  onClick={() => speakFrom(0)}
-                  className="flex h-10 items-center gap-1.5 rounded-full bg-[var(--sr-primary)] px-4 text-sm font-bold text-[var(--sr-on-primary)] whitespace-nowrap hover:opacity-95"
+                  onClick={() => {
+                    haptics.confirm();
+                    speakFrom(0);
+                  }}
+                  className="spring-morph flex h-10 items-center gap-1.5 rounded-full bg-[var(--sr-primary)] px-4 text-sm font-bold text-[var(--sr-on-primary)] whitespace-nowrap active:scale-95"
                 >
                   <Play className="h-4 w-4 fill-current" />
                   Listen
@@ -562,8 +785,8 @@ export function ReaderView({
       )}
 
       {toast && (
-        <div className="pointer-events-none absolute inset-x-0 bottom-24 z-40 flex justify-center px-4">
-          <div className="rounded-full bg-[var(--sr-on-surface)] px-4 py-2 text-xs font-semibold text-[var(--sr-surface)] shadow-md">
+        <div className="animate-pop-in pointer-events-none absolute inset-x-0 bottom-24 z-40 flex justify-center px-4">
+          <div className="rounded-full bg-[var(--sr-on-surface)] px-4 py-2 text-xs font-bold text-[var(--sr-surface)] shadow-lg">
             {toast}
           </div>
         </div>

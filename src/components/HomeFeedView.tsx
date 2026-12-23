@@ -1,15 +1,16 @@
-import { useRef, useState } from 'react';
-import { ArrowUp, Bookmark, Moon, RefreshCw, Sun } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { ArrowUp, Check, Moon, RefreshCw, Sun } from 'lucide-react';
 import {
   ALL_SECTION,
   ALL_SOURCES,
   articleTag,
-  categoryOfSection,
   formatTimeAgo,
   sourceById,
   type Article,
   type Section,
 } from '../data/sources';
+import { haptics } from '../utils/haptics';
+import { BookmarkButton } from './BookmarkButton';
 import { LoadingShape } from './LoadingShape';
 import { NewsImage } from './NewsImage';
 
@@ -42,10 +43,10 @@ const SOURCE_ITEMS = [
 ];
 
 function groupedRadius(index: number, count: number): string {
-  if (count <= 1) return 'rounded-[26px]';
-  if (index === 0) return 'rounded-t-[26px] rounded-b-[8px]';
-  if (index === count - 1) return 'rounded-t-[8px] rounded-b-[26px]';
-  return 'rounded-[8px]';
+  if (count <= 1) return 'rounded-[28px]';
+  if (index === 0) return 'rounded-t-[28px] rounded-b-[10px]';
+  if (index === count - 1) return 'rounded-t-[10px] rounded-b-[28px]';
+  return 'rounded-[10px]';
 }
 
 export function HomeFeedView({
@@ -73,54 +74,119 @@ export function HomeFeedView({
   const scrollRef = useRef<HTMLDivElement>(null);
   const [scrolled, setScrolled] = useState(false);
   const [showToTop, setShowToTop] = useState(false);
+  const [refreshJustDone, setRefreshJustDone] = useState(false);
+  const wasRefreshing = useRef(refreshing);
+
+  // Pull-to-refresh touch tracking for mobile/trackpad testing
+  const touchStartY = useRef<number | null>(null);
+  const [pullDist, setPullDist] = useState(0);
+  const crossedThreshold = useRef(false);
 
   const activeSource = sourceById(section.source);
-  const activeCategory = categoryOfSection(section);
   const showSource = section.source === ALL_SECTION.source;
   const stale = updatedAt > 0 && !loading && !refreshing && Date.now() - updatedAt > 15 * 60_000;
+
+  useEffect(() => {
+    if (wasRefreshing.current && !refreshing && !error) {
+      haptics.refreshDone();
+      setRefreshJustDone(true);
+      const t = window.setTimeout(() => setRefreshJustDone(false), 1650);
+      return () => window.clearTimeout(t);
+    }
+    wasRefreshing.current = refreshing;
+  }, [refreshing, error]);
+
+  const handleTriggerRefresh = () => {
+    haptics.confirm();
+    setRefreshJustDone(false);
+    onRefresh();
+  };
 
   const handleScroll = () => {
     const el = scrollRef.current;
     if (!el) return;
-    setScrolled(el.scrollTop > 20);
-    setShowToTop(el.scrollTop > 680);
+    setScrolled(el.scrollTop > 18);
+    setShowToTop(el.scrollTop > 640);
+  };
+
+  const onTouchStart = (e: React.TouchEvent) => {
+    if (scrollRef.current && scrollRef.current.scrollTop <= 0 && !refreshing) {
+      touchStartY.current = e.touches[0].clientY;
+      crossedThreshold.current = false;
+    } else {
+      touchStartY.current = null;
+    }
+  };
+
+  const onTouchMove = (e: React.TouchEvent) => {
+    if (touchStartY.current === null || refreshing) return;
+    const dy = e.touches[0].clientY - touchStartY.current;
+    if (dy > 0) {
+      const damped = Math.min(92, dy * 0.55);
+      setPullDist(damped);
+      if (damped >= 64 && !crossedThreshold.current) {
+        crossedThreshold.current = true;
+        haptics.segmentTick();
+      }
+    } else {
+      setPullDist(0);
+    }
+  };
+
+  const onTouchEnd = () => {
+    if (pullDist >= 64 && !refreshing) {
+      handleTriggerRefresh();
+    }
+    touchStartY.current = null;
+    setPullDist(0);
   };
 
   const lead = articles[0] ?? null;
   const rest = articles.length > 1 ? articles.slice(1) : [];
+  const showRefreshPill = refreshing || refreshJustDone || pullDist > 12;
+  const pullProgress = Math.min(1, pullDist / 64);
 
   return (
-    <div className="relative flex h-full flex-col bg-[var(--sr-surface)] text-[var(--sr-on-surface)]">
+    <div className="theme-morph relative flex h-full flex-col bg-[var(--sr-surface)] text-[var(--sr-on-surface)]">
       {/* Expressive Large Top App Bar + connected segmented source switcher */}
       <div
-        className={`shrink-0 transition-colors duration-200 ${
+        className={`theme-morph relative z-20 shrink-0 ${
           scrolled
-            ? 'bg-[var(--sr-surface-container)] shadow-[0_1px_0_var(--sr-outline-variant)]'
+            ? 'bg-[var(--sr-surface-container)]/95 shadow-[0_1px_0_var(--sr-outline-variant)] backdrop-blur-md'
             : 'bg-[var(--sr-surface)]'
         }`}
       >
         <div className="flex items-center justify-between px-4 pt-3 pb-1">
           <h1
-            className={`font-editorial font-bold tracking-tight transition-all duration-200 ${
-              scrolled ? 'text-[22px]' : 'text-[30px]'
+            className={`font-display-expressive font-extrabold transition-all duration-300 ${
+              scrolled ? 'text-[22px]' : 'text-[32px]'
             }`}
           >
             Star Reader
           </h1>
-          <div className="flex items-center gap-0.5">
+          <div className="flex items-center gap-1">
             <button
               type="button"
-              onClick={onRefresh}
+              onClick={handleTriggerRefresh}
               aria-label="Refresh headlines"
-              className="flex h-10 w-10 items-center justify-center rounded-full text-[var(--sr-on-surface-variant)] hover:bg-[var(--sr-surface-highest)]"
+              className={`spring-morph flex h-11 w-11 items-center justify-center active:scale-90 ${
+                refreshing
+                  ? 'rounded-[16px] bg-[var(--sr-primary-container)] text-[var(--sr-on-primary-container)]'
+                  : 'rounded-full text-[var(--sr-on-surface-variant)] hover:bg-[var(--sr-surface-highest)]'
+              }`}
             >
-              <RefreshCw className={`h-[18px] w-[18px] ${refreshing ? 'animate-spin' : ''}`} />
+              <RefreshCw
+                className={`h-[19px] w-[19px] transition-transform ${refreshing ? 'animate-spin' : ''}`}
+              />
             </button>
             <button
               type="button"
-              onClick={onToggleTheme}
+              onClick={() => {
+                haptics.toggle(!isDark);
+                onToggleTheme();
+              }}
               aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
-              className="flex h-10 w-10 items-center justify-center rounded-full text-[var(--sr-on-surface-variant)] hover:bg-[var(--sr-surface-highest)]"
+              className="spring-morph flex h-11 w-11 items-center justify-center rounded-full text-[var(--sr-on-surface-variant)] hover:bg-[var(--sr-surface-highest)] active:scale-90 active:rotate-12"
             >
               {isDark ? <Sun className="h-[19px] w-[19px]" /> : <Moon className="h-[19px] w-[19px]" />}
             </button>
@@ -137,17 +203,13 @@ export function HomeFeedView({
                   key={s.id}
                   type="button"
                   onClick={() => {
-                    try {
-                      navigator.vibrate?.(8);
-                    } catch {
-                      // Unsupported
-                    }
+                    haptics.segmentTick();
                     onSelectSource(s.id);
                   }}
-                  className={`spring-morph rounded-full py-2 text-[13px] font-bold whitespace-nowrap active:scale-95 ${
+                  className={`spring-morph py-2 text-[13px] font-bold whitespace-nowrap active:scale-95 ${
                     selected
-                      ? 'bg-[var(--sr-primary)] text-[var(--sr-on-primary)]'
-                      : 'text-[var(--sr-on-surface-variant)] hover:bg-[var(--sr-surface-high)]'
+                      ? 'rounded-full bg-[var(--sr-primary)] text-[var(--sr-on-primary)] shadow-sm'
+                      : 'rounded-[14px] text-[var(--sr-on-surface-variant)] hover:bg-[var(--sr-surface-high)]'
                   }`}
                 >
                   {s.label}
@@ -157,60 +219,22 @@ export function HomeFeedView({
           </div>
         </div>
 
-        {/* Active site categories */}
-        {activeSource && (
-          <div className="no-scrollbar flex items-center gap-2 overflow-x-auto px-4 py-1.5">
-            {activeSource.categories.map((cat) => {
-              const selected = activeCategory?.label === cat.label;
-              return (
-                <button
-                  key={cat.label}
-                  type="button"
-                  onClick={() => onSelectSection(cat.root)}
-                  className={`spring-morph shrink-0 rounded-full px-3.5 py-1.5 text-[12.5px] font-semibold whitespace-nowrap active:scale-95 ${
-                    selected
-                      ? 'bg-[var(--sr-secondary-container)] text-[var(--sr-on-secondary-container)]'
-                      : 'border border-[var(--sr-outline-variant)] text-[var(--sr-on-surface-variant)] hover:bg-[var(--sr-surface-high)]'
-                  }`}
-                >
-                  {cat.label}
-                </button>
-              );
-            })}
-          </div>
-        )}
-
-        {/* Sub-topics */}
-        {activeCategory && activeCategory.children.length > 0 && (
-          <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto px-4 pb-2">
+        {/* Quiet desk indicator only when navigated from Discover */}
+        {activeSource && section.path !== '/' && (
+          <div className="flex items-center justify-between px-5 pt-1 pb-2 text-xs">
+            <span className="truncate font-semibold text-[var(--sr-on-surface-variant)]">
+              {activeSource.shortName} · <strong className="text-[var(--sr-on-surface)]">{section.label}</strong>
+            </span>
             <button
               type="button"
-              onClick={() => onSelectSection(activeCategory.root)}
-              className={`spring-morph shrink-0 rounded-[12px] px-3 py-1 text-xs font-semibold whitespace-nowrap ${
-                section.path === activeCategory.root.path
-                  ? 'bg-[var(--sr-tertiary-container)] text-[var(--sr-on-tertiary-container)]'
-                  : 'border border-[var(--sr-outline-variant)] text-[var(--sr-on-surface-variant)]'
-              }`}
+              onClick={() => {
+                haptics.segmentTick();
+                onSelectSection(activeSource.categories[0].root);
+              }}
+              className="shrink-0 font-bold text-[var(--sr-primary)] hover:underline"
             >
-              {activeCategory.rootLabel ?? 'All'}
+              Clear
             </button>
-            {activeCategory.children.map((sub) => {
-              const selected = section.path === sub.path;
-              return (
-                <button
-                  key={sub.path}
-                  type="button"
-                  onClick={() => onSelectSection(sub)}
-                  className={`spring-morph shrink-0 rounded-[12px] px-3 py-1 text-xs font-semibold whitespace-nowrap ${
-                    selected
-                      ? 'bg-[var(--sr-tertiary-container)] text-[var(--sr-on-tertiary-container)]'
-                      : 'border border-[var(--sr-outline-variant)] text-[var(--sr-on-surface-variant)]'
-                  }`}
-                >
-                  {sub.label}
-                </button>
-              );
-            })}
           </div>
         )}
 
@@ -218,8 +242,11 @@ export function HomeFeedView({
         {updateBannerTag && (
           <button
             type="button"
-            onClick={onOpenUpdates}
-            className="mx-4 mb-2 flex w-[calc(100%-2rem)] items-center justify-between rounded-[18px] bg-[var(--sr-primary-container)] px-4 py-2 text-xs font-bold text-[var(--sr-on-primary-container)]"
+            onClick={() => {
+              haptics.cardTap();
+              onOpenUpdates();
+            }}
+            className="spring-morph mx-4 mb-2 flex w-[calc(100%-2rem)] items-center justify-between rounded-[20px] bg-[var(--sr-primary-container)] px-4 py-2.5 text-xs font-bold text-[var(--sr-on-primary-container)] active:scale-[0.98]"
           >
             <span>Update {updateBannerTag} available</span>
             <span className="text-[var(--sr-primary)]">View</span>
@@ -228,12 +255,12 @@ export function HomeFeedView({
 
         {/* Stale banner */}
         {stale && (
-          <div className="mx-4 mb-2 flex items-center justify-between rounded-[20px] bg-[var(--sr-tertiary-container)] px-4 py-2 text-[var(--sr-on-tertiary-container)]">
-            <span className="text-xs font-semibold">Updated {formatTimeAgo(Date.now() - updatedAt)}</span>
+          <div className="mx-4 mb-2 flex items-center justify-between rounded-[22px] bg-[var(--sr-tertiary-container)] px-4 py-2 text-[var(--sr-on-tertiary-container)]">
+            <span className="text-xs font-bold">Updated {formatTimeAgo(Date.now() - updatedAt)}</span>
             <button
               type="button"
-              onClick={onRefresh}
-              className="rounded-full bg-[var(--sr-tertiary)] px-3.5 py-1 text-xs font-semibold text-[var(--sr-on-tertiary)]"
+              onClick={handleTriggerRefresh}
+              className="spring-morph rounded-full bg-[var(--sr-tertiary)] px-3.5 py-1 text-xs font-bold text-[var(--sr-on-tertiary)] active:scale-95"
             >
               Reload
             </button>
@@ -241,34 +268,76 @@ export function HomeFeedView({
         )}
       </div>
 
+      {/* M3 Expressive Floating Refresh Pill (morphing organic polygon + completion state) */}
+      {showRefreshPill && (
+        <div
+          className="animate-pill-drop pointer-events-none absolute left-1/2 z-30"
+          style={{ top: scrolled ? 116 : 126, transform: `translate(-50%, ${Math.max(0, pullDist * 0.25)}px)` }}
+          role="status"
+          aria-live="polite"
+        >
+          <div
+            className={`spring-morph flex items-center gap-2.5 rounded-full py-1.5 pl-1.5 pr-4 shadow-[0_12px_28px_-8px_rgba(35,25,25,0.28)] ring-1 ${
+              refreshJustDone
+                ? 'bg-[var(--sr-primary)] text-[var(--sr-on-primary)] ring-transparent'
+                : 'bg-[var(--sr-primary-container)] text-[var(--sr-on-primary-container)] ring-[var(--sr-primary)]/20'
+            }`}
+          >
+            {refreshJustDone ? (
+              <div className="flex h-7 w-7 items-center justify-center rounded-full bg-white/20">
+                <Check className="h-4 w-4" strokeWidth={2.8} />
+              </div>
+            ) : (
+              <LoadingShape
+                size="sm"
+                contained={false}
+                progress={refreshing ? undefined : pullProgress}
+              />
+            )}
+            <span className="text-xs font-bold tracking-tight whitespace-nowrap">
+              {refreshJustDone
+                ? 'Fresh stories ready'
+                : refreshing
+                  ? 'Updating feed…'
+                  : pullProgress >= 1
+                    ? 'Release to refresh'
+                    : 'Pull to refresh'}
+            </span>
+          </div>
+        </div>
+      )}
+
       {/* Story list */}
       <div
         ref={scrollRef}
         onScroll={handleScroll}
+        onTouchStart={onTouchStart}
+        onTouchMove={onTouchMove}
+        onTouchEnd={onTouchEnd}
         className="phone-scroll flex-1 overflow-y-auto px-4 pt-2 pb-28"
       >
         {warning && articles.length > 0 && (
-          <div className="mb-3 rounded-[18px] bg-[var(--sr-tertiary-container)]/75 px-3.5 py-2 text-xs leading-relaxed text-[var(--sr-on-tertiary-container)]">
+          <div className="mb-3 rounded-[20px] bg-[var(--sr-tertiary-container)]/75 px-3.5 py-2 text-xs leading-relaxed text-[var(--sr-on-tertiary-container)]">
             {warning}
           </div>
         )}
 
         {loading && articles.length === 0 && (
           <div className="flex min-h-[340px] items-center justify-center">
-            <LoadingShape label="Fetching live stories…" />
+            <LoadingShape size="lg" label="Fetching live stories…" />
           </div>
         )}
 
         {!loading && articles.length === 0 && (
           <div className="flex min-h-[320px] flex-col items-center justify-center px-6 text-center">
-            <div className="mb-5 flex h-24 w-24 items-center justify-center rounded-[32px] bg-[var(--sr-primary-container)] text-[var(--sr-on-primary-container)]">
+            <div className="mb-5 flex h-24 w-24 items-center justify-center rounded-[34px] bg-[var(--sr-primary-container)] text-[var(--sr-on-primary-container)]">
               <RefreshCw className="h-9 w-9" />
             </div>
             <p className="mb-4 text-sm leading-relaxed font-medium">{error ?? 'Nothing here yet.'}</p>
             <button
               type="button"
-              onClick={onRefresh}
-              className="rounded-full bg-[var(--sr-primary)] px-6 py-2.5 text-sm font-semibold text-[var(--sr-on-primary)]"
+              onClick={handleTriggerRefresh}
+              className="spring-morph rounded-full bg-[var(--sr-primary)] px-6 py-2.5 text-sm font-bold text-[var(--sr-on-primary)] active:scale-95"
             >
               Try again
             </button>
@@ -282,14 +351,18 @@ export function HomeFeedView({
               <div
                 role="button"
                 tabIndex={0}
-                onClick={() => onOpenArticle(lead)}
+                onClick={() => {
+                  haptics.cardTap();
+                  onOpenArticle(lead);
+                }}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' || e.key === ' ') {
                     e.preventDefault();
+                    haptics.cardTap();
                     onOpenArticle(lead);
                   }
                 }}
-                className="animate-pop-in spring-morph group relative block w-full cursor-pointer overflow-hidden rounded-[34px] bg-[var(--sr-primary-container)] text-left active:scale-[0.975] active:rounded-[42px]"
+                className="animate-pop-in spring-morph group relative block w-full cursor-pointer overflow-hidden rounded-[34px] bg-[var(--sr-primary-container)] text-left active:scale-[0.97] active:rounded-[44px]"
               >
                 {lead.imageUrl ? (
                   <div className="relative aspect-[4/4.05] w-full">
@@ -298,27 +371,21 @@ export function HomeFeedView({
                       source={lead.source}
                       alt={lead.title}
                       hq
-                      className="h-full w-full"
+                      className="h-full w-full transition-transform duration-700 group-hover:scale-[1.03]"
                     />
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/88 via-black/30 to-transparent" />
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onToggleBookmark(lead);
-                      }}
-                      aria-label={savedUrls.has(lead.url) ? 'Remove bookmark' : 'Save story'}
-                      className="absolute top-3.5 right-3.5 flex h-10 w-10 items-center justify-center rounded-full bg-black/45 text-white backdrop-blur-sm hover:bg-black/60"
-                    >
-                      <Bookmark
-                        className={`h-[18px] w-[18px] ${savedUrls.has(lead.url) ? 'fill-white' : ''}`}
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/88 via-black/28 to-transparent" />
+                    <div className="absolute top-3.5 right-3.5">
+                      <BookmarkButton
+                        saved={savedUrls.has(lead.url)}
+                        variant="overlay"
+                        onToggle={() => onToggleBookmark(lead)}
                       />
-                    </button>
+                    </div>
                     <div className="absolute inset-x-0 bottom-0 p-5">
-                      <div className="mb-1.5 text-xs font-bold text-white/85">
+                      <div className="mb-1.5 text-xs font-bold text-white/88">
                         {articleTag(lead, showSource)}
                       </div>
-                      <h2 className="font-editorial line-clamp-4 text-[24px] leading-[1.16] font-bold text-white text-balance">
+                      <h2 className="font-display-expressive line-clamp-4 text-[25px] leading-[1.14] font-bold text-white text-balance">
                         {lead.title}
                       </h2>
                     </div>
@@ -327,18 +394,13 @@ export function HomeFeedView({
                   <div className="p-6 text-[var(--sr-on-primary-container)]">
                     <div className="mb-2 flex items-center justify-between gap-2">
                       <span className="text-xs font-bold opacity-85">{articleTag(lead, showSource)}</span>
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onToggleBookmark(lead);
-                        }}
-                        aria-label="Save story"
-                      >
-                        <Bookmark className={`h-4 w-4 ${savedUrls.has(lead.url) ? 'fill-current' : ''}`} />
-                      </button>
+                      <BookmarkButton
+                        saved={savedUrls.has(lead.url)}
+                        variant="card"
+                        onToggle={() => onToggleBookmark(lead)}
+                      />
                     </div>
-                    <h2 className="font-editorial text-[22px] leading-snug font-bold">{lead.title}</h2>
+                    <h2 className="font-display-expressive text-[23px] leading-snug font-bold">{lead.title}</h2>
                   </div>
                 )}
               </div>
@@ -355,14 +417,18 @@ export function HomeFeedView({
                     <div
                       role="button"
                       tabIndex={0}
-                      onClick={() => onOpenArticle(article)}
+                      onClick={() => {
+                        haptics.cardTap();
+                        onOpenArticle(article);
+                      }}
                       onKeyDown={(e) => {
                         if (e.key === 'Enter' || e.key === ' ') {
                           e.preventDefault();
+                          haptics.cardTap();
                           onOpenArticle(article);
                         }
                       }}
-                      className="animate-pop-in spring-morph relative block w-full cursor-pointer overflow-hidden rounded-[28px] bg-[var(--sr-primary-container)] text-left active:scale-[0.975]"
+                      className="animate-pop-in spring-morph group relative block w-full cursor-pointer overflow-hidden rounded-[30px] bg-[var(--sr-primary-container)] text-left active:scale-[0.97] active:rounded-[38px]"
                     >
                       <div className="relative aspect-[16/10] w-full">
                         <NewsImage
@@ -370,25 +436,21 @@ export function HomeFeedView({
                           source={article.source}
                           alt={article.title}
                           hq
-                          className="h-full w-full"
+                          className="h-full w-full transition-transform duration-700 group-hover:scale-[1.03]"
                         />
-                        <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/30 to-transparent" />
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            onToggleBookmark(article);
-                          }}
-                          aria-label={saved ? 'Remove bookmark' : 'Save story'}
-                          className="absolute top-3 right-3 flex h-9 w-9 items-center justify-center rounded-full bg-black/45 text-white backdrop-blur-sm"
-                        >
-                          <Bookmark className={`h-4 w-4 ${saved ? 'fill-white' : ''}`} />
-                        </button>
+                        <div className="absolute inset-0 bg-gradient-to-t from-black/86 via-black/28 to-transparent" />
+                        <div className="absolute top-3 right-3">
+                          <BookmarkButton
+                            saved={saved}
+                            variant="overlay"
+                            onToggle={() => onToggleBookmark(article)}
+                          />
+                        </div>
                         <div className="absolute inset-x-0 bottom-0 p-4">
                           <div className="mb-1 text-xs font-bold text-white/85">
                             {articleTag(article, showSource)}
                           </div>
-                          <h2 className="font-editorial line-clamp-3 text-[19px] leading-snug font-bold text-white">
+                          <h2 className="font-display-expressive line-clamp-3 text-[20px] leading-snug font-bold text-white">
                             {article.title}
                           </h2>
                         </div>
@@ -404,52 +466,53 @@ export function HomeFeedView({
               return (
                 <div
                   key={article.url}
-                  style={{ animationDelay: `${(i % 6) * 28}ms` }}
-                  className={`animate-pop-in spring-morph flex w-full items-center gap-3 bg-[var(--sr-surface-high)] py-3.5 pl-4 pr-3 hover:bg-[var(--sr-surface-highest)] active:scale-[0.985] ${groupedRadius(
+                  style={{ animationDelay: `${(i % 6) * 34}ms` }}
+                  className={`animate-pop-in spring-morph flex w-full items-stretch gap-2.5 bg-[var(--sr-surface-high)] py-3 pl-4 pr-2.5 hover:bg-[var(--sr-surface-highest)] active:scale-[0.98] ${groupedRadius(
                     clusterIdx,
                     clusterSize,
                   )}`}
                 >
                   <button
                     type="button"
-                    onClick={() => onOpenArticle(article)}
-                    className="min-w-0 flex-1 space-y-1.5 text-left"
+                    onClick={() => {
+                      haptics.cardTap();
+                      onOpenArticle(article);
+                    }}
+                    className="flex min-w-0 flex-1 flex-col justify-between gap-2 py-0.5 text-left"
                   >
-                    <div className="flex items-center gap-1.5">
-                      <span className="truncate text-[11px] font-bold text-[var(--sr-primary)]">
+                    <div className="space-y-1">
+                      <span className="block truncate text-[11px] font-bold text-[var(--sr-primary)]">
                         {articleTag(article, showSource)}
                       </span>
+                      <h3 className="font-editorial line-clamp-4 text-[15.5px] font-semibold leading-[1.3] text-[var(--sr-on-surface)]">
+                        {article.title}
+                      </h3>
                     </div>
-                    <h3 className="font-editorial line-clamp-4 text-[15.5px] font-semibold leading-snug text-[var(--sr-on-surface)]">
-                      {article.title}
-                    </h3>
                   </button>
 
-                  <div className="flex shrink-0 flex-col items-end gap-2">
+                  <div className="flex shrink-0 flex-col items-end justify-between gap-1.5">
                     {article.imageUrl ? (
                       <button
                         type="button"
-                        onClick={() => onOpenArticle(article)}
-                        className="relative overflow-hidden rounded-[18px]"
+                        onClick={() => {
+                          haptics.cardTap();
+                          onOpenArticle(article);
+                        }}
+                        className="spring-morph relative overflow-hidden rounded-[20px] active:scale-95"
                       >
                         <NewsImage
                           url={article.imageUrl}
                           source={article.source}
                           alt={article.title}
-                          className="h-[80px] w-[80px]"
+                          className="h-[82px] w-[82px]"
                         />
                       </button>
                     ) : null}
-                    <button
-                      type="button"
-                      onClick={() => onToggleBookmark(article)}
-                      aria-label={saved ? 'Remove bookmark' : 'Save story'}
-                      className={`flex h-7 w-7 items-center justify-center rounded-full hover:bg-black/5 dark:hover:bg-white/10 ${
-                        saved ? 'text-[var(--sr-primary)]' : 'text-[var(--sr-on-surface-variant)]/70'
-                      }`}
-                    >
-                      <Bookmark className={`h-3.5 w-3.5 ${saved ? 'fill-current' : ''}`} />
-                    </button>
+                    <BookmarkButton
+                      saved={saved}
+                      variant="card"
+                      onToggle={() => onToggleBookmark(article)}
+                    />
                   </div>
                 </div>
               );
@@ -458,14 +521,16 @@ export function HomeFeedView({
             {/* Pagination footer */}
             <div className="flex justify-center pt-5 pb-2">
               {loadingMore ? (
-                <LoadingShape />
+                <LoadingShape size="md" />
               ) : endReached ? (
-                <span className="text-sm text-[var(--sr-on-surface-variant)]">You’re all caught up</span>
+                <span className="text-sm font-medium text-[var(--sr-on-surface-variant)]">
+                  You’re all caught up
+                </span>
               ) : section.source !== 'all' ? (
                 <button
                   type="button"
                   onClick={onLoadMore}
-                  className="rounded-full px-5 py-2 text-sm font-bold text-[var(--sr-primary)] hover:bg-[var(--sr-surface-high)]"
+                  className="spring-morph rounded-full bg-[var(--sr-secondary-container)] px-5 py-2 text-sm font-bold text-[var(--sr-on-secondary-container)] active:scale-95"
                 >
                   Show more stories
                 </button>
@@ -479,9 +544,12 @@ export function HomeFeedView({
       {showToTop && (
         <button
           type="button"
-          onClick={() => scrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' })}
+          onClick={() => {
+            haptics.segmentTick();
+            scrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+          }}
           aria-label="Back to top"
-          className="spring-morph absolute right-4 bottom-20 z-20 flex h-13 w-13 items-center justify-center rounded-[18px] bg-[var(--sr-primary-container)] text-[var(--sr-on-primary-container)] shadow-lg active:scale-95 active:rounded-[28px]"
+          className="animate-pop-in spring-morph absolute right-4 bottom-20 z-20 flex h-14 w-14 items-center justify-center rounded-[20px] bg-[var(--sr-primary-container)] text-[var(--sr-on-primary-container)] shadow-lg active:scale-90 active:rounded-[30px]"
         >
           <ArrowUp className="h-6 w-6" />
         </button>

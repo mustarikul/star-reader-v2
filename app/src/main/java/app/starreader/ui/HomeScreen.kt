@@ -2,7 +2,6 @@
 
 package app.starreader.ui
 
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
@@ -15,7 +14,6 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -33,8 +31,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
@@ -47,8 +43,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -90,7 +84,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.starreader.data.Article
-import app.starreader.data.Category
 import app.starreader.data.Section
 import app.starreader.data.Sources
 import kotlinx.coroutines.coroutineScope
@@ -147,6 +140,19 @@ fun HomeScreen(
     }
     val showStale = state.updatedAt > 0L && !state.refreshing && !state.loading &&
         now - state.updatedAt > STALE_MS
+
+    val refreshDone = remember { androidx.compose.runtime.mutableStateOf(false) }
+    val wasRefreshing = remember { androidx.compose.runtime.mutableStateOf(state.refreshing) }
+
+    LaunchedEffect(state.refreshing, state.error) {
+        if (wasRefreshing.value && !state.refreshing && state.error == null) {
+            ExpressiveHaptics.refreshDone(view)
+            refreshDone.value = true
+            delay(1600)
+            refreshDone.value = false
+        }
+        wasRefreshing.value = state.refreshing
+    }
 
     LaunchedEffect(state.section) { filterBar.reset() }
 
@@ -249,7 +255,7 @@ fun HomeScreen(
                     onRefresh()
                 },
                 state = pullState,
-                indicator = { PullIndicator(pullState, state.refreshing) },
+                indicator = { PullIndicator(pullState, state.refreshing, refreshDone.value) },
                 modifier = Modifier.weight(1f).fillMaxWidth(),
             ) {
                 when {
@@ -272,7 +278,8 @@ fun HomeScreen(
                                 onOpen(it)
                             },
                             onToggleBookmark = {
-                                ExpressiveHaptics.toggle(view, it.url !in savedUrls)
+                                if (it.url in savedUrls) ExpressiveHaptics.bookmarkRemove(view)
+                                else ExpressiveHaptics.bookmarkAdd(view)
                                 onToggleBookmark(it)
                             },
                             onLoadMore = onLoadMore,
@@ -286,22 +293,35 @@ fun HomeScreen(
 }
 
 @Composable
-private fun BoxScope.PullIndicator(pullState: PullToRefreshState, refreshing: Boolean) {
+private fun BoxScope.PullIndicator(pullState: PullToRefreshState, refreshing: Boolean, done: Boolean) {
     val threshold = PullToRefreshDefaults.PositionalThreshold
+    val visible = refreshing || done || pullState.distanceFraction > 0.05f
+    if (!visible) return
+    val label = when {
+        done -> "Fresh stories ready"
+        refreshing -> "Updating feed…"
+        pullState.distanceFraction >= 1f -> "Release to refresh"
+        else -> "Pull to refresh"
+    }
     Box(
         Modifier
             .align(Alignment.TopCenter)
+            .padding(top = 8.dp)
             .graphicsLayer {
-                val f = if (refreshing) 1f else pullState.distanceFraction.coerceIn(0f, 1f)
-                translationY = f * threshold.toPx() - size.height
+                val f = if (refreshing || done) 1f else pullState.distanceFraction.coerceIn(0f, 1f)
+                translationY = (f * threshold.toPx() * 0.55f) - (1f - f) * 28.dp.toPx()
                 alpha = f
-                val s = 0.6f + 0.4f * f
+                val s = 0.78f + 0.22f * f
                 scaleX = s
                 scaleY = s
             },
     ) {
-        if (refreshing) ContainedLoadingIndicator()
-        else ContainedLoadingIndicator(progress = { pullState.distanceFraction })
+        ExpressiveRefreshPill(
+            label = label,
+            refreshing = refreshing,
+            done = done,
+            progress = { pullState.distanceFraction.coerceIn(0f, 1f) },
+        )
     }
 }
 
@@ -318,7 +338,6 @@ private fun Filters(
 ) {
     val sourceId = state.section.source
     val source = Sources.byId(sourceId)
-    val category = state.category
 
     Column {
         // Connected M3 Expressive Segmented Source Selector: All / Daily Star / TBS
@@ -358,33 +377,27 @@ private fun Filters(
             }
         }
 
-        if (source != null) {
-            LazyRow(
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+        // Quiet desk indicator only when viewing a section chosen from Discover
+        if (source != null && state.section.path != "/") {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, top = 2.dp, bottom = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                items(source.categories, key = { it.label }) { c ->
-                    val selected = c.label == category?.label
-                    FilterChip(
-                        selected = selected,
-                        onClick = { onSelect(c.root) },
-                        label = { Text(c.label) },
-                        shape = CircleShape,
-                        modifier = Modifier.bounceOnSelect(selected),
-                    )
-                }
-            }
-
-            AnimatedContent(
-                targetState = category,
-                transitionSpec = {
-                    (fadeIn(ExpressiveMotion.effectsFast()) + scaleIn(initialScale = 0.92f, animationSpec = ExpressiveMotion.spatialFast())) togetherWith
-                        fadeOut(ExpressiveMotion.effectsFast())
-                },
-                label = "subTopics",
-            ) { cat ->
-                if (cat != null && cat.children.isNotEmpty()) {
-                    SubTopicRow(cat, state.section, onSelect)
+                Text(
+                    "${source.shortName} · ${state.section.label}",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                TextButton(
+                    onClick = { onSelect(source.categories.first().root) },
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
+                    modifier = Modifier.height(30.dp),
+                ) {
+                    Text("Clear", style = MaterialTheme.typography.labelLarge)
                 }
             }
         }
@@ -420,41 +433,6 @@ private fun Filters(
             exit = shrinkVertically() + fadeOut(),
         ) {
             StaleBanner(updatedAgo, onReload)
-        }
-    }
-}
-
-@Composable
-private fun SubTopicRow(category: Category, current: Section, onSelect: (Section) -> Unit) {
-    val subColors = FilterChipDefaults.filterChipColors(
-        selectedContainerColor = MaterialTheme.colorScheme.tertiaryContainer,
-        selectedLabelColor = MaterialTheme.colorScheme.onTertiaryContainer,
-    )
-    LazyRow(
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 6.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        item(key = "root") {
-            val selected = current == category.root
-            FilterChip(
-                selected = selected,
-                onClick = { onSelect(category.root) },
-                label = { Text(category.rootLabel) },
-                shape = RoundedCornerShape(12.dp),
-                colors = subColors,
-                modifier = Modifier.bounceOnSelect(selected),
-            )
-        }
-        items(category.children, key = { it.path }) { s ->
-            val selected = current == s
-            FilterChip(
-                selected = selected,
-                onClick = { onSelect(s) },
-                label = { Text(s.label) },
-                shape = RoundedCornerShape(12.dp),
-                colors = subColors,
-                modifier = Modifier.bounceOnSelect(selected),
-            )
         }
     }
 }
@@ -677,10 +655,11 @@ private fun FeatureSpotlightCard(
                     modifier = Modifier
                         .align(Alignment.TopEnd)
                         .padding(12.dp)
-                        .clip(CircleShape)
-                        .background(Color.Black.copy(alpha = 0.42f)),
+                        .size(48.dp)
+                        .clip(if (saved) RoundedCornerShape(16.dp) else CircleShape)
+                        .background(Color.Black.copy(alpha = 0.46f)),
                 ) {
-                    BookmarkIcon(filled = saved, tint = Color.White, modifier = Modifier.size(20.dp))
+                    AnimatedBookmarkIcon(filled = saved, tint = Color.White, modifier = Modifier.size(21.dp))
                 }
                 Column(
                     Modifier.align(Alignment.BottomStart).padding(20.dp),
@@ -748,37 +727,18 @@ private fun GroupedStoryRow(
         modifier = modifier.fillMaxWidth().graphicsLayer { scaleX = scale; scaleY = scale },
     ) {
         Row(
-            Modifier.padding(start = 16.dp, end = 12.dp, top = 14.dp, bottom = 14.dp),
+            Modifier.padding(start = 16.dp, end = 10.dp, top = 12.dp, bottom = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Text(
-                        article.tag(showSource),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.primary,
-                        maxLines = 1,
-                        modifier = Modifier.weight(1f, fill = false),
-                    )
-                    Box(
-                        modifier = Modifier
-                            .size(26.dp)
-                            .clip(CircleShape)
-                            .clickable(onClick = onToggleBookmark),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        BookmarkIcon(
-                            filled = saved,
-                            modifier = Modifier.size(15.dp),
-                            tint = if (saved) MaterialTheme.colorScheme.primary
-                            else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
-                        )
-                    }
-                }
+                Text(
+                    article.tag(showSource),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
                 Text(
                     article.title,
                     style = MaterialTheme.typography.titleMedium,
@@ -786,13 +746,41 @@ private fun GroupedStoryRow(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            if (article.imageUrl != null) {
-                NewsImage(
-                    url = article.imageUrl,
-                    source = article.source,
-                    hq = false,
-                    modifier = Modifier.size(86.dp).clip(RoundedCornerShape(18.dp)),
+            Column(
+                horizontalAlignment = Alignment.End,
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                if (article.imageUrl != null) {
+                    NewsImage(
+                        url = article.imageUrl,
+                        source = article.source,
+                        hq = false,
+                        modifier = Modifier.size(84.dp).clip(RoundedCornerShape(18.dp)),
+                    )
+                }
+                val bmCorner by animateDpAsState(
+                    targetValue = if (saved) 14.dp else 24.dp,
+                    animationSpec = ExpressiveMotion.dpSpatialFast,
+                    label = "bmCorner",
                 )
+                Box(
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(RoundedCornerShape(bmCorner))
+                        .background(
+                            if (saved) MaterialTheme.colorScheme.primaryContainer
+                            else Color.Transparent,
+                        )
+                        .clickable(onClick = onToggleBookmark),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    AnimatedBookmarkIcon(
+                        filled = saved,
+                        modifier = Modifier.size(20.dp),
+                        tint = if (saved) MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.78f),
+                    )
+                }
             }
         }
     }

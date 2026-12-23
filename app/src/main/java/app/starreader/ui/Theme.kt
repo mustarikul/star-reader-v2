@@ -76,47 +76,49 @@ private val DarkColors = darkColorScheme(
     surfaceContainerHighest = Color(0xFF3C3232),
 )
 
-// Expressive editorial typography scale: bold serif headlines paired with crisp sans UI.
+// Expressive editorial typography scale: high-contrast serif display & headlines with tight tracking.
 private val StarTypography = Typography(
     displaySmall = TextStyle(
         fontFamily = FontFamily.Serif,
         fontWeight = FontWeight.Black,
-        fontSize = 36.sp,
-        lineHeight = 40.sp,
-        letterSpacing = (-0.8).sp,
+        fontSize = 38.sp,
+        lineHeight = 41.sp,
+        letterSpacing = (-1.1).sp,
     ),
     headlineLarge = TextStyle(
         fontFamily = FontFamily.Serif,
         fontWeight = FontWeight.ExtraBold,
-        fontSize = 30.sp,
+        fontSize = 31.sp,
         lineHeight = 35.sp,
-        letterSpacing = (-0.5).sp,
+        letterSpacing = (-0.7).sp,
     ),
     headlineMedium = TextStyle(
         fontFamily = FontFamily.Serif,
-        fontWeight = FontWeight.Bold,
+        fontWeight = FontWeight.ExtraBold,
         fontSize = 25.sp,
-        lineHeight = 30.sp,
-        letterSpacing = (-0.3).sp,
+        lineHeight = 29.sp,
+        letterSpacing = (-0.45).sp,
     ),
     headlineSmall = TextStyle(
         fontFamily = FontFamily.Serif,
         fontWeight = FontWeight.Bold,
-        fontSize = 21.sp,
-        lineHeight = 27.sp,
-        letterSpacing = (-0.2).sp,
+        fontSize = 21.5.sp,
+        lineHeight = 26.sp,
+        letterSpacing = (-0.3).sp,
     ),
     titleLarge = TextStyle(
         fontFamily = FontFamily.Serif,
         fontWeight = FontWeight.Bold,
-        fontSize = 19.sp,
-        lineHeight = 25.sp,
+        fontSize = 19.5.sp,
+        lineHeight = 24.sp,
+        letterSpacing = (-0.2).sp,
     ),
     titleMedium = TextStyle(
         fontFamily = FontFamily.Serif,
         fontWeight = FontWeight.SemiBold,
         fontSize = 16.5.sp,
-        lineHeight = 22.sp,
+        lineHeight = 21.5.sp,
+        letterSpacing = (-0.1).sp,
     ),
     titleSmall = TextStyle(
         fontFamily = FontFamily.SansSerif,

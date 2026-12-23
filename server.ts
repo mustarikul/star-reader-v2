@@ -551,6 +551,53 @@ app.get('/api/article', async (req: Request, res: Response) => {
   }
 });
 
+// GET /api/image-proxy?url=... — same-origin proxy for canvas dominant color extraction
+app.get('/api/image-proxy', async (req: Request, res: Response) => {
+  try {
+    const raw = String(req.query.url ?? '').trim();
+    if (!raw) {
+      res.status(400).end();
+      return;
+    }
+    let parsed: URL;
+    try {
+      parsed = new URL(raw);
+    } catch {
+      res.status(400).end();
+      return;
+    }
+    const host = parsed.hostname.toLowerCase();
+    const allowed =
+      parsed.protocol === 'https:' &&
+      (host === 'thedailystar.net' ||
+        host.endsWith('.thedailystar.net') ||
+        host === 'tbsnews.net' ||
+        host.endsWith('.tbsnews.net'));
+    if (!allowed) {
+      res.status(403).end();
+      return;
+    }
+    const upstream = await fetch(parsed.toString(), {
+      headers: { 'User-Agent': UA, Accept: 'image/avif,image/webp,image/*,*/*' },
+    });
+    if (!upstream.ok) {
+      res.status(502).end();
+      return;
+    }
+    const contentType = upstream.headers.get('content-type') ?? 'image/jpeg';
+    if (!contentType.startsWith('image/')) {
+      res.status(415).end();
+      return;
+    }
+    const buf = Buffer.from(await upstream.arrayBuffer());
+    res.setHeader('Content-Type', contentType);
+    res.setHeader('Cache-Control', 'public, max-age=3600');
+    res.send(buf);
+  } catch {
+    res.status(502).end();
+  }
+});
+
 // POST /api/summarize
 app.post('/api/summarize', async (req: Request, res: Response) => {
   try {

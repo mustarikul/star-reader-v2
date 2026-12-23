@@ -149,9 +149,10 @@ fun SavedScreen(
                             }
                             IconButton(
                                 onClick = {
-                                    ExpressiveHaptics.segmentTick(view)
+                                    ExpressiveHaptics.bookmarkRemove(view)
                                     onRemove(a.url)
                                 },
+                                modifier = Modifier.size(48.dp),
                             ) {
                                 Icon(
                                     Icons.Default.Close,
