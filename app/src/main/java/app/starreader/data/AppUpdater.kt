@@ -54,6 +54,13 @@ object AppUpdater {
         val repo = BuildConfig.GITHUB_REPO.trim()
         if (repo.isBlank() || !repo.contains('/')) return@withContext null
 
+        val info = checkViaApi(repo) ?: return@withContext null
+        val isNewer = info.versionCode > BuildConfig.VERSION_CODE ||
+            (info.versionCode == 0 && info.tagName.isNotBlank() && !info.tagName.endsWith(BuildConfig.VERSION_NAME))
+        if (isNewer) info else null
+    }
+
+    private fun checkViaApi(repo: String): ReleaseInfo? {
         val endpoint = validateHttpsUrl("https://api.github.com/repos/$repo/releases/latest")
         val conn = (endpoint.openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
@@ -64,7 +71,11 @@ object AppUpdater {
         }
         try {
             val code = conn.responseCode
-            if (code == 404) return@withContext null
+            if (code == 404) return null
+            // GitHub unauthenticated API rate limit on shared carrier IPs (LTE CGNAT) returns 403/429.
+            if (code == 403 || code == 429) {
+                return checkViaWebRedirect(repo)
+            }
             if (code !in 200..299) throw IOException("GitHub returned HTTP $code")
             val body = conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
             val json = JSONObject(body)
@@ -72,7 +83,7 @@ object AppUpdater {
             val name = json.optString("name").ifBlank { tag }
             val notes = json.optString("body").trim()
             val htmlUrl = json.optString("html_url").trim()
-            val assets = json.optJSONArray("assets") ?: return@withContext null
+            val assets = json.optJSONArray("assets") ?: return null
 
             var apkUrl = ""
             var apkName = ""
@@ -87,15 +98,14 @@ object AppUpdater {
                     break
                 }
             }
-            if (apkUrl.isBlank()) return@withContext null
-            // Verify APK download URL is on GitHub HTTPS
+            if (apkUrl.isBlank()) return null
             validateHttpsUrl(apkUrl)
 
             val remoteCode = VERSION_CODE_REGEX.find(tag)?.groupValues?.get(1)?.toIntOrNull()
                 ?: VERSION_CODE_REGEX.find(apkName.removeSuffix(".apk"))?.groupValues?.get(1)?.toIntOrNull()
                 ?: 0
 
-            val info = ReleaseInfo(
+            return ReleaseInfo(
                 tagName = tag,
                 name = name,
                 versionCode = remoteCode,
@@ -105,12 +115,69 @@ object AppUpdater {
                 apkSizeBytes = apkSize,
                 htmlUrl = htmlUrl,
             )
-            val isNewer = remoteCode > BuildConfig.VERSION_CODE ||
-                (remoteCode == 0 && tag.isNotBlank() && !tag.endsWith(BuildConfig.VERSION_NAME))
-            if (isNewer) info else null
         } finally {
             conn.disconnect()
         }
+    }
+
+    /** Fallback when api.github.com is rate-limited (403/429): uses GitHub's public web redirect. */
+    private fun checkViaWebRedirect(repo: String): ReleaseInfo? {
+        val latestUrl = validateHttpsUrl("https://github.com/$repo/releases/latest")
+        val conn = (latestUrl.openConnection() as HttpURLConnection).apply {
+            requestMethod = "GET"
+            instanceFollowRedirects = false
+            connectTimeout = 10_000
+            readTimeout = 15_000
+            setRequestProperty("User-Agent", "StarReader/${BuildConfig.VERSION_NAME}")
+        }
+        val tag = try {
+            val code = conn.responseCode
+            if (code == 404) return null
+            if (code !in 301..308) {
+                throw IOException("GitHub rate-limited this network (HTTP $code). Try again shortly.")
+            }
+            val location = conn.getHeaderField("Location").orEmpty()
+            val idx = location.indexOf("/releases/tag/")
+            if (idx < 0) return null
+            location.substring(idx + "/releases/tag/".length).substringBefore('?').substringBefore('#').trim()
+        } finally {
+            conn.disconnect()
+        }
+        if (tag.isBlank()) return null
+
+        val assetsUrl = validateHttpsUrl("https://github.com/$repo/releases/expanded_assets/$tag")
+        val aConn = (assetsUrl.openConnection() as HttpURLConnection).apply {
+            requestMethod = "GET"
+            connectTimeout = 10_000
+            readTimeout = 15_000
+            setRequestProperty("User-Agent", "StarReader/${BuildConfig.VERSION_NAME}")
+        }
+        val html = try {
+            if (aConn.responseCode !in 200..299) return null
+            aConn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+        } finally {
+            aConn.disconnect()
+        }
+
+        val apkMatch = Regex("""href="(/[^"]+/releases/download/[^"]+\.apk)"""").find(html) ?: return null
+        val path = apkMatch.groupValues[1]
+        val apkUrl = "https://github.com$path"
+        validateHttpsUrl(apkUrl)
+        val apkName = path.substringAfterLast('/')
+        val remoteCode = VERSION_CODE_REGEX.find(tag)?.groupValues?.get(1)?.toIntOrNull()
+            ?: VERSION_CODE_REGEX.find(apkName.removeSuffix(".apk"))?.groupValues?.get(1)?.toIntOrNull()
+            ?: 0
+
+        return ReleaseInfo(
+            tagName = tag,
+            name = "Star Reader $tag",
+            versionCode = remoteCode,
+            notes = "",
+            apkUrl = apkUrl,
+            apkName = apkName,
+            apkSizeBytes = 0L,
+            htmlUrl = "https://github.com/$repo/releases/tag/$tag",
+        )
     }
 
     /** Downloads the release APK to cacheDir/updates/ while reporting progress (0f..1f). */

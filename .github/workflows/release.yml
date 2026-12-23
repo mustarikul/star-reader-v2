@@ -27,26 +27,40 @@ jobs:
         with:
           gradle-version: "8.13"
 
-      - name: Prepare persistent signing key
+      - name: Compute release version code (strictly above legacy v8)
+        run: |
+          RELEASE_CODE=$(( ${{ github.run_number }} + 10 ))
+          echo "RELEASE_CODE=$RELEASE_CODE" >> "$GITHUB_ENV"
+          echo "Building versionCode=$RELEASE_CODE (versionName=2.0.$RELEASE_CODE)"
+
+      - name: Prepare persistent signing key (fail if missing)
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
-          if [ -n "$KEYSTORE_BASE64" ]; then
-            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
-            echo "KEYSTORE_PATH=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
-            echo "Signing with persistent release keystore (alias: ${KEY_ALIAS})."
-          else
-            echo "::warning::KEYSTORE_BASE64 secret not set. Falling back to debug key — set KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS, and KEY_PASSWORD for seamless upgrades across builds."
+          MISSING=""
+          [ -z "$KEYSTORE_BASE64" ]   && MISSING="$MISSING KEYSTORE_BASE64"
+          [ -z "$KEYSTORE_PASSWORD" ] && MISSING="$MISSING KEYSTORE_PASSWORD"
+          [ -z "$KEY_ALIAS" ]         && MISSING="$MISSING KEY_ALIAS"
+          [ -z "$KEY_PASSWORD" ]      && MISSING="$MISSING KEY_PASSWORD"
+          if [ -n "$MISSING" ]; then
+            echo "::error::Missing required signing secret(s):$MISSING"
+            echo "Refusing to fall back to an ephemeral debug key so every release stays upgrade-compatible."
+            echo "Set all 4 secrets on ${{ github.repository }} using your original release.jks."
+            exit 1
           fi
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+          echo "KEYSTORE_PATH=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+          echo "Signing with persistent release keystore (alias: ${KEY_ALIAS})."
 
       - name: Build signed release APK
         env:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-          APP_VERSION_CODE: ${{ github.run_number }}
+          APP_VERSION_CODE: ${{ env.RELEASE_CODE }}
           GITHUB_REPOSITORY: ${{ github.repository }}
         run: gradle :app:assembleRelease --no-daemon --stacktrace
 
@@ -60,23 +74,23 @@ jobs:
 
       - name: Stage release APK
         run: |
-          cp app/build/outputs/apk/release/app-release.apk "StarReader-v2.0.${{ github.run_number }}.apk"
-          sha256sum "StarReader-v2.0.${{ github.run_number }}.apk" > "StarReader-v2.0.${{ github.run_number }}.sha256"
+          cp app/build/outputs/apk/release/app-release.apk "StarReader-v2.0.${{ env.RELEASE_CODE }}.apk"
+          sha256sum "StarReader-v2.0.${{ env.RELEASE_CODE }}.apk" > "StarReader-v2.0.${{ env.RELEASE_CODE }}.sha256"
 
       - uses: actions/upload-artifact@v4
         with:
-          name: StarReader-v2.0.${{ github.run_number }}
+          name: StarReader-v2.0.${{ env.RELEASE_CODE }}
           path: |
-            StarReader-v2.0.${{ github.run_number }}.apk
-            StarReader-v2.0.${{ github.run_number }}.sha256
+            StarReader-v2.0.${{ env.RELEASE_CODE }}.apk
+            StarReader-v2.0.${{ env.RELEASE_CODE }}.sha256
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v2.0.${{ github.run_number }}
-          name: Star Reader v2.0.${{ github.run_number }}
+          tag_name: v2.0.${{ env.RELEASE_CODE }}
+          name: Star Reader v2.0.${{ env.RELEASE_CODE }}
           generate_release_notes: true
           make_latest: "true"
           files: |
-            StarReader-v2.0.${{ github.run_number }}.apk
-            StarReader-v2.0.${{ github.run_number }}.sha256
+            StarReader-v2.0.${{ env.RELEASE_CODE }}.apk
+            StarReader-v2.0.${{ env.RELEASE_CODE }}.sha256
