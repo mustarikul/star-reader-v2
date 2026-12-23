@@ -1,0 +1,7 @@
+<resources>
+    <string name="app_name">Star Reader</string>
+    <string name="widget_headlines_name">Top stories</string>
+    <string name="widget_headlines_desc">A scrolling list of the latest Daily Star headlines</string>
+    <string name="widget_top_name">Top story</string>
+    <string name="widget_top_desc">The leading Daily Star headline at a glance</string>
+</resources>

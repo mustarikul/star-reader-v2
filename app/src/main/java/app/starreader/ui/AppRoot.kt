@@ -1,0 +1,163 @@
+package app.starreader.ui
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+
+@Composable
+fun AppRoot(vm: NewsViewModel, isDark: Boolean) {
+    val tab by vm.tab.collectAsStateWithLifecycle()
+    val home by vm.home.collectAsStateWithLifecycle()
+    val bookmarks by vm.bookmarks.collectAsStateWithLifecycle()
+    val reader by vm.reader.collectAsStateWithLifecycle()
+    val fontScale by vm.fontScale.collectAsStateWithLifecycle()
+    val darkOverride by vm.darkOverride.collectAsStateWithLifecycle()
+    val amoled by vm.amoled.collectAsStateWithLifecycle()
+    val settingsOpen by vm.settingsOpen.collectAsStateWithLifecycle()
+    val updateState by vm.updateState.collectAsStateWithLifecycle()
+    val narration by vm.narration.collectAsStateWithLifecycle()
+    val summary by vm.summary.collectAsStateWithLifecycle()
+
+    val savedUrls = remember(bookmarks) { bookmarks.map { it.url }.toSet() }
+    val updateBannerTag = (updateState as? UpdateState.Available)?.release?.tagName
+
+    var lastReader by remember { mutableStateOf<ReaderState?>(null) }
+    SideEffect { if (reader !is ReaderState.Closed) lastReader = reader }
+
+    BackHandler(enabled = reader !is ReaderState.Closed) { vm.closeArticle() }
+    BackHandler(enabled = reader is ReaderState.Closed && tab != MainTab.Feed) { vm.setTab(MainTab.Feed) }
+
+    Box(Modifier.fillMaxSize()) {
+        AnimatedContent(
+            targetState = tab,
+            transitionSpec = {
+                fadeIn(ExpressiveMotion.effectsDefault()) togetherWith fadeOut(ExpressiveMotion.effectsFast())
+            },
+            label = "mainTab",
+        ) { currentTab ->
+            when (currentTab) {
+                MainTab.Feed -> HomeScreen(
+                    state = home,
+                    savedUrls = savedUrls,
+                    isDark = isDark,
+                    updateBannerTag = updateBannerTag,
+                    onOpenUpdates = { vm.setSettingsOpen(true) },
+                    onToggleTheme = { vm.setDark(!isDark) },
+                    onSelectSource = vm::selectSource,
+                    onSelect = vm::select,
+                    onToggleBookmark = vm::toggleBookmark,
+                    onRefresh = vm::refresh,
+                    onOpen = vm::openArticle,
+                    onLoadMore = vm::loadMore,
+                    onErrorShown = vm::errorShown,
+                )
+                MainTab.Discover -> DiscoverScreen(onSelectSection = vm::selectFromDiscover)
+                MainTab.Saved -> SavedScreen(
+                    bookmarks = bookmarks,
+                    onOpen = vm::openArticle,
+                    onRemove = vm::removeBookmark,
+                    onClearAll = vm::clearBookmarks,
+                )
+            }
+        }
+
+        // Expressive floating navigation dock
+        AnimatedVisibility(
+            visible = reader is ReaderState.Closed,
+            enter = fadeIn(ExpressiveMotion.effectsDefault()),
+            exit = fadeOut(ExpressiveMotion.effectsFast()),
+            modifier = Modifier.align(Alignment.BottomCenter),
+        ) {
+            FloatingNavDock(
+                activeTab = tab,
+                savedCount = bookmarks.size,
+                hasUpdate = updateBannerTag != null || updateState is UpdateState.ReadyToInstall,
+                onSelect = vm::setTab,
+                onOpenSettings = { vm.setSettingsOpen(true) },
+            )
+        }
+
+        // Slide-over immersive reader
+        AnimatedVisibility(
+            visible = reader !is ReaderState.Closed,
+            enter = slideInHorizontally(ExpressiveMotion.intOffsetSpatial) { it } +
+                fadeIn(ExpressiveMotion.effectsDefault()),
+            exit = slideOutHorizontally(ExpressiveMotion.intOffsetSpatial) { it } +
+                fadeOut(ExpressiveMotion.effectsFast()),
+        ) {
+            val shown = if (reader !is ReaderState.Closed) reader else lastReader
+            if (shown != null) {
+                ReaderScreen(
+                    state = shown,
+                    fontScale = fontScale,
+                    isBookmarked = shown.url in savedUrls,
+                    narration = NarrationControls(
+                        state = narration,
+                        onListen = vm::listen,
+                        onToggle = vm::toggleNarration,
+                        onNext = vm::nextNarration,
+                        onPrevious = vm::previousNarration,
+                        onStop = vm::stopNarration,
+                        onCycleRate = vm::cycleNarrationRate,
+                        onCycleVoice = vm::cycleNarrationVoice,
+                    ),
+                    summary = SummaryControls(
+                        state = summary,
+                        onOpen = { vm.summarize(it) },
+                        onDismiss = vm::dismissSummary,
+                        onRetry = { vm.summarize(it, force = true) },
+                        onChangeKey = vm::changeGeminiKey,
+                        onSaveKey = vm::saveGeminiKey,
+                    ),
+                    onBack = vm::closeArticle,
+                    onToggleBookmark = vm::toggleBookmark,
+                    onFontScale = vm::setFontScale,
+                    onRetry = vm::retryArticle,
+                )
+            }
+        }
+
+        SettingsSheet(
+            open = settingsOpen,
+            darkOverride = darkOverride,
+            amoled = amoled,
+            fontScale = fontScale,
+            currentVersion = vm.currentVersionLabel(),
+            githubRepo = vm.githubRepo(),
+            hasGeminiKey = vm.hasGeminiKey(),
+            updateState = updateState,
+            onDismiss = { vm.setSettingsOpen(false) },
+            onSetDark = vm::setDark,
+            onSetAmoled = vm::setAmoled,
+            onFontScale = vm::setFontScale,
+            onOpenGeminiKey = vm::changeGeminiKey,
+            onCheckUpdate = { vm.checkForUpdates(silent = false) },
+            onDownloadUpdate = vm::downloadAndInstallUpdate,
+            onInstallApk = vm::installDownloadedApk,
+        )
+
+        if (reader is ReaderState.Closed && summary is SummaryState.NeedKey) {
+            GeminiKeyDialog(
+                initialModel = (summary as SummaryState.NeedKey).model,
+                onSave = vm::saveGeminiKey,
+                onDismiss = vm::dismissSummary,
+            )
+        }
+    }
+}

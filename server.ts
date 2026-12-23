@@ -1,0 +1,658 @@
+import dotenv from 'dotenv';
+import express, { Request, Response } from 'express';
+import path from 'path';
+import { fileURLToPath } from 'url';
+import * as cheerio from 'cheerio';
+import { GoogleGenAI } from '@google/genai';
+import {
+  ALL_SOURCES,
+  DAILY_STAR_SOURCE,
+  TBS_SOURCE,
+  type Article,
+  type ArticleBlock,
+  type ArticleDetail,
+  type NewsSourceMeta,
+} from './src/data/sources.ts';
+
+dotenv.config();
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+const PORT = 3000;
+const UA =
+  'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36';
+
+const ID_SUFFIX = /-\d{6,9}$/;
+const CAPTION_RE = /\b(photo|photos|illustration|collage|representational|courtesy|screengrab|file image)\b/i;
+const CSS_URL_RE = /url\(['"]?([^'")]+)['"]?\)/;
+const HEADING_TAG_RE = /^h[1-6]$/i;
+const KEEP_LOWER = new Set(['and', 'of', 'the', 'in', 'on', 'for', 'to']);
+const JUNK_PREFIX = [
+  'advertisement',
+  'read more',
+  'also read',
+  'related:',
+  'while most comments will be posted',
+  'published comments are readers',
+];
+const INVISIBLE_RE = /[\u200B\u200C\u200D\u2060\uFEFF\u00AD]/g;
+const SPACES_RE = /[\s\u00A0]+/g;
+const TBS_BLOCKED = new Set([
+  'bangla',
+  'videos',
+  'video',
+  'podcast',
+  'gallery',
+  'infograph',
+  'cartoons',
+  'govt-ad',
+  'job',
+  'jobs',
+  'tags',
+  'author',
+  'search',
+  'user',
+  'subscribe',
+  'tbs-subscribe',
+  'epaper',
+  'events-calendar',
+]);
+
+const SUMMARIZE_SYSTEM =
+  'You summarise news articles for a busy reader. ' +
+  'Use only facts stated in the article; never add outside knowledge. ' +
+  'Write plain text with no markdown, no asterisks and no headings. ' +
+  'Format exactly: first line is a single-sentence takeaway. Then a blank line. ' +
+  'Then 3 to 5 lines that each start with the bullet character • and a space, ' +
+  'giving the key facts (include names, numbers and dates). Then a blank line. ' +
+  'Then one final line starting with "Why it matters: " and one sentence. ' +
+  'Keep the whole answer under 130 words.';
+
+// Simple in-memory TTL cache to avoid hammering news sites during preview browsing
+const listingCache = new Map<string, { at: number; articles: Article[]; warning?: string }>();
+const articleCache = new Map<string, { at: number; detail: ArticleDetail }>();
+const LISTING_TTL_MS = 3 * 60_000;
+const ARTICLE_TTL_MS = 10 * 60_000;
+
+let geminiClient: GoogleGenAI | null = null;
+function getGemini(): GoogleGenAI {
+  if (!geminiClient) {
+    geminiClient = new GoogleGenAI({
+      apiKey: process.env.GEMINI_API_KEY,
+      httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
+    });
+  }
+  return geminiClient;
+}
+
+function cleanText(s: string): string {
+  return s.replace(INVISIBLE_RE, '').replace(SPACES_RE, ' ').trim();
+}
+
+function humanize(segment: string): string {
+  return segment
+    .split('-')
+    .filter(Boolean)
+    .map((w) => {
+      if (KEEP_LOWER.has(w)) return w;
+      if (w.length <= 3 && /^[a-z]+$/i.test(w)) return w.toUpperCase();
+      return w.charAt(0).toUpperCase() + w.slice(1);
+    })
+    .join(' ');
+}
+
+function resolveUrl(raw: string, base: string): string {
+  if (!raw) return '';
+  if (raw.startsWith('http://') || raw.startsWith('https://')) return raw;
+  if (raw.startsWith('//')) return `https:${raw}`;
+  if (raw.startsWith('/')) return base + raw;
+  try {
+    return new URL(raw, base).toString();
+  } catch {
+    return '';
+  }
+}
+
+function normalizeDailyStarUrl(raw: string): string | null {
+  if (!raw) return null;
+  const clean = raw.split('#')[0].split('?')[0].replace(/\/+$/, '');
+  let parsed: URL;
+  try {
+    parsed = new URL(clean);
+  } catch {
+    return null;
+  }
+  if (parsed.hostname !== 'www.thedailystar.net' && parsed.hostname !== 'thedailystar.net') return null;
+  const p = parsed.pathname;
+  if (!ID_SUFFIX.test(p)) return null;
+  if (p.startsWith('/author/') || p.startsWith('/star-multimedia') || p.includes('todays-gallery')) {
+    return null;
+  }
+  return `${DAILY_STAR_SOURCE.baseUrl}${p}`;
+}
+
+function normalizeTbsUrl(raw: string): string | null {
+  if (!raw) return null;
+  const clean = raw.split('#')[0].split('?')[0].replace(/\/+$/, '');
+  let parsed: URL;
+  try {
+    parsed = new URL(clean);
+  } catch {
+    return null;
+  }
+  if (parsed.hostname !== 'www.tbsnews.net' && parsed.hostname !== 'tbsnews.net') return null;
+  const segs = parsed.pathname.replace(/^\/+|\/+$/g, '').split('/').filter(Boolean);
+  if (segs.length < 2 || TBS_BLOCKED.has(segs[0])) return null;
+  const last = segs[segs.length - 1];
+  const hyphens = (last.match(/-/g) || []).length;
+  if (!ID_SUFFIX.test(parsed.pathname) && hyphens < 5) return null;
+  return `${TBS_SOURCE.baseUrl}${parsed.pathname}`;
+}
+
+function normalizeArticleUrl(raw: string): { url: string; source: NewsSourceMeta } | null {
+  const ds = normalizeDailyStarUrl(raw);
+  if (ds) return { url: ds, source: DAILY_STAR_SOURCE };
+  const tbs = normalizeTbsUrl(raw);
+  if (tbs) return { url: tbs, source: TBS_SOURCE };
+  return null;
+}
+
+function categoryOfUrl(sourceId: 'ds' | 'tbs', url: string): string {
+  try {
+    const segs = new URL(url).pathname.replace(/^\/+|\/+$/g, '').split('/').slice(0, -1);
+    if (sourceId === 'ds') {
+      const filtered = segs.filter((s) => s !== 'news');
+      const pick = filtered.length >= 2 ? filtered[1] : filtered[0] ?? 'news';
+      return humanize(pick);
+    }
+    return humanize(segs[segs.length - 1] ?? 'news');
+  } catch {
+    return 'News';
+  }
+}
+
+function dedupeArticles(incoming: Article[]): Article[] {
+  const seen = new Set<string>();
+  const out: Article[] = [];
+  for (const a of incoming) {
+    const slug = a.url.replace(/\/+$/, '').split('/').pop()?.replace(ID_SUFFIX, '') ?? '';
+    const normTitle = a.title.toLowerCase().replace(/[^a-z0-9]/g, '');
+    const k1 = `${a.source}:s:${slug}`;
+    const k2 = `${a.source}:t:${normTitle}`;
+    if (seen.has(k1) || seen.has(k2)) continue;
+    seen.add(k1);
+    seen.add(k2);
+    out.push(a);
+  }
+  return out;
+}
+
+function imageOf($: cheerio.CheerioAPI, el: cheerio.Cheerio<any>, base: string): string | null {
+  let src = '';
+  const img = el.find('img').first();
+  if (img.length) {
+    for (const attr of ['src', 'data-src', 'data-original', 'data-lazy-src']) {
+      const v = img.attr(attr)?.trim() ?? '';
+      if (v && !v.startsWith('data:')) {
+        src = resolveUrl(v, base);
+        break;
+      }
+    }
+    if (!src) {
+      for (const attr of ['srcset', 'data-srcset']) {
+        const first = (img.attr(attr) ?? '').split(',')[0]?.trim().split(/\s+/)[0] ?? '';
+        if (first) {
+          src = resolveUrl(first, base);
+          break;
+        }
+      }
+    }
+  }
+  if (!src) {
+    const first = (el.find('source[srcset]').first().attr('srcset') ?? '')
+      .split(',')[0]
+      ?.trim()
+      .split(/\s+/)[0] ?? '';
+    if (first) src = resolveUrl(first, base);
+  }
+  if (!src) {
+    const style = el.find('[style*="url"]').first().attr('style') ?? '';
+    const m = CSS_URL_RE.exec(style);
+    if (m?.[1]) src = resolveUrl(m[1], base);
+  }
+  return src.startsWith('http') ? src : null;
+}
+
+async function fetchHtml(url: string): Promise<string> {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 15_000);
+  try {
+    const res = await fetch(url, {
+      headers: {
+        'User-Agent': UA,
+        'Accept-Language': 'en-US,en;q=0.9',
+        Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+      },
+      redirect: 'follow',
+      signal: controller.signal,
+    });
+    if (!res.ok) {
+      throw new Error(`HTTP ${res.status}`);
+    }
+    return await res.text();
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+async function loadSourceSection(source: NewsSourceMeta, sectionPath: string, page: number): Promise<Article[]> {
+  if (!sectionPath.startsWith('/') || sectionPath.startsWith('//')) {
+    throw new Error('Invalid section path');
+  }
+  const safePath = sectionPath.split('?')[0].split('#')[0];
+  const url = `${source.baseUrl}${safePath}${page > 0 ? `?page=${page}` : ''}`;
+  const html = await fetchHtml(url);
+  const $ = cheerio.load(html);
+  const normalize = source.id === 'ds' ? normalizeDailyStarUrl : normalizeTbsUrl;
+
+  const drafts = new Map<string, { heading: string; plain: string; image: string | null }>();
+  $('a[href]').each((_, node) => {
+    const a = $(node);
+    const href = resolveUrl(a.attr('href') ?? '', source.baseUrl);
+    const norm = normalize(href);
+    if (!norm) return;
+
+    let d = drafts.get(norm);
+    if (!d) {
+      d = { heading: '', plain: '', image: null };
+      drafts.set(norm, d);
+    }
+    if (!d.image) {
+      d.image = imageOf($, a, source.baseUrl);
+    }
+
+    let headingEl = a.find('h1,h2,h3,h4,h5,h6').first();
+    if (!headingEl.length) {
+      const parentHeading = a.parents().filter((_, p) => HEADING_TAG_RE.test((p as any).tagName ?? '')).first();
+      if (parentHeading.length) headingEl = parentHeading;
+    }
+
+    if (headingEl.length) {
+      const t = cleanText(headingEl.text());
+      if (!d.heading && t.length >= 15) d.heading = t;
+    } else if (!d.plain) {
+      const t = cleanText(a.text());
+      if (t.length >= 15 && !CAPTION_RE.test(t) && !t.startsWith('/') && !t.includes('://')) {
+        d.plain = t;
+      }
+    }
+  });
+
+  const articles: Article[] = [];
+  for (const [articleUrl, d] of drafts.entries()) {
+    const title = d.heading || d.plain;
+    if (!title) continue;
+    articles.push({
+      url: articleUrl,
+      title,
+      imageUrl: d.image,
+      category: categoryOfUrl(source.id, articleUrl),
+      source: source.id,
+      publishedAt: 0,
+    });
+  }
+
+  return dedupeArticles(articles).slice(0, 60);
+}
+
+function isLinkOnly($: cheerio.CheerioAPI, el: cheerio.Cheerio<any>): boolean {
+  const t = el.text().trim();
+  return t.length > 0 && el.find('a').text().trim() === t;
+}
+
+function hasNestedList(el: cheerio.Cheerio<any>): boolean {
+  return el.children('ul,ol').length > 0;
+}
+
+function prettyDate(raw: string | null): string | null {
+  if (!raw) return null;
+  const parsed = new Date(raw);
+  if (Number.isNaN(parsed.getTime())) return raw;
+  return parsed.toLocaleString('en-US', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  });
+}
+
+async function loadArticleDetail(rawUrl: string): Promise<ArticleDetail> {
+  const matched = normalizeArticleUrl(rawUrl);
+  if (!matched) {
+    throw new Error('Only The Daily Star and The Business Standard article URLs are supported.');
+  }
+  const { url, source } = matched;
+  const cached = articleCache.get(url);
+  if (cached && Date.now() - cached.at < ARTICLE_TTL_MS) {
+    return cached.detail;
+  }
+
+  const html = await fetchHtml(url);
+  const $ = cheerio.load(html);
+  const suffix = source.id === 'ds' ? ' | The Daily Star' : ' | The Business Standard';
+
+  const meta = (...selectors: string[]): string | null => {
+    for (const s of selectors) {
+      const val = $(s).first().attr('content');
+      if (val) {
+        const cleaned = cleanText(val);
+        if (cleaned) return cleaned;
+      }
+    }
+    return null;
+  };
+
+  const rawTitle = meta('meta[property="og:title"]') ?? cleanText($('h1').first().text());
+  const title = cleanText(rawTitle.endsWith(suffix) ? rawTitle.slice(0, -suffix.length) : rawTitle);
+  const imageUrl = meta('meta[property="og:image"]');
+  const standfirst = meta('meta[property="og:description"]', 'meta[name="description"]');
+  const published = prettyDate(
+    meta('meta[property="article:published_time"]') ?? $('time[datetime]').first().attr('datetime') ?? null,
+  );
+  const author =
+    (meta('meta[name="author"]') ??
+      cleanText($('a[href*="/author/"]').first().text())) ||
+    null;
+
+  // Match Html.kt body extraction heuristic
+  $('script,style,noscript,nav,footer,form,iframe,figure').remove();
+  const isBody = (node: any): boolean => {
+    const el = $(node);
+    const t = cleanText(el.text());
+    if (t.length < 30) return false;
+    const lower = t.toLowerCase();
+    if (JUNK_PREFIX.some((p) => lower.startsWith(p))) return false;
+    if (isLinkOnly($, el)) return false;
+    if (node.tagName === 'li' && hasNestedList(el)) return false;
+    return true;
+  };
+
+  const items = $('p, li').filter((_, node) => isBody(node));
+  if (!items.length) {
+    throw new Error("Couldn't read the article text.");
+  }
+
+  let total = 0;
+  let longestEl: any = null;
+  let longestLen = -1;
+  items.each((_, node) => {
+    const len = cleanText($(node).text()).length;
+    total += len;
+    if (len > longestLen) {
+      longestLen = len;
+      longestEl = node;
+    }
+  });
+
+  let container = $(longestEl).parent();
+  while (container.length) {
+    let sum = 0;
+    container.find('p, li').each((_, node) => {
+      if (isBody(node)) sum += cleanText($(node).text()).length;
+    });
+    const parent = container.parent();
+    if (sum >= total * 0.8 || !parent.length || (parent[0] as any).tagName === 'html') break;
+    container = parent;
+  }
+
+  const nodes = container.find('p, li, h2, h3').toArray();
+  const first = nodes.findIndex((n) => (n.tagName === 'p' || n.tagName === 'li') && isBody(n));
+  let last = -1;
+  for (let i = nodes.length - 1; i >= 0; i--) {
+    const n = nodes[i];
+    if ((n.tagName === 'p' || n.tagName === 'li') && isBody(n)) {
+      last = i;
+      break;
+    }
+  }
+  if (first < 0 || last < first) {
+    throw new Error("Couldn't read the article text.");
+  }
+
+  const seenText = new Set<string>();
+  const blocks: ArticleBlock[] = [];
+  for (const n of nodes.slice(first, last + 1)) {
+    const el = $(n);
+    const t = cleanText(el.text());
+    if (!t || seenText.has(t)) continue;
+    const tag = n.tagName.toLowerCase();
+    if (tag === 'p' || tag === 'li') {
+      if (t.length < 2) continue;
+      const lower = t.toLowerCase();
+      if (JUNK_PREFIX.some((p) => lower.startsWith(p))) continue;
+      if (isLinkOnly($, el) || (tag === 'li' && hasNestedList(el))) continue;
+      seenText.add(t);
+      blocks.push({ text: t, bullet: tag === 'li' });
+    } else if (t.length >= 3 && t.length <= 120) {
+      seenText.add(t);
+      blocks.push({ text: t, heading: true });
+    }
+  }
+
+  if (!blocks.length) {
+    throw new Error("Couldn't read the article text.");
+  }
+
+  const detail: ArticleDetail = {
+    url,
+    title: title || 'Untitled',
+    imageUrl,
+    category: categoryOfUrl(source.id, url),
+    source: source.id,
+    standfirst,
+    published,
+    author,
+    blocks,
+  };
+  articleCache.set(url, { at: Date.now(), detail });
+  return detail;
+}
+
+const app = express();
+app.use(express.json({ limit: '1mb' }));
+
+// GET /api/feed?source=all|ds|tbs&path=/&page=0&force=0
+app.get('/api/feed', async (req: Request, res: Response) => {
+  try {
+    const sourceParam = String(req.query.source ?? 'all');
+    const pathParam = String(req.query.path ?? '/');
+    const page = Math.max(0, Math.min(20, Number.parseInt(String(req.query.page ?? '0'), 10) || 0));
+    const force = req.query.force === '1';
+
+    const cacheKey = `${sourceParam}:${pathParam}:${page}`;
+    const cached = listingCache.get(cacheKey);
+    if (!force && cached && Date.now() - cached.at < LISTING_TTL_MS) {
+      res.json({ articles: cached.articles, updatedAt: cached.at, warning: cached.warning ?? null });
+      return;
+    }
+
+    if (sourceParam === 'all') {
+      const results = await Promise.allSettled(
+        ALL_SOURCES.map((s) => loadSourceSection(s, '/', page)),
+      );
+      const lists: Article[][] = [];
+      const failedNames: string[] = [];
+      results.forEach((r, idx) => {
+        if (r.status === 'fulfilled' && r.value.length > 0) {
+          lists.push(r.value);
+        } else {
+          failedNames.push(ALL_SOURCES[idx].shortName);
+        }
+      });
+      if (!lists.length) {
+        res.status(502).json({ error: 'Could not reach news sources right now. Please try again.' });
+        return;
+      }
+      const merged: Article[] = [];
+      let i = 0;
+      while (lists.some((l) => i < l.length)) {
+        for (const l of lists) {
+          if (i < l.length) merged.push(l[i]);
+        }
+        i++;
+      }
+      const warning = failedNames.length
+        ? `${failedNames.join(' & ')} blocked cloud requests (HTTP 403) — showing available live headlines.`
+        : undefined;
+      const now = Date.now();
+      listingCache.set(cacheKey, { at: now, articles: merged, warning });
+      res.json({ articles: merged, updatedAt: now, warning: warning ?? null });
+      return;
+    }
+
+    const source = ALL_SOURCES.find((s) => s.id === sourceParam);
+    if (!source) {
+      res.status(400).json({ error: 'Unknown news source.' });
+      return;
+    }
+
+    const articles = await loadSourceSection(source, pathParam, page);
+    const now = Date.now();
+    listingCache.set(cacheKey, { at: now, articles });
+    res.json({ articles, updatedAt: now, warning: null });
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : 'Failed to load news feed.';
+    if (msg.includes('HTTP 403')) {
+      res.status(502).json({
+        error:
+          'This source blocked server requests from the preview environment (HTTP 403). It still loads directly inside the Android app on your phone.',
+      });
+      return;
+    }
+    res.status(502).json({ error: msg });
+  }
+});
+
+// GET /api/article?url=...
+app.get('/api/article', async (req: Request, res: Response) => {
+  try {
+    const url = String(req.query.url ?? '').trim();
+    if (!url) {
+      res.status(400).json({ error: 'Missing article URL.' });
+      return;
+    }
+    const detail = await loadArticleDetail(url);
+    res.json({ detail });
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : "Couldn't load the article.";
+    res.status(502).json({ error: msg });
+  }
+});
+
+// POST /api/summarize
+app.post('/api/summarize', async (req: Request, res: Response) => {
+  try {
+    if (!process.env.GEMINI_API_KEY) {
+      res.status(500).json({ error: 'GEMINI_API_KEY is not configured in Settings > Secrets.' });
+      return;
+    }
+    const title = String(req.body?.title ?? '').trim();
+    const blocks = Array.isArray(req.body?.blocks) ? (req.body.blocks as ArticleBlock[]) : [];
+    if (!title || blocks.length === 0) {
+      res.status(400).json({ error: 'Article title and text are required.' });
+      return;
+    }
+    const body = blocks
+      .map((b) => (b.bullet ? `• ${String(b.text ?? '')}` : String(b.text ?? '')))
+      .join('\n')
+      .slice(0, 15_000);
+
+    const ai = getGemini();
+    const interaction = await ai.interactions.create({
+      model: 'gemini-helium',
+      system_instruction: SUMMARIZE_SYSTEM,
+      input: `Title: ${title}\n\n${body}`,
+      store: false,
+    });
+
+    const text = interaction.output_text?.trim();
+    if (!text) {
+      res.status(502).json({ error: 'Gemini returned an empty summary. Try again.' });
+      return;
+    }
+    res.json({ summary: text });
+  } catch (err: any) {
+    const status = typeof err?.status === 'number' ? err.status : 500;
+    const message = err instanceof Error ? err.message : 'Could not generate summary.';
+    res.status(status >= 400 && status < 600 ? status : 500).json({ error: message });
+  }
+});
+
+// GET /api/releases/latest — checks GitHub Releases for the Star Reader repo
+app.get('/api/releases/latest', async (_req: Request, res: Response) => {
+  try {
+    const repo = 'mustarikul/star-reader';
+    const r = await fetch(`https://api.github.com/repos/${repo}/releases/latest`, {
+      headers: {
+        Accept: 'application/vnd.github+json',
+        'User-Agent': 'StarReader-Preview/2.0',
+      },
+    });
+    if (r.status === 404) {
+      res.json({ repo, release: null });
+      return;
+    }
+    if (!r.ok) {
+      res.status(502).json({ error: `GitHub returned HTTP ${r.status}` });
+      return;
+    }
+    const json = (await r.json()) as any;
+    const assets = Array.isArray(json.assets) ? json.assets : [];
+    const apk = assets.find((a: any) => String(a?.name ?? '').toLowerCase().endsWith('.apk')) ?? null;
+    res.json({
+      repo,
+      release: {
+        tagName: String(json.tag_name ?? ''),
+        name: String(json.name ?? json.tag_name ?? ''),
+        notes: String(json.body ?? '').trim(),
+        publishedAt: String(json.published_at ?? ''),
+        htmlUrl: String(json.html_url ?? ''),
+        apkName: apk ? String(apk.name) : null,
+        apkSizeBytes: apk ? Number(apk.size ?? 0) : 0,
+        apkUrl: apk ? String(apk.browser_download_url ?? '') : null,
+      },
+    });
+  } catch (err) {
+    res.status(502).json({
+      error: err instanceof Error ? err.message : 'Could not check GitHub Releases.',
+    });
+  }
+});
+
+async function start() {
+  if (process.env.NODE_ENV === 'production') {
+    const distDir = path.resolve(__dirname, 'dist');
+    app.use(express.static(distDir));
+    app.get('*', (_req, res) => {
+      res.sendFile(path.join(distDir, 'index.html'));
+    });
+  } else {
+    const { createServer: createViteServer } = await import('vite');
+    const vite = await createViteServer({
+      server: { middlewareMode: true },
+      appType: 'spa',
+    });
+    app.use(vite.middlewares);
+  }
+
+  app.listen(PORT, '0.0.0.0', () => {
+    console.log(`Star Reader preview listening on http://localhost:${PORT}`);
+  });
+}
+
+start().catch((err) => {
+  console.error('Failed to start server:', err);
+  process.exit(1);
+});

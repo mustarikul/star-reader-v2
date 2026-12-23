@@ -1,0 +1,82 @@
+name: Build & Publish Signed Release APK
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write   # needed to publish GitHub Releases
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Accept Android SDK licenses
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+
+      # Installs Gradle 8.13 automatically without committing wrapper binaries.
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.13"
+
+      - name: Prepare persistent signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            echo "KEYSTORE_PATH=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+            echo "Signing with persistent release keystore (alias: ${KEY_ALIAS})."
+          else
+            echo "::warning::KEYSTORE_BASE64 secret not set. Falling back to debug key — set KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS, and KEY_PASSWORD for seamless upgrades across builds."
+          fi
+
+      - name: Build signed release APK
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          APP_VERSION_CODE: ${{ github.run_number }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: gradle :app:assembleRelease --no-daemon --stacktrace
+
+      - name: Verify APK signing fingerprint
+        run: |
+          APK="app/build/outputs/apk/release/app-release.apk"
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -n1)"
+          if [ -n "$APKSIGNER" ]; then
+            "$APKSIGNER" verify --print-certs "$APK" | head -n 6
+          fi
+
+      - name: Stage release APK
+        run: |
+          cp app/build/outputs/apk/release/app-release.apk "StarReader-v2.0.${{ github.run_number }}.apk"
+          sha256sum "StarReader-v2.0.${{ github.run_number }}.apk" > "StarReader-v2.0.${{ github.run_number }}.sha256"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: StarReader-v2.0.${{ github.run_number }}
+          path: |
+            StarReader-v2.0.${{ github.run_number }}.apk
+            StarReader-v2.0.${{ github.run_number }}.sha256
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v2.0.${{ github.run_number }}
+          name: Star Reader v2.0.${{ github.run_number }}
+          generate_release_notes: true
+          make_latest: "true"
+          files: |
+            StarReader-v2.0.${{ github.run_number }}.apk
+            StarReader-v2.0.${{ github.run_number }}.sha256

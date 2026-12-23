@@ -1,6 +1,6 @@
 {
-  "name": "",
-  "description": "",
+  "name": "Star Reader",
+  "description": "Personal reader for The Daily Star and The Business Standard, imported from mustarikul/star-reader.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }
