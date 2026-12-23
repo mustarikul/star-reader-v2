@@ -394,8 +394,10 @@ class NewsViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---------- AI summary (Gemini) ----------
 
-    private fun geminiModel(): String =
-        prefs.getString("gemini_model", null)?.takeIf { it.isNotBlank() } ?: Gemini.DEFAULT_MODEL
+    private fun geminiModel(): String {
+        val saved = prefs.getString("gemini_model", null)?.trim()
+        return if (saved.isNullOrBlank() || saved == "gemini-3.5-flash") Gemini.DEFAULT_MODEL else saved
+    }
 
     fun summarize(detail: ArticleDetail, force: Boolean = false) {
         summaryFor = detail

@@ -614,13 +614,18 @@ app.post('/api/summarize', async (req: Request, res: Response) => {
     const body = blocks
       .map((b) => (b.bullet ? `• ${String(b.text ?? '')}` : String(b.text ?? '')))
       .join('\n')
-      .slice(0, 15_000);
+      .slice(0, 7_500);
 
     const ai = getGemini();
     const interaction = await ai.interactions.create({
       model: 'gemini-helium',
       system_instruction: SUMMARIZE_SYSTEM,
       input: `Title: ${title}\n\n${body}`,
+      generation_config: {
+        thinking_level: 'minimal',
+        temperature: 0.25,
+        max_output_tokens: 260,
+      },
       store: false,
     });
 

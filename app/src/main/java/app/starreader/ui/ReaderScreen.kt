@@ -10,8 +10,6 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -743,19 +741,6 @@ private fun ReadCapsuleControls(
                 .background(MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.2f)),
         )
         TextButton(onClick = { onChange(fontScale - 0.1f) }) { Text("A\u2212") }
-        AnimatedContent(
-            targetState = (fontScale * 100).roundToInt(),
-            transitionSpec = {
-                if (targetState > initialState) {
-                    (slideInVertically { it } + fadeIn()) togetherWith (slideOutVertically { -it } + fadeOut())
-                } else {
-                    (slideInVertically { -it } + fadeIn()) togetherWith (slideOutVertically { it } + fadeOut())
-                }
-            },
-            label = "fontPct",
-        ) { pct ->
-            Text("$pct%", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSecondaryContainer)
-        }
         TextButton(onClick = { onChange(fontScale + 0.1f) }) { Text("A+") }
         Spacer(
             Modifier.padding(horizontal = 4.dp).width(1.dp).height(22.dp)

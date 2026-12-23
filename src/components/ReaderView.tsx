@@ -749,20 +749,19 @@ export function ReaderView({
                     haptics.segmentTick();
                     onFontScale(Math.max(0.8, Number((fontScale - 0.1).toFixed(1))));
                   }}
-                  className="spring-morph flex h-10 min-w-[38px] items-center justify-center rounded-full px-1.5 text-sm font-extrabold hover:bg-black/8 active:scale-90"
+                  aria-label="Decrease text size"
+                  className="spring-morph flex h-10 min-w-[40px] items-center justify-center rounded-full px-2 text-sm font-extrabold hover:bg-black/8 active:scale-90"
                 >
                   A−
                 </button>
-                <span className="min-w-[40px] text-center text-xs font-extrabold tabular-nums">
-                  {Math.round(fontScale * 100)}%
-                </span>
                 <button
                   type="button"
                   onClick={() => {
                     haptics.segmentTick();
                     onFontScale(Math.min(1.6, Number((fontScale + 0.1).toFixed(1))));
                   }}
-                  className="spring-morph flex h-10 min-w-[38px] items-center justify-center rounded-full px-1.5 text-sm font-extrabold hover:bg-black/8 active:scale-90"
+                  aria-label="Increase text size"
+                  className="spring-morph flex h-10 min-w-[40px] items-center justify-center rounded-full px-2 text-sm font-extrabold hover:bg-black/8 active:scale-90"
                 >
                   A+
                 </button>
