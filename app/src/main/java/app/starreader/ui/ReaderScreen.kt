@@ -1,6 +1,11 @@
 package app.starreader.ui
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -118,6 +123,7 @@ data class NarrationControls(
     val onStop: () -> Unit,
     val onCycleRate: () -> Unit,
     val onCycleVoice: () -> Unit,
+    val onRefreshMedia: () -> Unit = {},
 )
 
 data class SummaryControls(
@@ -302,6 +308,12 @@ fun ReaderScreen(
         max(1, (words / 210f).roundToInt())
     }
 
+    val notifPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        if (granted) narration.onRefreshMedia()
+    }
+
     val listen: () -> Unit = {
         val n = narration.state
         when {
@@ -312,6 +324,11 @@ fun ReaderScreen(
             else -> {
                 ExpressiveHaptics.confirm(view)
                 capsuleHidden = false
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                    context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                ) {
+                    notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                }
                 narration.onListen()
             }
         }

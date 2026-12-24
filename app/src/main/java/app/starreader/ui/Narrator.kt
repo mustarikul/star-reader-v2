@@ -91,7 +91,19 @@ class Narrator(context: Context, private val prefs: SharedPreferences) {
     private var cachedBytes = 0
     private val pcmCache = LinkedHashMap<String, CachedBatch>(24, 0.75f, true)
     private var loadedUrl: String? = null
+    private var currentDetail: ArticleDetail? = null
     private var focus: AudioFocusRequest? = null
+
+    private val mediaControls by lazy {
+        ArticleMediaSession(
+            app = app,
+            onPlay = { play() },
+            onPause = { pause() },
+            onNext = { next() },
+            onPrevious = { previous() },
+            onStop = { stop() },
+        )
+    }
 
     /** Item to (re)start from; moves as speech progresses. */
     @Volatile private var cursor = 0
@@ -103,6 +115,7 @@ class Narrator(context: Context, private val prefs: SharedPreferences) {
             val i = id.substring(1).toIntOrNull() ?: return
             cursor = i
             _state.update { it.copy(index = items.getOrNull(i)?.block ?: it.index, buffering = false) }
+            syncMedia()
         }
 
         override fun onDone(utteranceId: String?) {
@@ -228,9 +241,13 @@ class Narrator(context: Context, private val prefs: SharedPreferences) {
     // ---------- Content ----------
 
     fun load(detail: ArticleDetail) {
-        if (loadedUrl == detail.url && items.isNotEmpty()) return
+        if (loadedUrl == detail.url && items.isNotEmpty()) {
+            currentDetail = detail
+            return
+        }
         stop()
         loadedUrl = detail.url
+        currentDetail = detail
         val out = ArrayList<Item>()
         out += Item(speakable(detail.title), -1, 700L)
         detail.blocks.forEachIndexed { bi, b ->
@@ -335,10 +352,12 @@ class Narrator(context: Context, private val prefs: SharedPreferences) {
                 activeTrack?.play()
             }
             _state.update { it.copy(status = NarrationStatus.Playing, buffering = false) }
+            syncMedia()
             return
         }
 
         _state.update { it.copy(status = NarrationStatus.Playing, notice = null) }
+        syncMedia()
         startFrom(cursor.coerceIn(0, items.size - 1))
     }
 
@@ -353,6 +372,7 @@ class Narrator(context: Context, private val prefs: SharedPreferences) {
         }
         abandonFocus()
         _state.update { it.copy(status = NarrationStatus.Paused, buffering = false) }
+        syncMedia()
     }
 
     fun toggle() {
@@ -382,6 +402,7 @@ class Narrator(context: Context, private val prefs: SharedPreferences) {
         cursor = target
         pausedForGemini = false
         _state.update { it.copy(index = items[target].block) }
+        syncMedia()
         if (_state.value.status == NarrationStatus.Playing) startFrom(target)
         else {
             cancelGeminiStream()
@@ -395,6 +416,7 @@ class Narrator(context: Context, private val prefs: SharedPreferences) {
         abandonFocus()
         cursor = 0
         _state.update { it.copy(status = NarrationStatus.Idle, index = -1, buffering = false, notice = null) }
+        dismissMedia()
     }
 
     fun cycleRate() {
@@ -426,6 +448,7 @@ class Narrator(context: Context, private val prefs: SharedPreferences) {
                 )
             }
             if (_state.value.status == NarrationStatus.Playing) startFrom(cursor)
+            else if (_state.value.status == NarrationStatus.Paused) syncMedia()
             return
         }
 
@@ -434,10 +457,16 @@ class Narrator(context: Context, private val prefs: SharedPreferences) {
         val i = localVoices.indexOfFirst { it.name == currentLocalVoice?.name }
         applyLocalVoice(t, localVoices[(i + 1) % localVoices.size])
         if (_state.value.status == NarrationStatus.Playing) speakLocalFrom(cursor)
+        else if (_state.value.status == NarrationStatus.Paused) syncMedia()
+    }
+
+    fun refreshMediaControl() {
+        syncMedia()
     }
 
     fun shutdown() {
         cancelGeminiStream()
+        mediaControls.release()
         streamExecutor.shutdownNow()
         tts?.stop()
         tts?.shutdown()
@@ -656,6 +685,7 @@ class Narrator(context: Context, private val prefs: SharedPreferences) {
                                     main.post {
                                         if (sessionSeq.get() == mySeq) {
                                             _state.update { it.copy(buffering = false) }
+                                            syncMedia()
                                         }
                                     }
                                 }
@@ -720,6 +750,7 @@ class Narrator(context: Context, private val prefs: SharedPreferences) {
                             notice = msg,
                         )
                     }
+                    dismissMedia()
                 }
             } finally {
                 if (sessionSeq.get() == mySeq) {
@@ -824,6 +855,23 @@ class Narrator(context: Context, private val prefs: SharedPreferences) {
         abandonFocus()
         cursor = 0
         _state.update { it.copy(status = NarrationStatus.Idle, index = -1, buffering = false) }
+        dismissMedia()
+    }
+
+    private fun syncMedia() {
+        val update = {
+            if (_state.value.status == NarrationStatus.Idle) {
+                mediaControls.dismiss()
+            } else {
+                mediaControls.update(currentDetail, _state.value)
+            }
+        }
+        if (Looper.myLooper() == Looper.getMainLooper()) update() else main.post(update)
+    }
+
+    private fun dismissMedia() {
+        if (Looper.myLooper() == Looper.getMainLooper()) mediaControls.dismiss()
+        else main.post { mediaControls.dismiss() }
     }
 
     private fun requestFocus() {

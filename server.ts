@@ -634,25 +634,69 @@ app.post('/api/summarize', async (req: Request, res: Response) => {
       res.status(400).json({ error: 'Article title and text are required.' });
       return;
     }
-    const body = blocks
-      .map((b) => (b.bullet ? `• ${String(b.text ?? '')}` : String(b.text ?? '')))
-      .join('\n')
-      .slice(0, 7_500);
+
+    let body = '';
+    for (const b of blocks) {
+      const line = `${b.bullet ? '• ' : ''}${String(b.text ?? '').trim()}`;
+      if (!line) continue;
+      if (body && body.length + 1 + line.length > 7_500) break;
+      body = body ? `${body}\n${line}` : line.slice(0, 7_500);
+    }
+    if (!body) {
+      res.status(400).json({ error: 'This article does not have enough text to summarise.' });
+      return;
+    }
 
     const ai = getGemini();
-    const interaction = await ai.interactions.create({
-      model: 'gemini-helium',
-      system_instruction: SUMMARIZE_SYSTEM,
-      input: `Title: ${title}\n\n${body}`,
-      generation_config: {
-        thinking_level: 'minimal',
-        temperature: 0.25,
-        max_output_tokens: 260,
-      },
-      store: false,
-    });
+    const retryable = new Set([429, 500, 502, 503, 504]);
+    let interaction: any = null;
+    let lastErr: any = null;
 
-    const text = interaction.output_text?.trim();
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      try {
+        interaction = await ai.interactions.create({
+          model: 'gemini-helium',
+          system_instruction: SUMMARIZE_SYSTEM,
+          input: `Title: ${title}\n\n${body}`,
+          generation_config: {
+            thinking_level: 'minimal',
+          },
+          store: false,
+        });
+        break;
+      } catch (err: any) {
+        lastErr = err;
+        const status = typeof err?.status === 'number' ? err.status : 0;
+        if (!retryable.has(status) || attempt === 3) throw err;
+        const retryAfterHeader = err?.headers?.get?.('retry-after') ?? err?.headers?.['retry-after'];
+        const retrySec = Number(retryAfterHeader);
+        const waitMs =
+          Number.isFinite(retrySec) && retrySec > 0
+            ? Math.min(6_000, Math.max(500, retrySec * 1_000))
+            : Math.min(6_000, 900 * Math.pow(2, attempt - 1) + Math.floor(Math.random() * 400));
+        await new Promise((r) => setTimeout(r, waitMs));
+      }
+    }
+
+    if (!interaction) throw lastErr ?? new Error('Could not generate summary.');
+
+    let text = typeof interaction.output_text === 'string' ? interaction.output_text.trim() : '';
+    if (!text && Array.isArray(interaction.steps)) {
+      text = interaction.steps
+        .filter((s: any) => s?.type === 'model_output')
+        .flatMap((s: any) => (Array.isArray(s.content) ? s.content : s.text ? [{ type: 'text', text: s.text }] : []))
+        .filter((c: any) => c?.type === 'text' && typeof c.text === 'string')
+        .map((c: any) => c.text)
+        .join('')
+        .trim();
+    }
+    if (!text && Array.isArray(interaction.outputs)) {
+      text = interaction.outputs
+        .filter((o: any) => o?.type === 'text' && typeof o.text === 'string')
+        .map((o: any) => o.text)
+        .join('')
+        .trim();
+    }
     if (!text) {
       res.status(502).json({ error: 'Gemini returned an empty summary. Try again.' });
       return;
@@ -660,7 +704,14 @@ app.post('/api/summarize', async (req: Request, res: Response) => {
     res.json({ summary: text });
   } catch (err: any) {
     const status = typeof err?.status === 'number' ? err.status : 500;
-    const message = err instanceof Error ? err.message : 'Could not generate summary.';
+    const message =
+      status === 429
+        ? 'Gemini rate limit reached. Wait a moment and try again.'
+        : status >= 500
+          ? `Gemini is busy right now (error ${status}). Try again shortly.`
+          : err instanceof Error
+            ? err.message
+            : 'Could not generate summary.';
     res.status(status >= 400 && status < 600 ? status : 500).json({ error: message });
   }
 });

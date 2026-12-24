@@ -399,6 +399,7 @@ class NewsViewModel(app: Application) : AndroidViewModel(app) {
     fun stopNarration() = narrator.stop()
     fun cycleNarrationRate() = narrator.cycleRate()
     fun cycleNarrationVoice() = narrator.cycleVoice()
+    fun refreshNarrationMedia() = narrator.refreshMediaControl()
 
     override fun onCleared() {
         narrator.shutdown()

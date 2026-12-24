@@ -588,6 +588,62 @@ export function ReaderView({
     }
   };
 
+  // Sync non-persistent OS / Quick Settings media control while listening
+  const mediaHandlersRef = useRef({ handleTogglePlay, handleStep, stopNarration });
+  mediaHandlersRef.current = { handleTogglePlay, handleStep, stopNarration };
+
+  useEffect(() => {
+    if (typeof navigator === 'undefined' || !('mediaSession' in navigator)) return;
+    const ms = navigator.mediaSession;
+    const clearMedia = () => {
+      try {
+        ms.metadata = null;
+        ms.playbackState = 'none';
+        ms.setActionHandler('play', null);
+        ms.setActionHandler('pause', null);
+        ms.setActionHandler('previoustrack', null);
+        ms.setActionHandler('nexttrack', null);
+        ms.setActionHandler('stop', null);
+      } catch {
+        // Ignore unsupported handlers
+      }
+    };
+
+    if (narrationStatus === 'idle' || !detail) {
+      clearMedia();
+      return;
+    }
+
+    const voiceLabel = usingGemini
+      ? GEMINI_VOICES[geminiVoiceIdx]?.name ?? ''
+      : voices[voiceIdx]?.name ?? '';
+    const artist = voiceLabel ? `${siteName} · ${voiceLabel}` : siteName;
+    const artworkSrc = heroUrl
+      ? heroUrl.startsWith('http')
+        ? `/api/image-proxy?url=${encodeURIComponent(heroUrl)}`
+        : heroUrl
+      : '';
+
+    try {
+      ms.metadata = new MediaMetadata({
+        title: detail.title || article.title || 'Star Reader',
+        artist,
+        album: detail.category || siteName,
+        artwork: artworkSrc ? [{ src: artworkSrc, sizes: '512x512', type: 'image/jpeg' }] : [],
+      });
+      ms.playbackState = narrationStatus === 'playing' ? 'playing' : 'paused';
+      ms.setActionHandler('play', () => mediaHandlersRef.current.handleTogglePlay());
+      ms.setActionHandler('pause', () => mediaHandlersRef.current.handleTogglePlay());
+      ms.setActionHandler('previoustrack', () => mediaHandlersRef.current.handleStep(-1));
+      ms.setActionHandler('nexttrack', () => mediaHandlersRef.current.handleStep(1));
+      ms.setActionHandler('stop', () => mediaHandlersRef.current.stopNarration());
+    } catch {
+      // Ignore browsers lacking full MediaMetadata support
+    }
+
+    return clearMedia;
+  }, [article.title, detail, geminiVoiceIdx, heroUrl, narrationStatus, siteName, usingGemini, voiceIdx, voices]);
+
   const fetchSummary = useCallback(
     async (force = false) => {
       if (!detail) return;

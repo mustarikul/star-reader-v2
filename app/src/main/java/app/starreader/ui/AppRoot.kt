@@ -151,6 +151,7 @@ fun AppRoot(vm: NewsViewModel, isDark: Boolean) {
                                 onStop = vm::stopNarration,
                                 onCycleRate = vm::cycleNarrationRate,
                                 onCycleVoice = vm::cycleNarrationVoice,
+                                onRefreshMedia = vm::refreshNarrationMedia,
                             ),
                             summary = SummaryControls(
                                 state = summary,
