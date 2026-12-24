@@ -93,11 +93,13 @@ export function ReaderView({
     [seedHex, isDark, amoled],
   );
 
-  // Summary state
+  // Background AI summary state (non-blocking while reading)
   const [summaryOpen, setSummaryOpen] = useState(false);
-  const [summaryLoading, setSummaryLoading] = useState(false);
+  const [summaryStatus, setSummaryStatus] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle');
+  const [summarySeen, setSummarySeen] = useState(false);
   const [summaryText, setSummaryText] = useState<string | null>(null);
   const [summaryError, setSummaryError] = useState<string | null>(null);
+  const summaryAbortRef = useRef<AbortController | null>(null);
 
   // Narration studio state (Gemini 3.8 Flash TTS primary + Web Speech fallback)
   const [narrationStatus, setNarrationStatus] = useState<'idle' | 'playing' | 'paused'>('idle');
@@ -198,8 +200,16 @@ export function ReaderView({
     setReadProgress(0);
     setScrollTop(0);
     setToolbarHidden(false);
+    summaryAbortRef.current?.abort();
+    summaryAbortRef.current = null;
+    setSummaryOpen(false);
+    setSummaryStatus('idle');
+    setSummarySeen(false);
+    setSummaryText(null);
+    setSummaryError(null);
     return () => {
       sessionRef.current += 1;
+      summaryAbortRef.current?.abort();
       teardownAudio();
     };
   }, [article.url, teardownAudio]);
@@ -578,28 +588,58 @@ export function ReaderView({
     }
   };
 
-  const fetchSummary = useCallback(async () => {
-    if (!detail) return;
-    haptics.confirm();
-    setSummaryOpen(true);
-    setSummaryLoading(true);
-    setSummaryError(null);
-    setSummaryText(null);
-    try {
-      const res = await fetch('/api/summarize', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ title: detail.title, blocks: detail.blocks }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Could not generate summary.');
-      setSummaryText(data.summary);
-    } catch (err) {
-      setSummaryError(err instanceof Error ? err.message : 'Could not generate summary.');
-    } finally {
-      setSummaryLoading(false);
-    }
-  }, [detail]);
+  const fetchSummary = useCallback(
+    async (force = false) => {
+      if (!detail) return;
+      if (!force) {
+        if (summaryStatus === 'ready') {
+          haptics.confirm();
+          setSummarySeen(true);
+          setSummaryOpen(true);
+          return;
+        }
+        if (summaryStatus === 'error') {
+          haptics.cardTap();
+          setSummaryOpen(true);
+          return;
+        }
+        if (summaryStatus === 'loading') {
+          haptics.segmentTick();
+          showToast('Summary is generating in the background…');
+          return;
+        }
+      }
+
+      haptics.confirm();
+      summaryAbortRef.current?.abort();
+      const controller = new AbortController();
+      summaryAbortRef.current = controller;
+      setSummaryOpen(false);
+      setSummaryStatus('loading');
+      setSummarySeen(false);
+      setSummaryError(null);
+      setSummaryText(null);
+      try {
+        const res = await fetch('/api/summarize', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ title: detail.title, blocks: detail.blocks }),
+          signal: controller.signal,
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Could not generate summary.');
+        if (controller.signal.aborted) return;
+        setSummaryText(data.summary);
+        setSummaryStatus('ready');
+        haptics.refreshDone();
+      } catch (err: any) {
+        if (err?.name === 'AbortError' || controller.signal.aborted) return;
+        setSummaryError(err instanceof Error ? err.message : 'Could not generate summary.');
+        setSummaryStatus('error');
+      }
+    },
+    [detail, showToast, summaryStatus],
+  );
 
   const handleShare = async () => {
     haptics.cardTap();
@@ -660,7 +700,6 @@ export function ReaderView({
     ? activeGeminiVoice.name
     : voices[voiceIdx]?.name?.split(' ').slice(0, 2).join(' ') ?? '';
   const listening = narrationStatus !== 'idle';
-  const narrationProgress = segments.length > 1 ? narratedPos / (segments.length - 1) : 0;
 
   return (
     <div
@@ -736,6 +775,39 @@ export function ReaderView({
           </div>
         )}
       </header>
+
+      {/* Material 3 Expressive pill notification shown only when the summary is ready (or errored) */}
+      {!loading && detail && ((summaryStatus === 'ready' && !summarySeen) || summaryStatus === 'error') && (
+        <div className="animate-pill-drop pointer-events-none absolute top-[74px] left-1/2 z-30">
+          <div className="relative flex items-center justify-center">
+            {summaryStatus === 'ready' && !summarySeen && (
+              <span
+                aria-hidden="true"
+                className="animate-gemini-halo pointer-events-none absolute inset-0 rounded-full bg-[var(--sr-primary)]"
+              />
+            )}
+            <button
+              type="button"
+              onClick={() => fetchSummary(false)}
+              className={`spring-morph pointer-events-auto relative flex items-center gap-2.5 rounded-full border py-2 pl-2 pr-4 shadow-[0_12px_30px_-8px_rgba(0,0,0,0.36)] active:scale-[0.91] active:rounded-[16px] ${
+                summaryStatus === 'error'
+                  ? 'border-[#410002]/12 bg-[#ffdada] text-[#410002] dark:border-[#ffdad6]/14 dark:bg-[#93000a] dark:text-[#ffdad6]'
+                  : 'border-white/14 bg-[var(--sr-primary)] text-[var(--sr-on-primary)]'
+              }`}
+            >
+              <span className="flex h-7 w-7 items-center justify-center rounded-full bg-current/16">
+                <Sparkles className="h-[15px] w-[15px]" />
+              </span>
+              <span className="text-[13.5px] font-bold whitespace-nowrap">
+                {summaryStatus === 'error' ? 'Summary failed' : 'Summary ready'}
+              </span>
+              <span className="text-xs font-bold opacity-85 whitespace-nowrap">
+                {summaryStatus === 'error' ? 'Retry' : 'View'}
+              </span>
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Scrollable Article Experience */}
       <div
@@ -868,7 +940,7 @@ export function ReaderView({
                 </div>
                 <button
                   type="button"
-                  onClick={fetchSummary}
+                  onClick={() => fetchSummary(false)}
                   className="spring-morph inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[var(--sr-primary-container)] px-4 py-2 text-xs font-bold text-[var(--sr-on-primary-container)] active:scale-95"
                 >
                   <Sparkles className="h-3.5 w-3.5" />
@@ -961,7 +1033,7 @@ export function ReaderView({
                 <div className="flex flex-wrap gap-2">
                   <button
                     type="button"
-                    onClick={fetchSummary}
+                    onClick={() => fetchSummary(false)}
                     className="spring-morph inline-flex items-center gap-1.5 rounded-full bg-[var(--sr-primary)] px-4 py-2.5 text-xs font-bold text-[var(--sr-on-primary)] active:scale-95"
                   >
                     <Sparkles className="h-3.5 w-3.5" />
@@ -999,7 +1071,7 @@ export function ReaderView({
             }`}
           >
             {listening ? (
-              <div className="space-y-2.5">
+              <div className="space-y-3">
                 {/* Equalizer + active paragraph position */}
                 <div className="flex items-center justify-between gap-3">
                   <div className="flex items-center gap-2.5 min-w-0">
@@ -1015,7 +1087,7 @@ export function ReaderView({
                       ))}
                     </div>
                     <div className="min-w-0">
-                      <div className="truncate text-xs font-bold">
+                      <div className="truncate text-[12.5px] font-bold">
                         {buffering
                           ? 'Preparing broadcast…'
                           : narrationStatus === 'playing'
@@ -1037,54 +1109,56 @@ export function ReaderView({
                       stopNarration();
                     }}
                     aria-label="Close audio player"
-                    className="spring-morph flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--sr-surface)] text-[var(--sr-on-surface-variant)] active:scale-90"
+                    className="spring-morph flex h-9.5 w-9.5 shrink-0 items-center justify-center rounded-full bg-[var(--sr-surface)] text-[var(--sr-on-surface-variant)] hover:bg-[var(--sr-primary-container)] hover:text-[var(--sr-on-primary-container)] active:scale-[0.84] active:rounded-[12px]"
                   >
                     <X className="h-4 w-4" />
                   </button>
                 </div>
 
-                <WavyProgressBar progress={narrationProgress} />
-
-                {/* Transport controls */}
+                {/* Material 3 Expressive transport controls (no redundant seekbar) */}
                 <div className="flex items-center justify-between gap-2">
                   <button
                     type="button"
                     onClick={handleCycleRate}
-                    className="spring-morph rounded-full bg-[var(--sr-surface)] px-3 py-1.5 text-xs font-bold tabular-nums active:scale-95"
+                    className="spring-morph flex h-9.5 min-w-[56px] items-center justify-center rounded-[20px] bg-[var(--sr-surface)] px-3.5 text-xs font-bold tabular-nums hover:bg-[var(--sr-primary-container)] hover:text-[var(--sr-on-primary-container)] active:scale-[0.88] active:rounded-[12px]"
                   >
-                    {RATES[rateIdx]}×
+                    <span key={rateIdx} className="animate-pop-in">
+                      {RATES[rateIdx]}×
+                    </span>
                   </button>
 
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex items-center gap-2">
                     <button
                       type="button"
                       onClick={() => handleStep(-1)}
                       aria-label="Previous paragraph"
-                      className="spring-morph flex h-10 w-10 items-center justify-center rounded-full bg-[var(--sr-surface)] active:scale-90"
+                      className="spring-morph flex h-11 w-11 items-center justify-center rounded-full bg-[var(--sr-secondary-container)] text-[var(--sr-on-secondary-container)] hover:bg-[var(--sr-primary-container)] hover:text-[var(--sr-on-primary-container)] active:scale-[0.84] active:rounded-[13px]"
                     >
-                      <SkipBack className="h-4 w-4" />
+                      <SkipBack className="h-4.5 w-4.5" />
                     </button>
                     <button
                       type="button"
                       onClick={handleTogglePlay}
                       aria-label={narrationStatus === 'playing' ? 'Pause' : 'Resume'}
-                      className={`spring-morph flex h-13 w-13 items-center justify-center bg-[var(--sr-primary)] text-[var(--sr-on-primary)] shadow-md active:scale-90 ${
-                        narrationStatus === 'playing' ? 'rounded-[18px]' : 'rounded-full'
+                      className={`spring-morph flex h-[54px] items-center justify-center bg-[var(--sr-primary)] text-[var(--sr-on-primary)] shadow-md active:scale-[0.86] active:rounded-[14px] ${
+                        narrationStatus === 'playing' ? 'w-[66px] rounded-[18px]' : 'w-[56px] rounded-full'
                       }`}
                     >
-                      {narrationStatus === 'playing' ? (
-                        <Pause className="h-6 w-6 fill-current" />
-                      ) : (
-                        <Play className="ml-0.5 h-6 w-6 fill-current" />
-                      )}
+                      <span key={narrationStatus} className="animate-pop-in flex items-center justify-center">
+                        {narrationStatus === 'playing' ? (
+                          <Pause className="h-6 w-6 fill-current" />
+                        ) : (
+                          <Play className="ml-0.5 h-6 w-6 fill-current" />
+                        )}
+                      </span>
                     </button>
                     <button
                       type="button"
                       onClick={() => handleStep(1)}
                       aria-label="Next paragraph"
-                      className="spring-morph flex h-10 w-10 items-center justify-center rounded-full bg-[var(--sr-surface)] active:scale-90"
+                      className="spring-morph flex h-11 w-11 items-center justify-center rounded-full bg-[var(--sr-secondary-container)] text-[var(--sr-on-secondary-container)] hover:bg-[var(--sr-primary-container)] hover:text-[var(--sr-on-primary-container)] active:scale-[0.84] active:rounded-[13px]"
                     >
-                      <SkipForward className="h-4 w-4" />
+                      <SkipForward className="h-4.5 w-4.5" />
                     </button>
                   </div>
 
@@ -1092,9 +1166,11 @@ export function ReaderView({
                     type="button"
                     onClick={handleCycleVoice}
                     disabled={!voiceLabel}
-                    className="spring-morph max-w-[78px] truncate rounded-full bg-[var(--sr-surface)] px-3 py-1.5 text-xs font-bold disabled:opacity-40 active:scale-95"
+                    className="spring-morph flex h-9.5 max-w-[96px] min-w-[60px] items-center justify-center truncate rounded-[20px] bg-[var(--sr-surface)] px-3.5 text-xs font-bold hover:bg-[var(--sr-primary-container)] hover:text-[var(--sr-on-primary-container)] disabled:opacity-40 active:scale-[0.88] active:rounded-[12px]"
                   >
-                    {voiceLabel || 'Voice'}
+                    <span key={voiceLabel} className="animate-pop-in truncate">
+                      {voiceLabel || 'Voice'}
+                    </span>
                   </button>
                 </div>
               </div>
@@ -1102,11 +1178,39 @@ export function ReaderView({
               <div className="flex items-center gap-0.5">
                 <button
                   type="button"
-                  onClick={fetchSummary}
+                  onClick={() => fetchSummary(false)}
                   aria-label="Summarize article"
-                  className="spring-morph flex h-10 w-10 items-center justify-center rounded-full bg-[var(--sr-primary-container)] text-[var(--sr-on-primary-container)] active:scale-90"
+                  className={`spring-morph relative flex h-10 w-10 items-center justify-center rounded-full active:scale-90 ${
+                    summaryStatus === 'ready' && !summarySeen
+                      ? 'bg-[var(--sr-primary)] text-[var(--sr-on-primary)]'
+                      : 'bg-[var(--sr-primary-container)] text-[var(--sr-on-primary-container)]'
+                  }`}
                 >
-                  <Sparkles className="h-[18px] w-[18px]" />
+                  {summaryStatus === 'loading' && (
+                    <svg
+                      viewBox="0 0 36 36"
+                      className="h-8 w-8 animate-spin text-[var(--sr-primary)]"
+                      aria-hidden="true"
+                    >
+                      <circle
+                        cx="18"
+                        cy="18"
+                        r="14.5"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeOpacity="0.2"
+                        strokeWidth="2.6"
+                      />
+                      <path
+                        d="M18 3.5a14.5 14.5 0 0 1 12.5 7.2"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2.6"
+                        strokeLinecap="round"
+                      />
+                    </svg>
+                  )}
+                  <Sparkles className={summaryStatus === 'loading' ? 'absolute h-3.5 w-3.5' : 'h-[18px] w-[18px]'} />
                 </button>
                 <div className="mx-1 h-5 w-px bg-[var(--sr-on-secondary-container)]/18" />
                 <button
@@ -1159,11 +1263,11 @@ export function ReaderView({
 
       <SummarySheet
         open={summaryOpen}
-        loading={summaryLoading}
+        loading={summaryStatus === 'loading'}
         summary={summaryText}
         error={summaryError}
         onDismiss={() => setSummaryOpen(false)}
-        onRegenerate={fetchSummary}
+        onRegenerate={() => fetchSummary(true)}
       />
     </div>
   );

@@ -3,14 +3,22 @@ package app.starreader.ui
 import android.widget.Toast
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -43,6 +51,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -96,6 +105,7 @@ import app.starreader.data.Sources
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.Locale
+import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.roundToInt
 
@@ -112,8 +122,10 @@ data class NarrationControls(
 
 data class SummaryControls(
     val state: SummaryState,
+    val sheetOpen: Boolean,
     val hasGeminiKey: Boolean,
     val onOpen: (ArticleDetail) -> Unit,
+    val onOpenSheet: () -> Unit,
     val onDismiss: () -> Unit,
     val onRetry: (ArticleDetail) -> Unit,
     val onChangeKey: () -> Unit,
@@ -172,8 +184,6 @@ fun ReaderScreen(
     val collapseThresholdPx = remember(density) { with(density) { 160.dp.toPx() }.roundToInt() }
     val hideThresholdPx = remember(density) { with(density) { 110.dp.toPx() }.roundToInt() }
     val showThresholdPx = remember(density) { with(density) { 60.dp.toPx() }.roundToInt() }
-    val heroFallbackPx = remember(density) { with(density) { 420.dp.toPx() } }
-    val bodyFallbackPx = remember(density) { with(density) { 96.dp.toPx() } }
 
     // Springy capsule hide/show + smooth overscroll bounce while reading
     var capsuleHidden by remember(url) { mutableStateOf(false) }
@@ -234,34 +244,56 @@ fun ReaderScreen(
             else listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > collapseThresholdPx
         }
     }
-    val readProgress by remember(hasHero, heroFallbackPx, bodyFallbackPx) {
+    // Precompute deterministic per-item height weights once so scrolling never jumps as items recycle.
+    val detailForWeights = ready?.detail
+    val progressTable = remember(detailForWeights, fontScale, hasHero, density) {
+        val d = detailForWeights ?: return@remember null
+        val n = d.blocks.size + 2 // heroAndHeader + blocks + endCard
+        val weights = FloatArray(n)
+        val cum = FloatArray(n + 1)
+        val charsPerLine = (39f / fontScale).coerceAtLeast(18f)
+        val standfirstLines = if (!d.standfirst.isNullOrBlank()) ceil(d.standfirst.length / 36f).coerceAtLeast(1f) else 0f
+        val titleLines = ceil(d.title.length / 26f).coerceAtLeast(1f)
+        val heroDp = (if (hasHero) 244f + 24f else 96f) + 12f + 120f + titleLines * 32f + standfirstLines * 27.4f
+        weights[0] = with(density) { heroDp.dp.toPx() }
+        d.blocks.forEachIndexed { idx, b ->
+            val blockDp = when {
+                b.heading -> 30f + ceil(b.text.length / 26f).coerceAtLeast(1f) * 28f
+                else -> 18f + ceil(b.text.length / charsPerLine).coerceAtLeast(1f) * 29.6f * fontScale
+            }
+            weights[idx + 1] = with(density) { blockDp.dp.toPx() }
+        }
+        weights[n - 1] = with(density) { 184.dp.toPx() }
+        for (i in 0 until n) cum[i + 1] = cum[i] + weights[i]
+        weights to cum
+    }
+    val readProgress by remember(progressTable) {
         derivedStateOf {
-            val firstIdx = listState.firstVisibleItemIndex
+            val table = progressTable ?: return@derivedStateOf 0f
+            val (weights, cum) = table
+            val firstIdx = listState.firstVisibleItemIndex.coerceIn(0, weights.lastIndex)
             val firstOffset = listState.firstVisibleItemScrollOffset
             if (firstIdx == 0 && firstOffset == 0) return@derivedStateOf 0f
 
             val info = listState.layoutInfo
-            val total = info.totalItemsCount
-            if (total <= 0) return@derivedStateOf 0f
-            if (!listState.canScrollForward) return@derivedStateOf 1f
-
+            val total = weights.size
             val visible = info.visibleItemsInfo
-            val bodyVisible = visible.filter { it.index > 0 }
-            val avgBodyPx = if (bodyVisible.isNotEmpty()) {
-                bodyVisible.sumOf { it.size }.toFloat() / bodyVisible.size.toFloat()
+            val firstSize = visible.firstOrNull { it.index == firstIdx }?.size?.toFloat() ?: weights[firstIdx]
+            val fracInFirst = (firstOffset.toFloat() / firstSize.coerceAtLeast(1f)).coerceIn(0f, 1f)
+            val scrolled = cum[firstIdx] + fracInFirst * weights[firstIdx]
+
+            val lastVis = visible.lastOrNull()
+            val remaining = if (lastVis == null) {
+                (cum[total] - scrolled - info.viewportSize.height.toFloat()).coerceAtLeast(0f)
+            } else if (lastVis.index >= total - 1) {
+                (lastVis.offset + lastVis.size + info.afterContentPadding - info.viewportEndOffset).toFloat().coerceAtLeast(0f)
             } else {
-                bodyFallbackPx
+                val tailAfterLast = (cum[total] - cum[(lastVis.index + 1).coerceAtMost(total)]).coerceAtLeast(0f)
+                val lastHidden = (lastVis.offset + lastVis.size - info.viewportEndOffset).toFloat().coerceAtLeast(0f)
+                tailAfterLast + lastHidden + info.afterContentPadding.toFloat()
             }
-            val heroPx = visible.firstOrNull { it.index == 0 }?.size?.toFloat()
-                ?: if (hasHero) heroFallbackPx else avgBodyPx
-            val totalHeightPx = heroPx + (total - 1).coerceAtLeast(0) * avgBodyPx
-            val maxScrollPx = (totalHeightPx - info.viewportSize.height.toFloat()).coerceAtLeast(1f)
-            val scrolledPx = if (firstIdx == 0) {
-                firstOffset.toFloat()
-            } else {
-                heroPx + (firstIdx - 1) * avgBodyPx + firstOffset.toFloat()
-            }
-            (scrolledPx / maxScrollPx).coerceIn(0f, 1f)
+            val denom = (scrolled + remaining).coerceAtLeast(1f)
+            (scrolled / denom).coerceIn(0f, 1f)
         }
     }
     val readMinutes = remember(ready?.detail) {
@@ -300,12 +332,24 @@ fun ReaderScreen(
     }
 
     val sState = summary.state
-    val summarySheetOpen = sState is SummaryState.Loading || sState is SummaryState.Ready || sState is SummaryState.Error
+    val summarySheetOpen = summary.sheetOpen && (sState is SummaryState.Ready || sState is SummaryState.Error)
     val summaryBlur by animateDpAsState(
         targetValue = if (summarySheetOpen) 10.dp else 0.dp,
         animationSpec = ExpressiveMotion.effectsDefault(),
         label = "summaryBlur",
     )
+    var summarySeen by remember(url) { mutableStateOf(false) }
+    LaunchedEffect(sState) {
+        if (sState is SummaryState.Loading) summarySeen = false
+        if (sState is SummaryState.Ready && summary.sheetOpen) summarySeen = true
+    }
+    var prevSummaryState by remember(url) { mutableStateOf<SummaryState>(SummaryState.Hidden) }
+    LaunchedEffect(sState) {
+        if (prevSummaryState is SummaryState.Loading && sState is SummaryState.Ready) {
+            ExpressiveHaptics.refreshDone(view)
+        }
+        prevSummaryState = sState
+    }
 
     DynamicArticleTheme(imageUrl = heroUrl, darkTheme = isDark, amoled = amoled) { _, seedColor ->
         Box(
@@ -323,6 +367,19 @@ fun ReaderScreen(
                 when (state) {
                     is ReaderState.Ready -> {
                         val listening = narration.state.status != NarrationStatus.Idle
+                        val triggerSummary: () -> Unit = {
+                            ExpressiveHaptics.confirm(view)
+                            when (sState) {
+                                SummaryState.Loading ->
+                                    Toast.makeText(context, "Summary is generating in the background\u2026", Toast.LENGTH_SHORT).show()
+                                is SummaryState.Ready -> {
+                                    summarySeen = true
+                                    summary.onOpenSheet()
+                                }
+                                is SummaryState.Error -> summary.onOpenSheet()
+                                else -> summary.onOpen(state.detail)
+                            }
+                        }
                         ExpressiveArticleBody(
                             detail = state.detail,
                             fontScale = fontScale,
@@ -333,10 +390,7 @@ fun ReaderScreen(
                             listState = listState,
                             narratedIndex = if (listening) narration.state.index else null,
                             overscrollOffsetY = overscrollY.value,
-                            onOpenSummary = {
-                                ExpressiveHaptics.confirm(view)
-                                summary.onOpen(state.detail)
-                            },
+                            onOpenSummary = triggerSummary,
                             onToggleBookmark = toggleBookmark,
                             onOpenSite = { openInBrowser(context, url) },
                         )
@@ -346,10 +400,9 @@ fun ReaderScreen(
                                 ExpressiveHaptics.segmentTick(view)
                                 onFontScale(it)
                             },
-                            onOpenSummary = {
-                                ExpressiveHaptics.confirm(view)
-                                summary.onOpen(state.detail)
-                            },
+                            onOpenSummary = triggerSummary,
+                            summaryState = sState,
+                            summarySeen = summarySeen,
                             totalParagraphs = state.detail.blocks.size + 1,
                             narration = narration,
                             onListen = listen,
@@ -490,6 +543,7 @@ fun ReaderScreen(
                             WavyProgressBar(
                                 progress = readProgress,
                                 animateWave = readProgress > 0f && readProgress < 1f,
+                                smooth = false,
                                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 5.dp),
                             )
                             HorizontalDivider(
@@ -498,6 +552,32 @@ fun ReaderScreen(
                             )
                         }
                     }
+                }
+
+                // Material 3 Expressive pill notification shown only when the summary is ready (or errored)
+                if (ready != null) {
+                    SummaryReadyPill(
+                        state = sState,
+                        seen = summarySeen,
+                        onClick = {
+                            when (sState) {
+                                is SummaryState.Ready -> {
+                                    ExpressiveHaptics.confirm(view)
+                                    summarySeen = true
+                                    summary.onOpenSheet()
+                                }
+                                is SummaryState.Error -> {
+                                    ExpressiveHaptics.cardTap(view)
+                                    summary.onOpenSheet()
+                                }
+                                else -> Unit
+                            }
+                        },
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .statusBarsPadding()
+                            .padding(top = 74.dp),
+                    )
                 }
             }
 
@@ -511,6 +591,7 @@ fun ReaderScreen(
             }
             SummarySheet(
                 state = sState,
+                open = summarySheetOpen,
                 onDismiss = summary.onDismiss,
                 onRegenerate = { ready?.let { summary.onRetry(it.detail) } },
                 onChangeKey = summary.onChangeKey,
@@ -899,10 +980,119 @@ private fun ExpressiveArticleBody(
 }
 
 @Composable
+private fun SummaryReadyPill(
+    state: SummaryState,
+    seen: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val isReady = state is SummaryState.Ready
+    val isError = state is SummaryState.Error
+    val visible = (isReady && !seen) || isError
+
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val pressScale by animateFloatAsState(
+        targetValue = if (pressed) 0.91f else 1f,
+        animationSpec = ExpressiveMotion.bouncy(),
+        label = "pillPress",
+    )
+    val corner by animateDpAsState(
+        targetValue = if (pressed) 16.dp else 28.dp,
+        animationSpec = ExpressiveMotion.dpSpatialFast,
+        label = "pillCorner",
+    )
+    val bgColor = if (isError) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.primary
+    val fgColor = if (isError) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onPrimary
+
+    val infinite = rememberInfiniteTransition(label = "readyPillHalo")
+    val halo by infinite.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(1800, easing = LinearEasing), RepeatMode.Restart),
+        label = "readyHalo",
+    )
+
+    AnimatedVisibility(
+        visible = visible,
+        enter = slideInVertically(ExpressiveMotion.bouncy()) { -it - 36 } +
+            scaleIn(initialScale = 0.78f, animationSpec = ExpressiveMotion.bouncy()) +
+            fadeIn(ExpressiveMotion.effectsDefault()),
+        exit = slideOutVertically(ExpressiveMotion.intOffsetSpatial) { -it - 24 } +
+            scaleOut(targetScale = 0.84f, animationSpec = ExpressiveMotion.spatialFast()) +
+            fadeOut(ExpressiveMotion.effectsFast()),
+        modifier = modifier,
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            if (isReady && !seen) {
+                Box(
+                    Modifier
+                        .matchParentSize()
+                        .graphicsLayer {
+                            val sx = 1f + halo * 0.14f
+                            val sy = 1f + halo * 0.48f
+                            scaleX = sx
+                            scaleY = sy
+                            alpha = (1f - halo) * 0.34f
+                        }
+                        .clip(RoundedCornerShape(corner.coerceAtLeast(0.dp)))
+                        .background(MaterialTheme.colorScheme.primary),
+                )
+            }
+            Surface(
+                shape = RoundedCornerShape(corner.coerceAtLeast(0.dp)),
+                color = bgColor,
+                shadowElevation = 12.dp,
+                border = BorderStroke(1.dp, fgColor.copy(alpha = 0.12f)),
+                modifier = Modifier
+                    .graphicsLayer {
+                        scaleX = pressScale
+                        scaleY = pressScale
+                    }
+                    .clickable(interactionSource = interaction, indication = null, onClick = onClick),
+            ) {
+                Row(
+                    modifier = Modifier.padding(start = 8.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Box(
+                        Modifier
+                            .size(28.dp)
+                            .clip(CircleShape)
+                            .background(fgColor.copy(alpha = 0.16f)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        SparkleIcon(modifier = Modifier.size(15.dp), tint = fgColor)
+                    }
+                    Text(
+                        if (isError) "Summary failed" else "Summary ready",
+                        style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.5.sp),
+                        color = fgColor,
+                        maxLines = 1,
+                    )
+                    Text(
+                        if (isError) "Retry" else "View",
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                        ),
+                        color = fgColor.copy(alpha = 0.85f),
+                        maxLines = 1,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun ReaderFloatingCapsule(
     fontScale: Float,
     onFontScale: (Float) -> Unit,
     onOpenSummary: () -> Unit,
+    summaryState: SummaryState,
+    summarySeen: Boolean,
     totalParagraphs: Int,
     narration: NarrationControls,
     onListen: () -> Unit,
@@ -948,7 +1138,7 @@ private fun ReaderFloatingCapsule(
             label = "capsuleMode",
         ) { isListening ->
             if (isListening) NarrationStudio(narration, totalParagraphs)
-            else ReadCapsuleControls(fontScale, onFontScale, onOpenSummary, onListen)
+            else ReadCapsuleControls(fontScale, onFontScale, onOpenSummary, summaryState, summarySeen, onListen)
         }
     }
 }
@@ -958,6 +1148,8 @@ private fun ReadCapsuleControls(
     fontScale: Float,
     onChange: (Float) -> Unit,
     onOpenSummary: () -> Unit,
+    summaryState: SummaryState,
+    summarySeen: Boolean,
     onListen: () -> Unit,
 ) {
     val decInteraction = remember { MutableInteractionSource() }
@@ -970,11 +1162,14 @@ private fun ReadCapsuleControls(
 
     val spkInteraction = remember { MutableInteractionSource() }
     val spkPressed by spkInteraction.collectIsPressedAsState()
-    val spkScale by animateFloatAsState(if (spkPressed) 0.9f else 1f, ExpressiveMotion.floatSpatial, label = "spkS")
+    val spkScale by animateFloatAsState(if (spkPressed) 0.88f else 1f, ExpressiveMotion.floatSpatial, label = "spkS")
 
     val lisInteraction = remember { MutableInteractionSource() }
     val lisPressed by lisInteraction.collectIsPressedAsState()
     val lisScale by animateFloatAsState(if (lisPressed) 0.94f else 1f, ExpressiveMotion.floatSpatial, label = "lisS")
+
+    val summaryLoading = summaryState is SummaryState.Loading
+    val summaryReady = summaryState is SummaryState.Ready && !summarySeen
 
     Row(
         Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
@@ -986,11 +1181,26 @@ private fun ReadCapsuleControls(
                 .size(40.dp)
                 .graphicsLayer { scaleX = spkScale; scaleY = spkScale }
                 .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.primaryContainer)
+                .background(
+                    if (summaryReady) MaterialTheme.colorScheme.primary
+                    else MaterialTheme.colorScheme.primaryContainer,
+                )
                 .clickable(interactionSource = spkInteraction, indication = null, onClick = onOpenSummary),
             contentAlignment = Alignment.Center,
         ) {
-            SparkleIcon(Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onPrimaryContainer)
+            if (summaryLoading) {
+                CircularProgressIndicator(
+                    strokeWidth = 2.2.dp,
+                    color = MaterialTheme.colorScheme.primary,
+                    trackColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.2f),
+                    modifier = Modifier.size(32.dp),
+                )
+            }
+            SparkleIcon(
+                Modifier.size(if (summaryLoading) 15.dp else 18.dp),
+                tint = if (summaryReady) MaterialTheme.colorScheme.onPrimary
+                else MaterialTheme.colorScheme.onPrimaryContainer,
+            )
         }
         Spacer(
             Modifier.padding(horizontal = 4.dp).width(1.dp).height(20.dp)
@@ -1060,11 +1270,10 @@ private fun NarrationStudio(narration: NarrationControls, totalParagraphs: Int) 
     val view = LocalView.current
     val playing = s.status == NarrationStatus.Playing
     val currentPos = (s.index + 2).coerceIn(1, max(1, totalParagraphs))
-    val audioProgress = if (totalParagraphs > 1) (currentPos - 1).toFloat() / (totalParagraphs - 1).toFloat() else 0f
 
     Column(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Row(
             Modifier.fillMaxWidth(),
@@ -1084,7 +1293,7 @@ private fun NarrationStudio(narration: NarrationControls, totalParagraphs: Int) 
                             playing -> s.engineLabel
                             else -> "Paused"
                         },
-                        style = MaterialTheme.typography.labelLarge.copy(fontSize = 12.sp),
+                        style = MaterialTheme.typography.labelLarge.copy(fontSize = 12.5.sp),
                         color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -1101,52 +1310,48 @@ private fun NarrationStudio(narration: NarrationControls, totalParagraphs: Int) 
                     )
                 }
             }
-            Box(
-                modifier = Modifier
-                    .size(36.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.surface)
-                    .clickable { ExpressiveHaptics.cardTap(view); narration.onStop() },
-                contentAlignment = Alignment.Center,
-            ) {
-                CloseIcon(modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            ExpressiveTransportButton(
+                size = 38.dp,
+                restCorner = 19.dp,
+                pressedCorner = 12.dp,
+                onClick = {
+                    ExpressiveHaptics.cardTap(view)
+                    narration.onStop()
+                },
+            ) { tint ->
+                CloseIcon(modifier = Modifier.size(16.dp), tint = tint)
             }
         }
 
-        WavyProgressBar(progress = audioProgress, animateWave = playing)
-
+        // Material 3 Expressive transport buttons with spring morphing & haptics (no redundant seekbar)
         Row(
             Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Box(
-                modifier = Modifier
-                    .widthIn(min = 48.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.surface)
-                    .clickable { ExpressiveHaptics.segmentTick(view); narration.onCycleRate() }
-                    .padding(horizontal = 12.dp, vertical = 7.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    rateLabel(s.rate),
-                    style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.sp),
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                )
-            }
+            ExpressivePillButton(
+                label = rateLabel(s.rate),
+                onClick = {
+                    ExpressiveHaptics.segmentTick(view)
+                    narration.onCycleRate()
+                },
+                modifier = Modifier.widthIn(min = 56.dp),
+            )
 
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Box(
-                    modifier = Modifier
-                        .size(40.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.surface)
-                        .clickable { ExpressiveHaptics.segmentTick(view); narration.onPrevious() },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    SkipIcon(forward = false, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurface)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ExpressiveTransportButton(
+                    size = 44.dp,
+                    restCorner = 22.dp,
+                    pressedCorner = 13.dp,
+                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                    pressedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                    onClick = {
+                        ExpressiveHaptics.segmentTick(view)
+                        narration.onPrevious()
+                    },
+                ) { tint ->
+                    SkipIcon(forward = false, modifier = Modifier.size(17.dp), tint = tint)
                 }
                 PlayPauseButton(
                     playing = playing,
@@ -1155,59 +1360,190 @@ private fun NarrationStudio(narration: NarrationControls, totalParagraphs: Int) 
                         narration.onToggle()
                     },
                 )
-                Box(
-                    modifier = Modifier
-                        .size(40.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.surface)
-                        .clickable { ExpressiveHaptics.segmentTick(view); narration.onNext() },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    SkipIcon(forward = true, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurface)
+                ExpressiveTransportButton(
+                    size = 44.dp,
+                    restCorner = 22.dp,
+                    pressedCorner = 13.dp,
+                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                    pressedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                    onClick = {
+                        ExpressiveHaptics.segmentTick(view)
+                        narration.onNext()
+                    },
+                ) { tint ->
+                    SkipIcon(forward = true, modifier = Modifier.size(17.dp), tint = tint)
                 }
             }
 
-            Box(
-                modifier = Modifier
-                    .widthIn(min = 56.dp, max = 96.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.surface)
-                    .clickable { ExpressiveHaptics.segmentTick(view); narration.onCycleVoice() }
-                    .padding(horizontal = 12.dp, vertical = 7.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    s.voiceLabel.ifBlank { "Voice" },
-                    style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.sp),
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
+            ExpressivePillButton(
+                label = s.voiceLabel.ifBlank { "Voice" },
+                onClick = {
+                    ExpressiveHaptics.segmentTick(view)
+                    narration.onCycleVoice()
+                },
+                modifier = Modifier.widthIn(min = 60.dp, max = 100.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun ExpressiveTransportButton(
+    size: androidx.compose.ui.unit.Dp,
+    restCorner: androidx.compose.ui.unit.Dp,
+    pressedCorner: androidx.compose.ui.unit.Dp,
+    containerColor: Color = MaterialTheme.colorScheme.surface,
+    pressedContainerColor: Color = MaterialTheme.colorScheme.primaryContainer,
+    contentColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+    onClick: () -> Unit,
+    icon: @Composable (Color) -> Unit,
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) 0.86f else 1f,
+        animationSpec = ExpressiveMotion.bouncy(),
+        label = "trScale",
+    )
+    val corner by animateDpAsState(
+        targetValue = if (pressed) pressedCorner else restCorner,
+        animationSpec = ExpressiveMotion.dpSpatialFast,
+        label = "trCorner",
+    )
+    val bg by animateColorAsState(
+        targetValue = if (pressed) pressedContainerColor else containerColor,
+        animationSpec = ExpressiveMotion.effectsFast(),
+        label = "trBg",
+    )
+    val fg by animateColorAsState(
+        targetValue = if (pressed) MaterialTheme.colorScheme.onPrimaryContainer else contentColor,
+        animationSpec = ExpressiveMotion.effectsFast(),
+        label = "trFg",
+    )
+    Box(
+        modifier = Modifier
+            .size(size)
+            .graphicsLayer { scaleX = scale; scaleY = scale }
+            .clip(RoundedCornerShape(corner.coerceAtLeast(0.dp)))
+            .background(bg)
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        icon(fg)
+    }
+}
+
+@Composable
+private fun ExpressivePillButton(
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) 0.90f else 1f,
+        animationSpec = ExpressiveMotion.bouncy(),
+        label = "pillScale",
+    )
+    val corner by animateDpAsState(
+        targetValue = if (pressed) 12.dp else 20.dp,
+        animationSpec = ExpressiveMotion.dpSpatialFast,
+        label = "pillCorner",
+    )
+    val bg by animateColorAsState(
+        targetValue = if (pressed) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
+        animationSpec = ExpressiveMotion.effectsFast(),
+        label = "pillBg",
+    )
+    val fg by animateColorAsState(
+        targetValue = if (pressed) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+        animationSpec = ExpressiveMotion.effectsFast(),
+        label = "pillFg",
+    )
+    Box(
+        modifier = modifier
+            .height(38.dp)
+            .graphicsLayer { scaleX = scale; scaleY = scale }
+            .clip(RoundedCornerShape(corner.coerceAtLeast(0.dp)))
+            .background(bg)
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
+            .padding(horizontal = 13.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        AnimatedContent(
+            targetState = label,
+            transitionSpec = {
+                (fadeIn(ExpressiveMotion.effectsFast()) + scaleIn(initialScale = 0.85f, animationSpec = ExpressiveMotion.spatialFast())) togetherWith
+                    (fadeOut(ExpressiveMotion.effectsFast()) + scaleOut(targetScale = 0.85f, animationSpec = ExpressiveMotion.effectsFast()))
+            },
+            label = "pillText",
+        ) { text ->
+            Text(
+                text,
+                style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.sp, fontWeight = FontWeight.Bold),
+                color = fg,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }
 
 @Composable
 private fun PlayPauseButton(playing: Boolean, onClick: () -> Unit) {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) 0.86f else 1f,
+        animationSpec = ExpressiveMotion.bouncy(),
+        label = "playScale",
+    )
     val corner by animateDpAsState(
-        targetValue = if (playing) 18.dp else 26.dp,
+        targetValue = when {
+            pressed -> 14.dp
+            playing -> 18.dp
+            else -> 28.dp
+        },
         animationSpec = ExpressiveMotion.dpSpatialFast,
         label = "playCorner",
     )
-    Surface(
-        onClick = onClick,
-        shape = RoundedCornerShape(corner.coerceAtLeast(0.dp)),
-        color = MaterialTheme.colorScheme.primary,
-        contentColor = MaterialTheme.colorScheme.onPrimary,
-        shadowElevation = 4.dp,
-        modifier = Modifier.size(52.dp),
+    val width by animateDpAsState(
+        targetValue = if (playing) 66.dp else 56.dp,
+        animationSpec = ExpressiveMotion.dpSpatialFast,
+        label = "playWidth",
+    )
+    val bg by animateColorAsState(
+        targetValue = if (pressed) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.primary,
+        animationSpec = ExpressiveMotion.effectsFast(),
+        label = "playBg",
+    )
+    val fg by animateColorAsState(
+        targetValue = if (pressed) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onPrimary,
+        animationSpec = ExpressiveMotion.effectsFast(),
+        label = "playFg",
+    )
+    Box(
+        modifier = Modifier
+            .height(54.dp)
+            .width(width.coerceAtLeast(48.dp))
+            .graphicsLayer { scaleX = scale; scaleY = scale }
+            .clip(RoundedCornerShape(corner.coerceAtLeast(0.dp)))
+            .background(bg)
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick),
+        contentAlignment = Alignment.Center,
     ) {
-        Box(contentAlignment = Alignment.Center) {
-            Crossfade(targetState = playing, label = "playIcon") { isPlaying ->
-                if (isPlaying) PauseIcon(Modifier.size(22.dp), tint = MaterialTheme.colorScheme.onPrimary)
-                else PlayIcon(Modifier.size(22.dp).padding(start = 2.dp), tint = MaterialTheme.colorScheme.onPrimary)
-            }
+        AnimatedContent(
+            targetState = playing,
+            transitionSpec = {
+                (fadeIn(ExpressiveMotion.effectsFast()) + scaleIn(initialScale = 0.6f, animationSpec = ExpressiveMotion.bouncy())) togetherWith
+                    (fadeOut(ExpressiveMotion.effectsFast()) + scaleOut(targetScale = 0.6f, animationSpec = ExpressiveMotion.effectsFast()))
+            },
+            label = "playIcon",
+        ) { isPlaying ->
+            if (isPlaying) PauseIcon(Modifier.size(23.dp), tint = fg)
+            else PlayIcon(Modifier.size(23.dp).padding(start = 2.dp), tint = fg)
         }
     }
 }

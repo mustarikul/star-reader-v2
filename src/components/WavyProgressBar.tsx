@@ -1,4 +1,10 @@
-export function WavyProgressBar({ progress }: { progress: number }) {
+export function WavyProgressBar({
+  progress,
+  smooth = false,
+}: {
+  progress: number;
+  smooth?: boolean;
+}) {
   const pct = Math.max(0, Math.min(100, progress * 100));
   const animate = pct > 0 && pct < 100;
 
@@ -9,7 +15,9 @@ export function WavyProgressBar({ progress }: { progress: number }) {
         <div className="h-[3px] w-full rounded-full bg-[var(--sr-surface-highest)]" />
         {/* Clipped sinusoidal active wave */}
         <div
-          className="absolute left-0 top-0 h-full overflow-hidden transition-[width] duration-150 ease-out"
+          className={`absolute left-0 top-0 h-full overflow-hidden ${
+            smooth ? 'transition-[width] duration-150 ease-out' : ''
+          }`}
           style={{ width: `${pct}%` }}
         >
           <svg

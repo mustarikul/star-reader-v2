@@ -41,6 +41,7 @@ fun AppRoot(vm: NewsViewModel, isDark: Boolean) {
     val updateState by vm.updateState.collectAsStateWithLifecycle()
     val narration by vm.narration.collectAsStateWithLifecycle()
     val summary by vm.summary.collectAsStateWithLifecycle()
+    val summarySheetOpen by vm.summarySheetOpen.collectAsStateWithLifecycle()
 
     val savedUrls = remember(bookmarks) { bookmarks.map { it.url }.toSet() }
     val updateBannerTag = (updateState as? UpdateState.Available)?.release?.tagName
@@ -153,8 +154,10 @@ fun AppRoot(vm: NewsViewModel, isDark: Boolean) {
                             ),
                             summary = SummaryControls(
                                 state = summary,
+                                sheetOpen = summarySheetOpen,
                                 hasGeminiKey = vm.hasGeminiKey(),
                                 onOpen = { vm.summarize(it) },
+                                onOpenSheet = vm::openSummarySheet,
                                 onDismiss = vm::dismissSummary,
                                 onRetry = { vm.summarize(it, force = true) },
                                 onChangeKey = vm::changeGeminiKey,

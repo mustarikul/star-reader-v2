@@ -71,11 +71,11 @@ private fun StaggeredItem(index: Int, content: @Composable () -> Unit) {
 @Composable
 fun SummarySheet(
     state: SummaryState,
+    open: Boolean,
     onDismiss: () -> Unit,
     onRegenerate: () -> Unit,
     onChangeKey: () -> Unit,
 ) {
-    val open = state is SummaryState.Loading || state is SummaryState.Ready || state is SummaryState.Error
     val lastShown = remember { mutableStateOf<SummaryState?>(null) }
     if (open) lastShown.value = state
     val shown = if (open) state else lastShown.value

@@ -346,6 +346,60 @@ body {
   color: var(--sr-primary);
 }
 
+/* Background Gemini Summary badge animations */
+@keyframes sr-gemini-halo {
+  0% {
+    opacity: 0.55;
+    transform: scale(0.95);
+  }
+  70% {
+    opacity: 0;
+    transform: scale(1.48);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.48);
+  }
+}
+
+@keyframes sr-gemini-twinkle {
+  0%, 100% {
+    transform: scale(0.92) rotate(0deg);
+    opacity: 0.85;
+  }
+  50% {
+    transform: scale(1.12) rotate(12deg);
+    opacity: 1;
+  }
+}
+
+@keyframes sr-gemini-ready-pop {
+  0% {
+    transform: scale(0.78);
+  }
+  45% {
+    transform: scale(1.1);
+  }
+  75% {
+    transform: scale(0.96);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.animate-gemini-halo {
+  animation: sr-gemini-halo 1.8s cubic-bezier(0.2, 0, 0, 1) infinite;
+}
+
+.animate-gemini-twinkle {
+  animation: sr-gemini-twinkle 1.6s ease-in-out infinite;
+}
+
+.animate-gemini-ready-pop {
+  animation: sr-gemini-ready-pop 480ms var(--spring-bouncy) both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .spring-morph,
   .theme-morph,
@@ -359,7 +413,10 @@ body {
   .animate-wave-shift,
   .animate-eq-bar,
   .animate-pill-drop,
-  .animate-sr-loader {
+  .animate-sr-loader,
+  .animate-gemini-halo,
+  .animate-gemini-twinkle,
+  .animate-gemini-ready-pop {
     animation: none !important;
     transition: none !important;
   }

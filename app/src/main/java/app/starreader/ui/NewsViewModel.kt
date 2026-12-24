@@ -127,6 +127,8 @@ class NewsViewModel(app: Application) : AndroidViewModel(app) {
 
     private val _summary = MutableStateFlow<SummaryState>(SummaryState.Hidden)
     val summary: StateFlow<SummaryState> = _summary.asStateFlow()
+    private val _summarySheetOpen = MutableStateFlow(false)
+    val summarySheetOpen: StateFlow<Boolean> = _summarySheetOpen.asStateFlow()
     private var summaryJob: Job? = null
     private var summaryFor: ArticleDetail? = null
 
@@ -380,8 +382,11 @@ class NewsViewModel(app: Application) : AndroidViewModel(app) {
 
     fun closeArticle() {
         readerJob?.cancel()
+        summaryJob?.cancel()
+        summaryFor = null
+        _summarySheetOpen.value = false
+        _summary.value = SummaryState.Hidden
         narrator.stop()
-        dismissSummary()
         _reader.value = ReaderState.Closed
     }
 
@@ -405,21 +410,48 @@ class NewsViewModel(app: Application) : AndroidViewModel(app) {
     private fun geminiModel(): String = Gemini.DEFAULT_MODEL
 
     fun summarize(detail: ArticleDetail, force: Boolean = false) {
+        val isSameArticle = summaryFor?.url == detail.url
+        val current = _summary.value
+        if (!force && isSameArticle) {
+            when (current) {
+                is SummaryState.Ready -> {
+                    _summarySheetOpen.value = true
+                    return
+                }
+                is SummaryState.Error -> {
+                    _summarySheetOpen.value = true
+                    return
+                }
+                SummaryState.Loading -> {
+                    // Already generating in the background; keep reader uninterrupted.
+                    return
+                }
+                else -> Unit
+            }
+        }
+
         summaryFor = detail
         summaryJob?.cancel()
+        if (force) {
+            // Dismiss sheet while regenerating so the user can keep reading.
+            _summarySheetOpen.value = false
+        }
         summaryJob = viewModelScope.launch {
             if (!force) {
                 val saved = withContext(Dispatchers.IO) { repo.cachedSummary(detail.url) }
                 if (saved != null) {
                     _summary.value = SummaryState.Ready(saved)
+                    _summarySheetOpen.value = true
                     return@launch
                 }
             }
             val key = prefs.getString("gemini_key", "").orEmpty().trim()
             if (key.isBlank()) {
+                _summarySheetOpen.value = false
                 _summary.value = SummaryState.NeedKey
                 return@launch
             }
+            _summarySheetOpen.value = false
             _summary.value = SummaryState.Loading
             try {
                 val text = Gemini.summarize(key, geminiModel(), detail.title, detail.blocks)
@@ -439,6 +471,13 @@ class NewsViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    fun openSummarySheet() {
+        when (_summary.value) {
+            is SummaryState.Ready, is SummaryState.Error -> _summarySheetOpen.value = true
+            else -> Unit
+        }
+    }
+
     fun saveGeminiKey(key: String) {
         val cleaned = key.trim()
         if (cleaned.isEmpty()) return
@@ -452,19 +491,23 @@ class NewsViewModel(app: Application) : AndroidViewModel(app) {
         if (detail != null && _reader.value !is ReaderState.Closed) {
             summarize(detail, force = true)
         } else {
+            _summarySheetOpen.value = false
             _summary.value = SummaryState.Hidden
         }
     }
 
     fun changeGeminiKey() {
+        _summarySheetOpen.value = false
         _summary.value = SummaryState.NeedKey
     }
 
     fun hasGeminiKey(): Boolean = prefs.getString("gemini_key", "").orEmpty().trim().isNotBlank()
 
     fun dismissSummary() {
-        summaryJob?.cancel()
-        _summary.value = SummaryState.Hidden
+        _summarySheetOpen.value = false
+        if (_summary.value is SummaryState.NeedKey) {
+            _summary.value = SummaryState.Hidden
+        }
     }
 
     private fun open(article: Article) {

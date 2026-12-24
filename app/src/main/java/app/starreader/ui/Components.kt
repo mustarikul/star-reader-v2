@@ -169,13 +169,15 @@ fun WavyProgressBar(
     activeColor: Color = MaterialTheme.colorScheme.primary,
     trackColor: Color = MaterialTheme.colorScheme.surfaceContainerHighest,
     animateWave: Boolean = true,
+    smooth: Boolean = true,
 ) {
     val clamped = progress.coerceIn(0f, 1f)
-    val smoothProgress by animateFloatAsState(
+    val animatedProgress by animateFloatAsState(
         targetValue = clamped,
         animationSpec = tween(durationMillis = 150, easing = FastOutSlowInEasing),
         label = "waveProgress",
     )
+    val displayProgress = if (smooth) animatedProgress else clamped
     val infinite = rememberInfiniteTransition(label = "wave")
     val phase by infinite.animateFloat(
         initialValue = 0f,
@@ -194,7 +196,7 @@ fun WavyProgressBar(
         val wavelengthPx = 24.dp.toPx()
         val freq = (2f * PI / wavelengthPx).toFloat()
         val step = 1.5.dp.toPx()
-        val activeX = w * smoothProgress
+        val activeX = w * displayProgress
 
         drawLine(
             color = trackColor,
