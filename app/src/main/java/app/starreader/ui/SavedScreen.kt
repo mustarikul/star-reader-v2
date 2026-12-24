@@ -1,6 +1,10 @@
 package app.starreader.ui
 
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,10 +24,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -40,17 +48,19 @@ fun SavedScreen(
     modifier: Modifier = Modifier,
 ) {
     val view = LocalView.current
+    val seen = remember { HashSet<String>() }
 
     Column(
         modifier = modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.surface)
-            .statusBarsPadding(),
+            .statusBarsPadding()
+            .tabEnter(),
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 18.dp),
+                .padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 20.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.Bottom,
         ) {
@@ -68,19 +78,24 @@ fun SavedScreen(
                 )
             }
             if (bookmarks.isNotEmpty()) {
-                Surface(
-                    onClick = {
-                        ExpressiveHaptics.bookmarkRemove(view)
-                        onClearAll()
-                    },
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                val clearInteraction = remember { MutableInteractionSource() }
+                val clearPressed by clearInteraction.collectIsPressedAsState()
+                val clearScale by animateFloatAsState(if (clearPressed) 0.94f else 1f, ExpressiveMotion.floatSpatial, label = "clrS")
+                Box(
+                    modifier = Modifier
+                        .graphicsLayer { scaleX = clearScale; scaleY = clearScale }
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                        .clickable(interactionSource = clearInteraction, indication = null) {
+                            ExpressiveHaptics.bookmarkRemove(view)
+                            onClearAll()
+                        }
+                        .padding(horizontal = 14.dp, vertical = 6.dp),
                 ) {
                     Text(
                         "Clear all",
                         style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.sp),
                         color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
                     )
                 }
             }
@@ -88,12 +103,13 @@ fun SavedScreen(
 
         if (bookmarks.isEmpty()) {
             Column(
-                modifier = Modifier.fillMaxSize().padding(horizontal = 36.dp),
+                modifier = Modifier.fillMaxSize().padding(start = 24.dp, end = 24.dp, bottom = 84.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
             ) {
                 Box(
                     modifier = Modifier
+                        .popInOnce("saved_empty_icon", 0, seen)
                         .size(96.dp)
                         .clip(RoundedCornerShape(34.dp))
                         .background(MaterialTheme.colorScheme.primaryContainer),
@@ -103,12 +119,17 @@ fun SavedScreen(
                 }
                 Text(
                     "Nothing saved yet",
-                    style = MaterialTheme.typography.headlineSmall.copy(fontSize = 24.sp),
+                    style = MaterialTheme.typography.headlineSmall.copy(
+                        fontSize = 24.sp,
+                        lineHeight = 28.sp,
+                        letterSpacing = (-0.65).sp,
+                    ),
+                    color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.padding(top = 20.dp, bottom = 6.dp),
                 )
                 Text(
                     "Tap the bookmark button on any story card or inside the reader.",
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 22.75.sp),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
                 )
@@ -116,56 +137,79 @@ fun SavedScreen(
         } else {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 112.dp),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 112.dp),
                 verticalArrangement = Arrangement.spacedBy(3.dp),
             ) {
                 itemsIndexed(bookmarks, key = { _, a -> a.url }) { index, a ->
                     val short = Sources.byId(a.source)?.shortName
                     val tag = if (short != null && a.category.isNotBlank()) "$short · ${a.category}" else a.category.ifBlank { short.orEmpty() }
+                    val interaction = remember(a.url) { MutableInteractionSource() }
+                    val pressed by interaction.collectIsPressedAsState()
+                    val scale by animateFloatAsState(if (pressed) 0.985f else 1f, ExpressiveMotion.floatSpatial, label = "svS")
+
                     Surface(
                         onClick = {
                             ExpressiveHaptics.cardTap(view)
                             onOpen(a)
                         },
+                        interactionSource = interaction,
                         shape = groupedCardShape(index, bookmarks.size),
                         color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        modifier = Modifier.fillMaxWidth().animateItem(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .animateItem()
+                            .popInOnce(a.url, index, seen)
+                            .graphicsLayer { scaleX = scale; scaleY = scale },
                     ) {
                         Row(
                             modifier = Modifier.padding(start = 14.dp, top = 12.dp, bottom = 12.dp, end = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
-                            if (a.imageUrl != null) {
-                                NewsImage(
-                                    url = a.imageUrl,
-                                    source = a.source,
-                                    hq = false,
-                                    modifier = Modifier.size(64.dp).clip(RoundedCornerShape(18.dp)),
-                                )
-                            }
-                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                if (tag.isNotBlank()) {
-                                    Text(
-                                        tag,
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = MaterialTheme.colorScheme.primary,
-                                        maxLines = 1,
+                            Row(
+                                modifier = Modifier.weight(1f),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                if (a.imageUrl != null) {
+                                    NewsImage(
+                                        url = a.imageUrl,
+                                        source = a.source,
+                                        hq = false,
+                                        modifier = Modifier.size(64.dp).clip(RoundedCornerShape(18.dp)),
                                     )
                                 }
-                                Text(
-                                    a.title,
-                                    style = MaterialTheme.typography.titleMedium.copy(fontSize = 15.sp),
-                                    maxLines = 3,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    if (tag.isNotBlank()) {
+                                        Text(
+                                            tag,
+                                            style = MaterialTheme.typography.labelMedium.copy(fontSize = 11.sp),
+                                            color = MaterialTheme.colorScheme.primary,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
+                                    Text(
+                                        a.title,
+                                        style = MaterialTheme.typography.titleMedium.copy(
+                                            fontFamily = FrauncesFamily,
+                                            fontSize = 15.sp,
+                                            lineHeight = 20.6.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            letterSpacing = (-0.15).sp,
+                                        ),
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 3,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
                             }
                             IconButton(
                                 onClick = {
                                     ExpressiveHaptics.bookmarkRemove(view)
                                     onRemove(a.url)
                                 },
-                                modifier = Modifier.size(44.dp),
+                                modifier = Modifier.size(44.dp).clip(CircleShape),
                             ) {
                                 CloseIcon(
                                     modifier = Modifier.size(18.dp),

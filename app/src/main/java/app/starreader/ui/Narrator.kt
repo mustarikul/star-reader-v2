@@ -349,8 +349,8 @@ class Narrator(context: Context, private val prefs: SharedPreferences) {
     }
 
     fun cycleVoice() {
+        val idx = GeminiTts.VOICES.indexOfFirst { it.name == geminiVoice.name }
         if (hasGeminiKey()) {
-            val idx = GeminiTts.VOICES.indexOfFirst { it.name == geminiVoice.name }
             geminiVoice = GeminiTts.VOICES[(idx + 1) % GeminiTts.VOICES.size]
             prefs.edit().putString("gemini_tts_voice", geminiVoice.name).apply()
             pausedForGemini = false

@@ -1,12 +1,12 @@
-@file:OptIn(ExperimentalMaterial3Api::class)
-
 package app.starreader.ui
 
 import android.widget.Toast
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -14,20 +14,26 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -36,25 +42,26 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
@@ -63,23 +70,30 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.starreader.data.Article
 import app.starreader.data.ArticleDetail
 import app.starreader.data.Sources
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import java.util.Locale
 import kotlin.math.max
 import kotlin.math.roundToInt
@@ -102,6 +116,12 @@ data class SummaryControls(
     val onRetry: (ArticleDetail) -> Unit,
     val onChangeKey: () -> Unit,
     val onSaveKey: (key: String, model: String) -> Unit,
+)
+
+private val ReaderPlatformStyle = PlatformTextStyle(includeFontPadding = false)
+private val ReaderLineHeightStyle = LineHeightStyle(
+    alignment = LineHeightStyle.Alignment.Center,
+    trim = LineHeightStyle.Trim.None,
 )
 
 @Composable
@@ -143,8 +163,60 @@ fun ReaderScreen(
     }
     val heroUrl = ready?.detail?.imageUrl ?: bookmarkArticle?.imageUrl
     val shareTitle = bookmarkArticle?.title.orEmpty()
-    val bar = remember(url) { HideOnScrollState() }
     val listState = rememberLazyListState()
+    val scope = rememberCoroutineScope()
+
+    // Springy capsule hide/show + smooth overscroll bounce while reading
+    var capsuleHidden by remember(url) { mutableStateOf(false) }
+    val overscrollY = remember { Animatable(0f) }
+    val maxBouncePx = with(LocalDensity.current) { 54.dp.toPx() }
+    val readConnection = remember(url, narration.state.status) {
+        object : NestedScrollConnection {
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                val dy = available.y
+                if (overscrollY.value != 0f && source == NestedScrollSource.UserInput) {
+                    val consumes = (overscrollY.value > 0f && dy < 0f) || (overscrollY.value < 0f && dy > 0f)
+                    if (consumes) {
+                        val next = overscrollY.value + dy * 0.45f
+                        scope.launch {
+                            overscrollY.snapTo(
+                                if ((overscrollY.value > 0f && next < 0f) || (overscrollY.value < 0f && next > 0f)) 0f
+                                else next,
+                            )
+                        }
+                        return available
+                    }
+                }
+                if (narration.state.status == NarrationStatus.Idle) {
+                    if (dy < -14f && (listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 110)) {
+                        capsuleHidden = true
+                    } else if (dy > 6f || (listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset < 60)) {
+                        capsuleHidden = false
+                    }
+                } else {
+                    capsuleHidden = false
+                }
+                return Offset.Zero
+            }
+
+            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+                if (source == NestedScrollSource.UserInput && available.y != 0f) {
+                    val damped = available.y * 0.30f
+                    val next = (overscrollY.value + damped).coerceIn(-maxBouncePx, maxBouncePx)
+                    scope.launch { overscrollY.snapTo(next) }
+                    return available
+                }
+                return Offset.Zero
+            }
+
+            override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity {
+                if (overscrollY.value != 0f) {
+                    overscrollY.animateTo(0f, ExpressiveMotion.spatialDefault())
+                }
+                return Velocity.Zero
+            }
+        }
+    }
 
     val hasHero = !heroUrl.isNullOrBlank() && state !is ReaderState.Error
     val collapsed by remember(hasHero) {
@@ -179,6 +251,7 @@ fun ReaderScreen(
                 Toast.makeText(context, "The voice is still warming up. Try again in a moment", Toast.LENGTH_SHORT).show()
             else -> {
                 ExpressiveHaptics.confirm(view)
+                capsuleHidden = false
                 narration.onListen()
             }
         }
@@ -198,191 +271,204 @@ fun ReaderScreen(
         }
     }
 
+    val sState = summary.state
+    val summarySheetOpen = sState is SummaryState.Loading || sState is SummaryState.Ready || sState is SummaryState.Error
+    val summaryBlur by animateDpAsState(
+        targetValue = if (summarySheetOpen) 10.dp else 0.dp,
+        animationSpec = ExpressiveMotion.effectsDefault(),
+        label = "summaryBlur",
+    )
+
     DynamicArticleTheme(imageUrl = heroUrl, darkTheme = isDark, amoled = amoled) { _, seedColor ->
         Box(
             Modifier
                 .fillMaxSize()
-                .background(MaterialTheme.colorScheme.surface)
-                .nestedScroll(bar.connection),
+                .background(MaterialTheme.colorScheme.surface),
         ) {
-            when (state) {
-                is ReaderState.Ready -> {
-                    val listening = narration.state.status != NarrationStatus.Idle
-                    ExpressiveArticleBody(
-                        detail = state.detail,
-                        fontScale = fontScale,
-                        siteName = siteName,
-                        readMinutes = readMinutes,
-                        seedColor = seedColor,
-                        isBookmarked = isBookmarked,
-                        listState = listState,
-                        narratedIndex = if (listening) narration.state.index else null,
-                        onOpenSummary = {
-                            ExpressiveHaptics.confirm(view)
-                            summary.onOpen(state.detail)
-                        },
-                        onToggleBookmark = toggleBookmark,
-                        onOpenSite = { openInBrowser(context, url) },
-                    )
-                    ReaderFloatingCapsule(
-                        fontScale = fontScale,
-                        onFontScale = {
-                            ExpressiveHaptics.segmentTick(view)
-                            onFontScale(it)
-                        },
-                        onOpenSummary = {
-                            ExpressiveHaptics.confirm(view)
-                            summary.onOpen(state.detail)
-                        },
-                        totalParagraphs = state.detail.blocks.size + 1,
-                        narration = narration,
-                        onListen = listen,
-                        bar = bar,
-                        modifier = Modifier.align(Alignment.BottomCenter),
-                    )
-                }
-
-                is ReaderState.Loading -> Column(
-                    Modifier.fillMaxSize().padding(32.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
-                ) {
-                    ContainedLoadingIndicator(modifier = Modifier.size(56.dp))
-                    if (state.article.title.isNotBlank()) {
-                        Text(
-                            state.article.title,
-                            style = MaterialTheme.typography.headlineSmall,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.padding(top = 22.dp),
+            // Content + chrome + floating capsule blur smoothly behind the AI Summary sheet
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .then(if (summaryBlur > 0.1.dp) Modifier.blur(summaryBlur) else Modifier)
+                    .nestedScroll(readConnection),
+            ) {
+                when (state) {
+                    is ReaderState.Ready -> {
+                        val listening = narration.state.status != NarrationStatus.Idle
+                        ExpressiveArticleBody(
+                            detail = state.detail,
+                            fontScale = fontScale,
+                            siteName = siteName,
+                            readMinutes = readMinutes,
+                            seedColor = seedColor,
+                            isBookmarked = isBookmarked,
+                            listState = listState,
+                            narratedIndex = if (listening) narration.state.index else null,
+                            overscrollOffsetY = overscrollY.value,
+                            onOpenSummary = {
+                                ExpressiveHaptics.confirm(view)
+                                summary.onOpen(state.detail)
+                            },
+                            onToggleBookmark = toggleBookmark,
+                            onOpenSite = { openInBrowser(context, url) },
+                        )
+                        ReaderFloatingCapsule(
+                            fontScale = fontScale,
+                            onFontScale = {
+                                ExpressiveHaptics.segmentTick(view)
+                                onFontScale(it)
+                            },
+                            onOpenSummary = {
+                                ExpressiveHaptics.confirm(view)
+                                summary.onOpen(state.detail)
+                            },
+                            totalParagraphs = state.detail.blocks.size + 1,
+                            narration = narration,
+                            onListen = listen,
+                            hidden = capsuleHidden && !listening,
+                            modifier = Modifier.align(Alignment.BottomCenter),
                         )
                     }
-                    Text(
-                        "Preparing your expressive reading view\u2026",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 8.dp),
-                    )
-                }
 
-                is ReaderState.Error -> Column(
-                    Modifier.fillMaxSize().padding(32.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
-                ) {
-                    Text(state.message, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
-                    Row(Modifier.padding(top = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Button(onClick = onRetry, shape = CircleShape) { Text("Retry") }
-                        OutlinedButton(onClick = { openInBrowser(context, url) }, shape = CircleShape) {
-                            Text("Open in browser")
-                        }
-                    }
-                }
-
-                else -> Unit
-            }
-
-            // Floating Adaptive Top Chrome bar matching preview
-            val barBg by animateColorAsState(
-                targetValue = if (collapsed) MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.94f) else Color.Transparent,
-                animationSpec = ExpressiveMotion.effectsDefault(),
-                label = "readerBarBg",
-            )
-            val btnBg by animateColorAsState(
-                targetValue = if (collapsed) MaterialTheme.colorScheme.surfaceContainerHighest else Color.Black.copy(alpha = 0.42f),
-                animationSpec = ExpressiveMotion.effectsDefault(),
-                label = "readerBtnBg",
-            )
-            val btnFg by animateColorAsState(
-                targetValue = if (collapsed) MaterialTheme.colorScheme.onSurface else Color.White,
-                animationSpec = ExpressiveMotion.effectsDefault(),
-                label = "readerBtnFg",
-            )
-            Column(
-                Modifier
-                    .align(Alignment.TopCenter)
-                    .fillMaxWidth()
-                    .background(barBg)
-                    .statusBarsPadding(),
-            ) {
-                Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    IconButton(
-                        onClick = { ExpressiveHaptics.cardTap(view); onBack() },
-                        modifier = Modifier.size(44.dp).clip(CircleShape).background(btnBg),
+                    is ReaderState.Loading -> Column(
+                        Modifier.fillMaxSize().padding(32.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
                     ) {
-                        ArrowBackIcon(tint = btnFg, modifier = Modifier.size(20.dp))
+                        ContainedLoadingIndicator(modifier = Modifier.size(56.dp))
+                        if (state.article.title.isNotBlank()) {
+                            Text(
+                                state.article.title,
+                                style = MaterialTheme.typography.headlineSmall,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.padding(top = 22.dp),
+                            )
+                        }
+                        Text(
+                            "Preparing your expressive reading view\u2026",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 8.dp),
+                        )
                     }
 
-                    Box(Modifier.weight(1f)) {
-                        if (collapsed) {
-                            Column {
-                                Text(
-                                    ready?.detail?.title ?: siteName,
-                                    style = MaterialTheme.typography.titleSmall.copy(fontSize = 13.sp),
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                                Text(
-                                    if (ready != null) "$siteName · $readMinutes min read" else siteName,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                )
+                    is ReaderState.Error -> Column(
+                        Modifier.fillMaxSize().padding(32.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
+                    ) {
+                        Text(state.message, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+                        Row(Modifier.padding(top = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Button(onClick = onRetry, shape = CircleShape) { Text("Retry") }
+                            OutlinedButton(onClick = { openInBrowser(context, url) }, shape = CircleShape) {
+                                Text("Open in browser")
                             }
                         }
                     }
 
-                    if (bookmarkArticle != null) {
-                        val bmShape = if (isBookmarked) RoundedCornerShape(15.dp) else CircleShape
-                        val bmBg = if (isBookmarked) {
-                            if (collapsed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.primary
-                        } else btnBg
-                        val bmFg = if (isBookmarked) MaterialTheme.colorScheme.onPrimary else btnFg
+                    else -> Unit
+                }
+
+                // Floating Adaptive Top Chrome bar matching preview
+                val barBg by animateColorAsState(
+                    targetValue = if (collapsed) MaterialTheme.colorScheme.surfaceContainer else Color.Transparent,
+                    animationSpec = ExpressiveMotion.effectsDefault(),
+                    label = "readerBarBg",
+                )
+                val btnBg by animateColorAsState(
+                    targetValue = if (collapsed) MaterialTheme.colorScheme.surfaceContainerHighest else Color.Black.copy(alpha = 0.42f),
+                    animationSpec = ExpressiveMotion.effectsDefault(),
+                    label = "readerBtnBg",
+                )
+                val btnFg by animateColorAsState(
+                    targetValue = if (collapsed) MaterialTheme.colorScheme.onSurface else Color.White,
+                    animationSpec = ExpressiveMotion.effectsDefault(),
+                    label = "readerBtnFg",
+                )
+                Column(
+                    Modifier
+                        .align(Alignment.TopCenter)
+                        .fillMaxWidth()
+                        .background(barBg)
+                        .statusBarsPadding(),
+                ) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
                         IconButton(
-                            onClick = toggleBookmark,
-                            modifier = Modifier
-                                .size(44.dp)
-                                .clip(bmShape)
-                                .background(bmBg)
-                                .then(
-                                    if (!collapsed && isBookmarked) Modifier.border(BorderStroke(1.5.dp, Color.White.copy(alpha = 0.6f)), bmShape)
-                                    else Modifier,
-                                ),
+                            onClick = { ExpressiveHaptics.cardTap(view); onBack() },
+                            modifier = Modifier.size(44.dp).clip(CircleShape).background(btnBg),
                         ) {
-                            AnimatedBookmarkIcon(filled = isBookmarked, tint = bmFg, modifier = Modifier.size(19.dp))
+                            ArrowBackIcon(tint = btnFg, modifier = Modifier.size(20.dp))
+                        }
+
+                        Box(Modifier.weight(1f)) {
+                            if (collapsed) {
+                                Column {
+                                    Text(
+                                        ready?.detail?.title ?: siteName,
+                                        style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp),
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    Text(
+                                        if (ready != null) "$siteName · $readMinutes min read" else siteName,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                    )
+                                }
+                            }
+                        }
+
+                        if (bookmarkArticle != null) {
+                            val bmShape = if (isBookmarked) RoundedCornerShape(15.dp) else CircleShape
+                            val bmBg = if (isBookmarked) MaterialTheme.colorScheme.primary else btnBg
+                            val bmFg = if (isBookmarked) MaterialTheme.colorScheme.onPrimary else btnFg
+                            IconButton(
+                                onClick = toggleBookmark,
+                                modifier = Modifier
+                                    .size(44.dp)
+                                    .clip(bmShape)
+                                    .background(bmBg)
+                                    .then(
+                                        if (!collapsed && isBookmarked) Modifier.border(BorderStroke(1.5.dp, Color.White.copy(alpha = 0.6f)), bmShape)
+                                        else Modifier,
+                                    ),
+                            ) {
+                                AnimatedBookmarkIcon(filled = isBookmarked, tint = bmFg, modifier = Modifier.size(19.dp))
+                            }
+                        }
+
+                        IconButton(
+                            onClick = {
+                                ExpressiveHaptics.cardTap(view)
+                                shareLink(context, shareTitle, url)
+                            },
+                            modifier = Modifier.size(44.dp).clip(CircleShape).background(btnBg),
+                        ) {
+                            ShareIcon(tint = btnFg, modifier = Modifier.size(18.dp))
                         }
                     }
-
-                    IconButton(
-                        onClick = {
-                            ExpressiveHaptics.cardTap(view)
-                            shareLink(context, shareTitle, url)
-                        },
-                        modifier = Modifier.size(44.dp).clip(CircleShape).background(btnBg),
-                    ) {
-                        ShareIcon(tint = btnFg, modifier = Modifier.size(18.dp))
+                    if (ready != null && (collapsed || readProgress > 0.02f)) {
+                        WavyProgressBar(
+                            progress = readProgress,
+                            animateWave = readProgress > 0f && readProgress < 1f,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 5.dp),
+                        )
                     }
-                }
-                if (ready != null && (collapsed || readProgress > 0.02f)) {
-                    WavyProgressBar(
-                        progress = readProgress,
-                        animateWave = readProgress > 0f && readProgress < 1f,
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp),
-                    )
-                }
-                if (collapsed) {
-                    HorizontalDivider(
-                        thickness = 1.dp,
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f),
-                    )
+                    if (collapsed) {
+                        HorizontalDivider(
+                            thickness = 1.dp,
+                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f),
+                        )
+                    }
                 }
             }
 
-            val sState = summary.state
             if (sState is SummaryState.NeedKey) {
                 GeminiKeyDialog(sState.model, summary.onSaveKey, summary.onDismiss)
             }
@@ -416,6 +502,23 @@ private fun Modifier.readAlong(active: Boolean): Modifier {
 }
 
 @Composable
+private fun Modifier.readerPopIn(delayMs: Long = 0L): Modifier {
+    val progress = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        if (delayMs > 0L) delay(delayMs)
+        progress.animateTo(1f, ExpressiveMotion.spatialDefault())
+    }
+    return this.graphicsLayer {
+        val p = progress.value
+        alpha = p.coerceIn(0f, 1f)
+        val s = 0.96f + 0.04f * p
+        scaleX = s
+        scaleY = s
+        translationY = (1f - p) * 18.dp.toPx()
+    }
+}
+
+@Composable
 private fun ExpressiveArticleBody(
     detail: ArticleDetail,
     fontScale: Float,
@@ -425,6 +528,7 @@ private fun ExpressiveArticleBody(
     isBookmarked: Boolean,
     listState: LazyListState,
     narratedIndex: Int?,
+    overscrollOffsetY: Float,
     onOpenSummary: () -> Unit,
     onToggleBookmark: () -> Unit,
     onOpenSite: () -> Unit,
@@ -435,9 +539,13 @@ private fun ExpressiveArticleBody(
     ).joinToString(" · ")
     val bodyStyle = MaterialTheme.typography.bodyLarge.copy(
         fontFamily = FrauncesFamily,
+        fontWeight = FontWeight.Normal,
         fontSize = (17.2f * fontScale).sp,
         lineHeight = (29.6f * fontScale).sp,
+        letterSpacing = (-0.06).sp,
         color = MaterialTheme.colorScheme.onSurface,
+        platformStyle = ReaderPlatformStyle,
+        lineHeightStyle = ReaderLineHeightStyle,
     )
     val firstBodyIdx = remember(detail.blocks) {
         detail.blocks.indexOfFirst { !it.heading && !it.bullet && it.text.length > 60 }
@@ -451,8 +559,7 @@ private fun ExpressiveArticleBody(
     ).joinToString(" · ")
 
     val hasHero = !detail.imageUrl.isNullOrBlank()
-    val headerIdx = if (hasHero) 1 else 0
-    val blockOffset = headerIdx + 1
+    val blockOffset = 1 // item 0 combines hero + overlapping header cleanly (no layout gap)
 
     var lastTarget by remember { mutableIntStateOf(-1) }
     LaunchedEffect(narratedIndex) {
@@ -461,7 +568,7 @@ private fun ExpressiveArticleBody(
             lastTarget = -1
             return@LaunchedEffect
         }
-        val target = if (idx < 0) headerIdx else blockOffset + idx
+        val target = if (idx < 0) 0 else blockOffset + idx
         val info = listState.layoutInfo
         val visible = info.visibleItemsInfo.firstOrNull { it.index == target }
         val comfortably = visible != null && visible.offset >= 0 &&
@@ -475,141 +582,155 @@ private fun ExpressiveArticleBody(
 
     LazyColumn(
         state = listState,
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier
+            .fillMaxSize()
+            .graphicsLayer { translationY = overscrollOffsetY },
         contentPadding = PaddingValues(bottom = 160.dp),
     ) {
-        if (hasHero) {
-            item(key = "hero") {
-                Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .height(272.dp)
-                        .graphicsLayer {
-                            if (listState.firstVisibleItemIndex == 0) {
-                                translationY = (listState.firstVisibleItemScrollOffset * 0.36f).coerceAtMost(72.dp.toPx())
-                            }
-                        },
-                ) {
-                    NewsImage(
-                        url = detail.imageUrl!!,
-                        source = detail.source,
-                        hq = true,
-                        modifier = Modifier.fillMaxSize(),
-                    )
+        // Real layout overlap (244.dp = 272.dp - 28.dp) removes the phantom blank gap beneath header!
+        item(key = "heroAndHeader") {
+            Box(Modifier.fillMaxWidth()) {
+                if (hasHero) {
                     Box(
-                        Modifier.matchParentSize().background(
-                            Brush.verticalGradient(
-                                0f to Color.Black.copy(alpha = 0.45f),
-                                0.35f to Color.Transparent,
-                                1f to Color.Black.copy(alpha = 0.52f),
+                        Modifier
+                            .fillMaxWidth()
+                            .height(272.dp)
+                            .graphicsLayer {
+                                if (listState.firstVisibleItemIndex == 0) {
+                                    translationY = (listState.firstVisibleItemScrollOffset * 0.36f).coerceAtMost(72.dp.toPx())
+                                }
+                            },
+                    ) {
+                        NewsImage(
+                            url = detail.imageUrl!!,
+                            source = detail.source,
+                            hq = true,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                        Box(
+                            Modifier.matchParentSize().background(
+                                Brush.verticalGradient(
+                                    0f to Color.Black.copy(alpha = 0.45f),
+                                    0.35f to Color.Transparent,
+                                    1f to Color.Black.copy(alpha = 0.52f),
+                                ),
                             ),
-                        ),
-                    )
-                    if (tag.isNotBlank()) {
-                        Row(
-                            Modifier.align(Alignment.BottomStart).padding(start = 20.dp, end = 20.dp, bottom = 42.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(7.dp),
-                        ) {
-                            Text(
-                                tag,
-                                style = MaterialTheme.typography.labelMedium.copy(fontSize = 11.5.sp),
-                                color = Color.White.copy(alpha = 0.95f),
-                            )
-                            if (seedColor != null) {
-                                Box(
-                                    Modifier
-                                        .size(9.dp)
-                                        .clip(CircleShape)
-                                        .background(seedColor)
-                                        .border(BorderStroke(2.dp, Color.White.copy(alpha = 0.85f)), CircleShape),
+                        )
+                        if (tag.isNotBlank()) {
+                            Row(
+                                Modifier.align(Alignment.BottomStart).padding(start = 20.dp, end = 20.dp, bottom = 42.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(7.dp),
+                            ) {
+                                Text(
+                                    tag,
+                                    style = MaterialTheme.typography.labelMedium.copy(fontSize = 11.5.sp),
+                                    color = Color.White.copy(alpha = 0.95f),
                                 )
+                                if (seedColor != null) {
+                                    Box(
+                                        Modifier
+                                            .size(9.dp)
+                                            .clip(CircleShape)
+                                            .background(seedColor)
+                                            .border(BorderStroke(2.dp, Color.White.copy(alpha = 0.85f)), CircleShape),
+                                    )
+                                }
                             }
                         }
                     }
                 }
-            }
-        }
 
-        // Expressive curved sheet overlapping the hero
-        item(key = "header") {
-            val topPad = if (hasHero) 24.dp else 96.dp
-            val shiftY = if (hasHero) (-28).dp else 0.dp
-            Surface(
-                shape = if (hasHero) RoundedCornerShape(topStart = 36.dp, topEnd = 36.dp) else RoundedCornerShape(0.dp),
-                color = MaterialTheme.colorScheme.surface,
-                shadowElevation = if (hasHero) 8.dp else 0.dp,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .graphicsLayer { translationY = if (hasHero) shiftY.toPx() else 0f },
-            ) {
-                Column(
-                    Modifier.padding(start = 20.dp, end = 20.dp, top = topPad, bottom = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp),
-                ) {
-                    Text(
-                        if (!hasHero && tag.isNotBlank()) "$tag · $metaLine" else metaLine,
-                        style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.sp),
-                        color = MaterialTheme.colorScheme.primary,
-                    )
-                    Text(
-                        detail.title,
-                        style = MaterialTheme.typography.headlineLarge.copy(
-                            fontSize = 28.sp,
-                            lineHeight = 31.5.sp,
-                            letterSpacing = (-0.8).sp,
-                        ),
-                        modifier = Modifier.readAlong(narratedIndex == -1),
-                    )
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f))
-                    Row(
-                        Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
+                Column(Modifier.fillMaxWidth()) {
+                    if (hasHero) Spacer(Modifier.height(244.dp))
+                    Surface(
+                        shape = if (hasHero) RoundedCornerShape(topStart = 36.dp, topEnd = 36.dp) else RoundedCornerShape(0.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        shadowElevation = if (hasHero) 8.dp else 0.dp,
+                        modifier = Modifier.fillMaxWidth(),
                     ) {
-                        Column(Modifier.weight(1f)) {
-                            Text(
-                                detail.author?.let { "By $it" } ?: siteName,
-                                style = MaterialTheme.typography.titleSmall.copy(fontSize = 12.5.sp),
-                                color = MaterialTheme.colorScheme.onSurface,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            Text(
-                                siteName,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                        Surface(
-                            onClick = onOpenSummary,
-                            shape = CircleShape,
-                            color = MaterialTheme.colorScheme.primaryContainer,
-                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        Column(
+                            Modifier.padding(
+                                start = 20.dp,
+                                end = 20.dp,
+                                top = if (hasHero) 24.dp else 96.dp,
+                                bottom = 12.dp,
+                            ),
+                            verticalArrangement = Arrangement.spacedBy(16.dp),
                         ) {
+                            Text(
+                                if (!hasHero && tag.isNotBlank()) "$tag · $metaLine" else metaLine,
+                                style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.sp),
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                            Text(
+                                detail.title,
+                                style = MaterialTheme.typography.headlineLarge.copy(
+                                    fontFamily = FrauncesFamily,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 28.sp,
+                                    lineHeight = 31.4.sp,
+                                    letterSpacing = (-0.78).sp,
+                                    platformStyle = ReaderPlatformStyle,
+                                    lineHeightStyle = ReaderLineHeightStyle,
+                                ),
+                                modifier = Modifier.readerPopIn(0L).readAlong(narratedIndex == -1),
+                            )
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f))
                             Row(
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                                Modifier.fillMaxWidth(),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
                             ) {
-                                SparkleIcon(Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onPrimaryContainer)
-                                Text("Key points", style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.sp))
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(
+                                        detail.author?.let { "By $it" } ?: siteName,
+                                        style = MaterialTheme.typography.labelLarge.copy(fontSize = 12.5.sp),
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    Text(
+                                        siteName,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                                Surface(
+                                    onClick = onOpenSummary,
+                                    shape = CircleShape,
+                                    color = MaterialTheme.colorScheme.primaryContainer,
+                                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    ) {
+                                        SparkleIcon(Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onPrimaryContainer)
+                                        Text("Key points", style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.sp))
+                                    }
+                                }
+                            }
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f))
+                            if (showStandfirst) {
+                                Text(
+                                    detail.standfirst.orEmpty(),
+                                    style = MaterialTheme.typography.titleLarge.copy(
+                                        fontFamily = FrauncesFamily,
+                                        fontSize = 18.sp,
+                                        lineHeight = 27.4.sp,
+                                        fontStyle = FontStyle.Italic,
+                                        fontWeight = FontWeight.Medium,
+                                        letterSpacing = (-0.15).sp,
+                                        platformStyle = ReaderPlatformStyle,
+                                        lineHeightStyle = ReaderLineHeightStyle,
+                                    ),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.readerPopIn(55L),
+                                )
                             }
                         }
-                    }
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f))
-                    if (showStandfirst) {
-                        Text(
-                            detail.standfirst.orEmpty(),
-                            style = MaterialTheme.typography.titleLarge.copy(
-                                fontFamily = FrauncesFamily,
-                                fontSize = 18.sp,
-                                lineHeight = 27.sp,
-                                fontStyle = FontStyle.Italic,
-                                fontWeight = FontWeight.Medium,
-                            ),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
                     }
                 }
             }
@@ -622,7 +743,7 @@ private fun ExpressiveArticleBody(
                 b.heading -> Text(
                     b.text,
                     style = MaterialTheme.typography.headlineSmall,
-                    modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 4.dp).readAlong(active),
+                    modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 6.dp).readAlong(active),
                 )
                 b.bullet -> Row(
                     padMod,
@@ -672,7 +793,7 @@ private fun ExpressiveArticleBody(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Column(Modifier.weight(1f)) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text("Finished reading", style = MaterialTheme.typography.titleLarge.copy(fontSize = 18.sp))
                             Text(
                                 "Story published by $siteName",
@@ -739,30 +860,38 @@ private fun ReaderFloatingCapsule(
     totalParagraphs: Int,
     narration: NarrationControls,
     onListen: () -> Unit,
-    bar: HideOnScrollState,
+    hidden: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val listening = narration.state.status != NarrationStatus.Idle
-    val gapPx = with(LocalDensity.current) { 30.dp.toPx() }
+    val density = LocalDensity.current
+    val navBottomPx = WindowInsets.navigationBars.getBottom(density).toFloat()
+    var capsuleHeightPx by remember { mutableFloatStateOf(with(density) { 64.dp.toPx() }) }
+    val hideDistancePx = capsuleHeightPx + navBottomPx + with(density) { 56.dp.toPx() }
+    val slideY by animateFloatAsState(
+        targetValue = if (hidden && !listening) hideDistancePx else 0f,
+        animationSpec = ExpressiveMotion.spatialDefault(),
+        label = "capsuleHide",
+    )
     val corner by animateDpAsState(
         targetValue = if (listening) 32.dp else 40.dp,
         animationSpec = ExpressiveMotion.dpSpatialFast,
         label = "capsuleCorner",
     )
-    LaunchedEffect(listening) { if (listening) bar.reset() }
 
     Surface(
         shape = RoundedCornerShape(corner),
-        color = if (listening) MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.96f)
-        else MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.95f),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
+        color = if (listening) MaterialTheme.colorScheme.surfaceContainerHighest
+        else MaterialTheme.colorScheme.secondaryContainer,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
         shadowElevation = 14.dp,
-        tonalElevation = 4.dp,
+        tonalElevation = 0.dp,
         modifier = modifier
             .navigationBarsPadding()
-            .padding(horizontal = 14.dp, vertical = 14.dp)
-            .onSizeChanged { bar.heightPx = it.height + gapPx }
-            .graphicsLayer { translationY = if (listening) 0f else bar.hiddenPx },
+            .padding(horizontal = 12.dp, vertical = 14.dp)
+            .widthIn(max = 368.dp)
+            .onSizeChanged { capsuleHeightPx = it.height.toFloat() }
+            .graphicsLayer { translationY = slideY },
     ) {
         AnimatedContent(
             targetState = listening,
@@ -785,14 +914,35 @@ private fun ReadCapsuleControls(
     onOpenSummary: () -> Unit,
     onListen: () -> Unit,
 ) {
+    val decInteraction = remember { MutableInteractionSource() }
+    val decPressed by decInteraction.collectIsPressedAsState()
+    val decScale by animateFloatAsState(if (decPressed) 0.9f else 1f, ExpressiveMotion.floatSpatial, label = "decS")
+
+    val incInteraction = remember { MutableInteractionSource() }
+    val incPressed by incInteraction.collectIsPressedAsState()
+    val incScale by animateFloatAsState(if (incPressed) 0.9f else 1f, ExpressiveMotion.floatSpatial, label = "incS")
+
+    val spkInteraction = remember { MutableInteractionSource() }
+    val spkPressed by spkInteraction.collectIsPressedAsState()
+    val spkScale by animateFloatAsState(if (spkPressed) 0.9f else 1f, ExpressiveMotion.floatSpatial, label = "spkS")
+
+    val lisInteraction = remember { MutableInteractionSource() }
+    val lisPressed by lisInteraction.collectIsPressedAsState()
+    val lisScale by animateFloatAsState(if (lisPressed) 0.94f else 1f, ExpressiveMotion.floatSpatial, label = "lisS")
+
     Row(
         Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(2.dp),
     ) {
-        IconButton(
-            onClick = onOpenSummary,
-            modifier = Modifier.size(40.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer),
+        Box(
+            modifier = Modifier
+                .size(40.dp)
+                .graphicsLayer { scaleX = spkScale; scaleY = spkScale }
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.primaryContainer)
+                .clickable(interactionSource = spkInteraction, indication = null, onClick = onOpenSummary),
+            contentAlignment = Alignment.Center,
         ) {
             SparkleIcon(Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onPrimaryContainer)
         }
@@ -800,33 +950,60 @@ private fun ReadCapsuleControls(
             Modifier.padding(horizontal = 4.dp).width(1.dp).height(20.dp)
                 .background(MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.18f)),
         )
-        TextButton(
-            onClick = { onChange(fontScale - 0.1f) },
-            contentPadding = PaddingValues(horizontal = 10.dp),
-            modifier = Modifier.height(40.dp),
-        ) { Text("A\u2212", style = MaterialTheme.typography.titleSmall) }
-        TextButton(
-            onClick = { onChange(fontScale + 0.1f) },
-            contentPadding = PaddingValues(horizontal = 10.dp),
-            modifier = Modifier.height(40.dp),
-        ) { Text("A+", style = MaterialTheme.typography.titleSmall) }
+        Box(
+            modifier = Modifier
+                .height(40.dp)
+                .widthIn(min = 40.dp)
+                .graphicsLayer { scaleX = decScale; scaleY = decScale }
+                .clip(CircleShape)
+                .clickable(interactionSource = decInteraction, indication = null) { onChange(fontScale - 0.1f) }
+                .padding(horizontal = 8.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                "A\u2212",
+                style = MaterialTheme.typography.titleSmall.copy(fontSize = 14.sp, fontWeight = FontWeight.ExtraBold),
+                color = MaterialTheme.colorScheme.onSecondaryContainer,
+            )
+        }
+        Box(
+            modifier = Modifier
+                .height(40.dp)
+                .widthIn(min = 40.dp)
+                .graphicsLayer { scaleX = incScale; scaleY = incScale }
+                .clip(CircleShape)
+                .clickable(interactionSource = incInteraction, indication = null) { onChange(fontScale + 0.1f) }
+                .padding(horizontal = 8.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                "A+",
+                style = MaterialTheme.typography.titleSmall.copy(fontSize = 14.sp, fontWeight = FontWeight.ExtraBold),
+                color = MaterialTheme.colorScheme.onSecondaryContainer,
+            )
+        }
         Spacer(
             Modifier.padding(horizontal = 4.dp).width(1.dp).height(20.dp)
                 .background(MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.18f)),
         )
-        Button(
-            onClick = onListen,
-            shape = CircleShape,
-            contentPadding = PaddingValues(start = 14.dp, end = 16.dp),
-            modifier = Modifier.height(40.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary,
-            ),
+        Row(
+            modifier = Modifier
+                .height(40.dp)
+                .graphicsLayer { scaleX = lisScale; scaleY = lisScale }
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.primary)
+                .clickable(interactionSource = lisInteraction, indication = null, onClick = onListen)
+                .padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            PlayIcon(modifier = Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onPrimary)
-            Spacer(Modifier.width(6.dp))
-            Text("Listen", style = MaterialTheme.typography.labelLarge)
+            PlayIcon(modifier = Modifier.size(15.dp), tint = MaterialTheme.colorScheme.onPrimary)
+            Text(
+                "Listen",
+                style = MaterialTheme.typography.labelLarge.copy(fontSize = 14.sp),
+                color = MaterialTheme.colorScheme.onPrimary,
+                maxLines = 1,
+            )
         }
     }
 }
@@ -851,17 +1028,17 @@ private fun NarrationStudio(narration: NarrationControls, totalParagraphs: Int) 
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).padding(end = 8.dp),
             ) {
                 EqualizerBars(playing = playing && !s.buffering, color = MaterialTheme.colorScheme.primary)
-                Column(Modifier.weight(1f)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                     Text(
                         when {
                             s.buffering -> "Preparing broadcast\u2026"
                             playing -> s.engineLabel
                             else -> "Paused"
                         },
-                        style = MaterialTheme.typography.labelLarge.copy(fontSize = 12.5.sp),
+                        style = MaterialTheme.typography.labelLarge.copy(fontSize = 12.sp),
                         color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -878,9 +1055,13 @@ private fun NarrationStudio(narration: NarrationControls, totalParagraphs: Int) 
                     )
                 }
             }
-            IconButton(
-                onClick = { ExpressiveHaptics.cardTap(view); narration.onStop() },
-                modifier = Modifier.size(36.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surface),
+            Box(
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.surface)
+                    .clickable { ExpressiveHaptics.cardTap(view); narration.onStop() },
+                contentAlignment = Alignment.Center,
             ) {
                 CloseIcon(modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -893,23 +1074,33 @@ private fun NarrationStudio(narration: NarrationControls, totalParagraphs: Int) 
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Surface(
-                onClick = { ExpressiveHaptics.segmentTick(view); narration.onCycleRate() },
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.surface,
+            Box(
+                modifier = Modifier
+                    .widthIn(min = 48.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.surface)
+                    .clickable { ExpressiveHaptics.segmentTick(view); narration.onCycleRate() }
+                    .padding(horizontal = 12.dp, vertical = 7.dp),
+                contentAlignment = Alignment.Center,
             ) {
                 Text(
                     rateLabel(s.rate),
                     style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.sp),
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
                 )
             }
+
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                IconButton(
-                    onClick = { ExpressiveHaptics.segmentTick(view); narration.onPrevious() },
-                    modifier = Modifier.size(40.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surface),
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.surface)
+                        .clickable { ExpressiveHaptics.segmentTick(view); narration.onPrevious() },
+                    contentAlignment = Alignment.Center,
                 ) {
-                    SkipIcon(forward = false, modifier = Modifier.size(16.dp))
+                    SkipIcon(forward = false, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurface)
                 }
                 PlayPauseButton(
                     playing = playing,
@@ -918,24 +1109,33 @@ private fun NarrationStudio(narration: NarrationControls, totalParagraphs: Int) 
                         narration.onToggle()
                     },
                 )
-                IconButton(
-                    onClick = { ExpressiveHaptics.segmentTick(view); narration.onNext() },
-                    modifier = Modifier.size(40.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surface),
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.surface)
+                        .clickable { ExpressiveHaptics.segmentTick(view); narration.onNext() },
+                    contentAlignment = Alignment.Center,
                 ) {
-                    SkipIcon(forward = true, modifier = Modifier.size(16.dp))
+                    SkipIcon(forward = true, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurface)
                 }
             }
-            Surface(
-                onClick = { ExpressiveHaptics.segmentTick(view); narration.onCycleVoice() },
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.surface,
+
+            Box(
+                modifier = Modifier
+                    .widthIn(min = 56.dp, max = 96.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.surface)
+                    .clickable { ExpressiveHaptics.segmentTick(view); narration.onCycleVoice() }
+                    .padding(horizontal = 12.dp, vertical = 7.dp),
+                contentAlignment = Alignment.Center,
             ) {
                 Text(
                     s.voiceLabel.ifBlank { "Voice" },
                     style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.sp),
+                    color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
                 )
             }
         }
@@ -959,8 +1159,8 @@ private fun PlayPauseButton(playing: Boolean, onClick: () -> Unit) {
     ) {
         Box(contentAlignment = Alignment.Center) {
             Crossfade(targetState = playing, label = "playIcon") { isPlaying ->
-                if (isPlaying) PauseIcon(Modifier.size(22.dp))
-                else PlayIcon(Modifier.size(22.dp).padding(start = 2.dp))
+                if (isPlaying) PauseIcon(Modifier.size(22.dp), tint = MaterialTheme.colorScheme.onPrimary)
+                else PlayIcon(Modifier.size(22.dp).padding(start = 2.dp), tint = MaterialTheme.colorScheme.onPrimary)
             }
         }
     }

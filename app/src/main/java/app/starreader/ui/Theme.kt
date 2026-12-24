@@ -13,14 +13,22 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.starreader.R
+
+private val PreviewPlatformStyle = PlatformTextStyle(includeFontPadding = false)
+private val PreviewLineHeightStyle = LineHeightStyle(
+    alignment = LineHeightStyle.Alignment.Center,
+    trim = LineHeightStyle.Trim.None,
+)
 
 // Bundled fonts matching the design preview verbatim.
 val BricolageFamily: FontFamily = FontFamily(
@@ -99,96 +107,127 @@ private val DarkColors = darkColorScheme(
     error = Color(0xFFFFB4AB),
 )
 
-// Expressive editorial typography scale using bundled Fraunces + Bricolage Grotesque.
+// Expressive editorial typography scale matched token-for-token to src/index.css.
 private val StarTypography = Typography(
     displaySmall = TextStyle(
         fontFamily = FrauncesFamily,
         fontWeight = FontWeight.ExtraBold,
         fontSize = 36.sp,
-        lineHeight = 38.sp,
-        letterSpacing = (-1.0).sp,
+        lineHeight = 36.sp,
+        letterSpacing = (-1.01).sp,
+        platformStyle = PreviewPlatformStyle,
+        lineHeightStyle = PreviewLineHeightStyle,
     ),
     headlineLarge = TextStyle(
         fontFamily = FrauncesFamily,
         fontWeight = FontWeight.ExtraBold,
         fontSize = 32.sp,
         lineHeight = 35.sp,
-        letterSpacing = (-0.9).sp,
+        letterSpacing = (-0.90).sp,
+        platformStyle = PreviewPlatformStyle,
+        lineHeightStyle = PreviewLineHeightStyle,
     ),
     headlineMedium = TextStyle(
         fontFamily = FrauncesFamily,
         fontWeight = FontWeight.Bold,
         fontSize = 25.sp,
         lineHeight = 28.5.sp,
-        letterSpacing = (-0.65).sp,
+        letterSpacing = (-0.70).sp,
+        platformStyle = PreviewPlatformStyle,
+        lineHeightStyle = PreviewLineHeightStyle,
     ),
     headlineSmall = TextStyle(
         fontFamily = FrauncesFamily,
         fontWeight = FontWeight.Bold,
         fontSize = 22.sp,
-        lineHeight = 26.5.sp,
-        letterSpacing = (-0.4).sp,
+        lineHeight = 26.8.sp,
+        letterSpacing = (-0.62).sp,
+        platformStyle = PreviewPlatformStyle,
+        lineHeightStyle = PreviewLineHeightStyle,
     ),
     titleLarge = TextStyle(
         fontFamily = FrauncesFamily,
         fontWeight = FontWeight.Bold,
         fontSize = 20.sp,
-        lineHeight = 24.sp,
-        letterSpacing = (-0.3).sp,
+        lineHeight = 24.5.sp,
+        letterSpacing = (-0.56).sp,
+        platformStyle = PreviewPlatformStyle,
+        lineHeightStyle = PreviewLineHeightStyle,
     ),
     titleMedium = TextStyle(
         fontFamily = FrauncesFamily,
         fontWeight = FontWeight.SemiBold,
         fontSize = 15.5.sp,
-        lineHeight = 20.2.sp,
+        lineHeight = 20.15.sp,
         letterSpacing = (-0.15).sp,
+        platformStyle = PreviewPlatformStyle,
+        lineHeightStyle = PreviewLineHeightStyle,
     ),
     titleSmall = TextStyle(
         fontFamily = BricolageFamily,
         fontWeight = FontWeight.Bold,
-        fontSize = 13.5.sp,
-        lineHeight = 18.sp,
+        fontSize = 15.sp,
+        lineHeight = 20.sp,
+        letterSpacing = (-0.12).sp,
+        platformStyle = PreviewPlatformStyle,
+        lineHeightStyle = PreviewLineHeightStyle,
     ),
     bodyLarge = TextStyle(
         fontFamily = BricolageFamily,
         fontWeight = FontWeight.Normal,
-        fontSize = 15.5.sp,
-        lineHeight = 23.sp,
+        fontSize = 15.sp,
+        lineHeight = 22.5.sp,
+        letterSpacing = (-0.05).sp,
+        platformStyle = PreviewPlatformStyle,
+        lineHeightStyle = PreviewLineHeightStyle,
     ),
     bodyMedium = TextStyle(
         fontFamily = BricolageFamily,
         fontWeight = FontWeight.Normal,
         fontSize = 14.sp,
         lineHeight = 20.sp,
+        letterSpacing = 0.sp,
+        platformStyle = PreviewPlatformStyle,
+        lineHeightStyle = PreviewLineHeightStyle,
     ),
     bodySmall = TextStyle(
         fontFamily = BricolageFamily,
         fontWeight = FontWeight.Normal,
         fontSize = 12.sp,
         lineHeight = 16.5.sp,
+        letterSpacing = 0.sp,
+        platformStyle = PreviewPlatformStyle,
+        lineHeightStyle = PreviewLineHeightStyle,
     ),
     labelLarge = TextStyle(
         fontFamily = BricolageFamily,
         fontWeight = FontWeight.Bold,
         fontSize = 13.sp,
         lineHeight = 17.sp,
+        letterSpacing = (-0.05).sp,
         fontFeatureSettings = "tnum",
+        platformStyle = PreviewPlatformStyle,
+        lineHeightStyle = PreviewLineHeightStyle,
     ),
     labelMedium = TextStyle(
         fontFamily = BricolageFamily,
         fontWeight = FontWeight.Bold,
         fontSize = 11.sp,
-        lineHeight = 15.sp,
-        letterSpacing = 0.1.sp,
+        lineHeight = 14.5.sp,
+        letterSpacing = 0.sp,
         fontFeatureSettings = "tnum",
+        platformStyle = PreviewPlatformStyle,
+        lineHeightStyle = PreviewLineHeightStyle,
     ),
     labelSmall = TextStyle(
         fontFamily = BricolageFamily,
-        fontWeight = FontWeight.SemiBold,
+        fontWeight = FontWeight.Medium,
         fontSize = 10.5.sp,
         lineHeight = 14.sp,
-        letterSpacing = 0.15.sp,
+        letterSpacing = 0.sp,
         fontFeatureSettings = "tnum",
+        platformStyle = PreviewPlatformStyle,
+        lineHeightStyle = PreviewLineHeightStyle,
     ),
 )
 

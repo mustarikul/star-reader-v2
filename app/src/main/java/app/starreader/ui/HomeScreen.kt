@@ -175,7 +175,7 @@ fun HomeScreen(
     }
 
     val headerBg by animateColorAsState(
-        targetValue = if (scrolled) MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.95f)
+        targetValue = if (scrolled) MaterialTheme.colorScheme.surfaceContainer
         else MaterialTheme.colorScheme.surface,
         animationSpec = ExpressiveMotion.effectsDefault(),
         label = "homeHeaderBg",
@@ -523,25 +523,7 @@ private fun StaleBanner(updatedAgo: String, onReload: () -> Unit) {
     }
 }
 
-@Composable
-private fun Modifier.popIn(key: String, index: Int, seen: MutableSet<String>): Modifier {
-    val first = remember(key) { seen.add(key) }
-    val progress = remember(key) { Animatable(if (first) 0f else 1f) }
-    LaunchedEffect(key) {
-        if (first) {
-            delay((index % 6) * 34L)
-            progress.animateTo(1f, ExpressiveMotion.spatialDefault())
-        }
-    }
-    return this.graphicsLayer {
-        val p = progress.value
-        alpha = p.coerceIn(0f, 1f)
-        val s = 0.92f + 0.08f * p
-        scaleX = s
-        scaleY = s
-        translationY = (1f - p) * 22.dp.toPx()
-    }
-}
+// popInOnce shared helper lives in Components.kt
 
 @Composable
 private fun StoryList(
@@ -586,7 +568,7 @@ private fun StoryList(
                         saved = lead.url in savedUrls,
                         onClick = { onOpen(lead) },
                         onToggleBookmark = { onToggleBookmark(lead) },
-                        modifier = Modifier.padding(bottom = 12.dp).animateItem().popIn(lead.url, 0, seen),
+                        modifier = Modifier.padding(bottom = 12.dp).animateItem().popInOnce(lead.url, 0, seen),
                     )
                 }
             }
@@ -594,7 +576,7 @@ private fun StoryList(
             itemsIndexed(rest, key = { _, a -> a.url }) { i, a ->
                 val isFeatureBreak = a.imageUrl != null && (i + 1) % 6 == 0
                 val groupSize = rest.size
-                val mod = Modifier.animateItem().popIn(a.url, i + 1, seen)
+                val mod = Modifier.animateItem().popInOnce(a.url, i + 1, seen)
                 if (isFeatureBreak) {
                     FeatureSpotlightCard(
                         article = a,

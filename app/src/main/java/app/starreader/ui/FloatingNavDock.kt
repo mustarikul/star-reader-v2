@@ -42,13 +42,13 @@ fun FloatingNavDock(
             .navigationBarsPadding()
             .padding(bottom = 14.dp),
         shape = CircleShape,
-        color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.95f),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.42f)),
+        color = MaterialTheme.colorScheme.surfaceContainerHighest,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
         shadowElevation = 14.dp,
-        tonalElevation = 4.dp,
+        tonalElevation = 0.dp,
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -82,7 +82,7 @@ fun FloatingNavDock(
 
             Box(
                 modifier = Modifier
-                    .size(44.dp)
+                    .size(40.dp)
                     .clip(CircleShape)
                     .clickable {
                         ExpressiveHaptics.cardTap(view)
@@ -95,7 +95,7 @@ fun FloatingNavDock(
                     Box(
                         Modifier
                             .align(Alignment.TopEnd)
-                            .padding(top = 9.dp, end = 9.dp)
+                            .padding(top = 8.dp, end = 8.dp)
                             .size(8.dp)
                             .clip(CircleShape)
                             .background(MaterialTheme.colorScheme.primary),

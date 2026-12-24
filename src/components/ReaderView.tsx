@@ -103,7 +103,14 @@ export function ReaderView({
   const [narrationStatus, setNarrationStatus] = useState<'idle' | 'playing' | 'paused'>('idle');
   const [narratedIndex, setNarratedIndex] = useState<number>(-1);
   const [narratedPos, setNarratedPos] = useState<number>(0);
-  const [rateIdx, setRateIdx] = useState<number>(1);
+  const [rateIdx, setRateIdx] = useState<number>(() => {
+    try {
+      const saved = Number(localStorage.getItem('starreader_tts_rate_idx'));
+      return Number.isInteger(saved) && saved >= 0 && saved < RATES.length ? saved : 1;
+    } catch {
+      return 1;
+    }
+  });
   const [buffering, setBuffering] = useState<boolean>(false);
   const [usingGemini, setUsingGemini] = useState<boolean>(true);
   const [geminiVoiceIdx, setGeminiVoiceIdx] = useState<number>(() => {
@@ -384,6 +391,11 @@ export function ReaderView({
     haptics.segmentTick();
     const next = (rateIdx + 1) % RATES.length;
     setRateIdx(next);
+    try {
+      localStorage.setItem('starreader_tts_rate_idx', String(next));
+    } catch {
+      // Ignore
+    }
     if (!usingGemini && narrationStatus === 'playing') {
       speakLocalFrom(Math.max(0, segments.findIndex((s) => s.idx === narratedIndex)), ++sessionRef.current, next, voiceIdx);
     }

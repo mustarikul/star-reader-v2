@@ -1,25 +1,44 @@
 package app.starreader.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -31,9 +50,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -48,6 +69,9 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.graphics.shapes.CornerRounding
 import androidx.graphics.shapes.Cubic
@@ -57,6 +81,7 @@ import androidx.graphics.shapes.pill
 import androidx.graphics.shapes.rectangle
 import androidx.graphics.shapes.star
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.floor
@@ -136,7 +161,7 @@ fun ContainedLoadingIndicator(
     }
 }
 
-/** Material 3 Expressive wavy linear progress indicator matching preview stroke/amplitude. */
+/** Material 3 Expressive wavy linear progress indicator matched to preview (24.dp wavelength). */
 @Composable
 fun WavyProgressBar(
     progress: Float,
@@ -146,6 +171,11 @@ fun WavyProgressBar(
     animateWave: Boolean = true,
 ) {
     val clamped = progress.coerceIn(0f, 1f)
+    val smoothProgress by animateFloatAsState(
+        targetValue = clamped,
+        animationSpec = tween(durationMillis = 150, easing = FastOutSlowInEasing),
+        label = "waveProgress",
+    )
     val infinite = rememberInfiniteTransition(label = "wave")
     val phase by infinite.animateFloat(
         initialValue = 0f,
@@ -158,26 +188,26 @@ fun WavyProgressBar(
     Canvas(modifier.fillMaxWidth().height(8.dp)) {
         val w = size.width
         val cy = size.height / 2f
-        val stroke = 2.8.dp.toPx()
-        val amp = 1.65.dp.toPx()
-        val activeX = w * clamped
+        val stroke = 2.6.dp.toPx()
+        val trackStroke = 3.dp.toPx()
+        val amp = 1.6.dp.toPx()
+        val wavelengthPx = 24.dp.toPx()
+        val freq = (2f * PI / wavelengthPx).toFloat()
+        val step = 1.5.dp.toPx()
+        val activeX = w * smoothProgress
 
-        if (activeX < w) {
-            drawLine(
-                color = trackColor,
-                start = Offset((activeX + 4.dp.toPx()).coerceAtMost(w), cy),
-                end = Offset(w, cy),
-                strokeWidth = stroke,
-                cap = StrokeCap.Round,
-            )
-        }
+        drawLine(
+            color = trackColor,
+            start = Offset(0f, cy),
+            end = Offset(w, cy),
+            strokeWidth = trackStroke,
+            cap = StrokeCap.Round,
+        )
 
         if (activeX > 1f) {
             val path = Path()
-            val step = 4f
-            val freq = 0.24f
             var x = 0f
-            while (x <= activeX) {
+            while (x < activeX) {
                 val y = cy + sin(x * freq - p) * amp
                 if (x == 0f) path.moveTo(x, y) else path.lineTo(x, y)
                 x += step
@@ -599,6 +629,206 @@ fun EqualizerBars(
                 size = Size(barW, h),
                 cornerRadius = CornerRadius(barW / 2f),
             )
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Preview-exact spring reveals, switch, and blur-compatible in-window bottom sheet
+// ---------------------------------------------------------------------------------------------
+
+@Composable
+fun Modifier.tabEnter(): Modifier {
+    val progress = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        progress.animateTo(1f, ExpressiveMotion.spatialDefault())
+    }
+    return this.graphicsLayer {
+        val p = progress.value
+        alpha = p.coerceIn(0f, 1f)
+        val s = 0.975f + 0.025f * p
+        scaleX = s
+        scaleY = s
+        translationY = (1f - p) * 14.dp.toPx()
+    }
+}
+
+@Composable
+fun Modifier.popInOnce(key: String, index: Int, seen: MutableSet<String>): Modifier {
+    val first = remember(key) { seen.add(key) }
+    val progress = remember(key) { Animatable(if (first) 0f else 1f) }
+    LaunchedEffect(key) {
+        if (first) {
+            delay((index % 6) * 34L)
+            progress.animateTo(1f, ExpressiveMotion.spatialDefault())
+        }
+    }
+    return this.graphicsLayer {
+        val p = progress.value
+        alpha = p.coerceIn(0f, 1f)
+        val s = 0.92f + 0.08f * p
+        scaleX = s
+        scaleY = s
+        translationY = (1f - p) * 22.dp.toPx()
+    }
+}
+
+/** Compact pill switch matching SettingsSheet.tsx (48x28dp track, 20dp white thumb). */
+@Composable
+fun PreviewSwitch(
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val trackColor by animateColorAsState(
+        targetValue = if (checked) MaterialTheme.colorScheme.primary
+        else MaterialTheme.colorScheme.outline.copy(alpha = 0.40f),
+        animationSpec = ExpressiveMotion.effectsDefault(),
+        label = "switchTrack",
+    )
+    val thumbOffset by animateDpAsState(
+        targetValue = if (checked) 24.dp else 4.dp,
+        animationSpec = ExpressiveMotion.dpSpatialFast,
+        label = "switchThumb",
+    )
+    val interaction = remember { MutableInteractionSource() }
+    Box(
+        modifier = modifier
+            .size(width = 48.dp, height = 28.dp)
+            .clip(CircleShape)
+            .background(trackColor)
+            .clickable(interactionSource = interaction, indication = null) { onCheckedChange(!checked) },
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        Surface(
+            modifier = Modifier
+                .offset(x = thumbOffset)
+                .size(20.dp),
+            shape = CircleShape,
+            color = Color.White,
+            shadowElevation = 2.dp,
+        ) {}
+    }
+}
+
+/**
+ * In-window bottom sheet overlay that eliminates ModalBottomSheet dialog jitter and
+ * pairs cleanly with a GPU background blur applied to the sibling content layer.
+ */
+@Composable
+fun ExpressiveBlurSheet(
+    open: Boolean,
+    onDismiss: () -> Unit,
+    cornerRadius: Dp = 36.dp,
+    maxHeightFraction: Float = 0.86f,
+    horizontalPadding: Dp = 20.dp,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    var mounted by remember { mutableStateOf(open) }
+    val progress = remember { Animatable(if (open) 1f else 0f) }
+    val dragOffset = remember { Animatable(0f) }
+    val scope = rememberCoroutineScope()
+    val density = LocalDensity.current
+    val dismissThresholdPx = with(density) { 110.dp.toPx() }
+    val maxHeight = (LocalConfiguration.current.screenHeightDp * maxHeightFraction).dp
+
+    LaunchedEffect(open) {
+        if (open) {
+            mounted = true
+            dragOffset.snapTo(0f)
+            progress.animateTo(
+                targetValue = 1f,
+                animationSpec = spring(dampingRatio = 0.80f, stiffness = 360f),
+            )
+        } else if (mounted) {
+            progress.animateTo(
+                targetValue = 0f,
+                animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
+            )
+            dragOffset.snapTo(0f)
+            mounted = false
+        }
+    }
+
+    if (!mounted) return
+
+    BackHandler(enabled = open) { onDismiss() }
+
+    val scrimInteraction = remember { MutableInteractionSource() }
+    val sheetInteraction = remember { MutableInteractionSource() }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black.copy(alpha = 0.45f * progress.value.coerceIn(0f, 1f)))
+            .clickable(interactionSource = scrimInteraction, indication = null, onClick = onDismiss),
+        contentAlignment = Alignment.BottomCenter,
+    ) {
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(max = maxHeight)
+                .graphicsLayer {
+                    val p = progress.value
+                    val hiddenY = size.height.coerceAtLeast(with(density) { 260.dp.toPx() })
+                    translationY = ((1f - p) * (hiddenY * 0.28f + with(density) { 42.dp.toPx() })) + dragOffset.value
+                    alpha = (p * 1.35f).coerceIn(0f, 1f)
+                    val s = 0.96f + 0.04f * p.coerceIn(0f, 1f)
+                    scaleX = s
+                    scaleY = s
+                }
+                .clickable(interactionSource = sheetInteraction, indication = null) {},
+            shape = RoundedCornerShape(topStart = cornerRadius, topEnd = cornerRadius),
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            shadowElevation = 24.dp,
+            tonalElevation = 0.dp,
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding(),
+            ) {
+                // Smooth drag handle zone for pull-down dismiss without fighting inner scroll
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .draggable(
+                            orientation = Orientation.Vertical,
+                            state = rememberDraggableState { delta ->
+                                scope.launch {
+                                    dragOffset.snapTo((dragOffset.value + delta).coerceAtLeast(0f))
+                                }
+                            },
+                            onDragStopped = { velocity ->
+                                scope.launch {
+                                    if (dragOffset.value > dismissThresholdPx || velocity > 1100f) {
+                                        onDismiss()
+                                    } else {
+                                        dragOffset.animateTo(0f, ExpressiveMotion.spatialFast())
+                                    }
+                                }
+                            },
+                        )
+                        .padding(top = 12.dp, bottom = 14.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .width(40.dp)
+                            .height(4.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.outline.copy(alpha = 0.40f)),
+                    )
+                }
+
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
+                        .padding(start = horizontalPadding, end = horizontalPadding, bottom = 28.dp),
+                    content = content,
+                )
+            }
         }
     }
 }

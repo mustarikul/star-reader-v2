@@ -3,6 +3,7 @@ package app.starreader.ui
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -12,6 +13,7 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -20,6 +22,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 @Composable
@@ -43,103 +48,128 @@ fun AppRoot(vm: NewsViewModel, isDark: Boolean) {
     var lastReader by remember { mutableStateOf<ReaderState?>(null) }
     SideEffect { if (reader !is ReaderState.Closed) lastReader = reader }
 
-    BackHandler(enabled = reader !is ReaderState.Closed) { vm.closeArticle() }
-    BackHandler(enabled = reader is ReaderState.Closed && tab != MainTab.Feed) { vm.setTab(MainTab.Feed) }
+    val settingsBlur by animateDpAsState(
+        targetValue = if (settingsOpen) 10.dp else 0.dp,
+        animationSpec = ExpressiveMotion.effectsDefault(),
+        label = "settingsBlur",
+    )
+    val readerOpen = reader !is ReaderState.Closed
+    val readerCorner by animateDpAsState(
+        targetValue = if (readerOpen) 0.dp else 40.dp,
+        animationSpec = ExpressiveMotion.dpSpatialFast,
+        label = "readerCorner",
+    )
+
+    BackHandler(enabled = !settingsOpen && readerOpen) { vm.closeArticle() }
+    BackHandler(enabled = !settingsOpen && !readerOpen && tab != MainTab.Feed) { vm.setTab(MainTab.Feed) }
 
     Box(Modifier.fillMaxSize()) {
-        AnimatedContent(
-            targetState = tab,
-            transitionSpec = {
-                fadeIn(ExpressiveMotion.effectsDefault()) togetherWith fadeOut(ExpressiveMotion.effectsFast())
-            },
-            label = "mainTab",
-        ) { currentTab ->
-            when (currentTab) {
-                MainTab.Feed -> HomeScreen(
-                    state = home,
-                    savedUrls = savedUrls,
-                    isDark = isDark,
-                    updateBannerTag = updateBannerTag,
-                    onOpenUpdates = { vm.setSettingsOpen(true) },
-                    onToggleTheme = { vm.setDark(!isDark) },
-                    onSelectSource = vm::selectSource,
-                    onSelect = vm::select,
-                    onToggleBookmark = vm::toggleBookmark,
-                    onRefresh = vm::refresh,
-                    onOpen = vm::openArticle,
-                    onLoadMore = vm::loadMore,
-                    onErrorShown = vm::errorShown,
+        // Entire app canvas blurs smoothly behind the Settings sheet
+        Box(
+            Modifier
+                .fillMaxSize()
+                .then(if (settingsBlur > 0.1.dp) Modifier.blur(settingsBlur) else Modifier),
+        ) {
+            AnimatedContent(
+                targetState = tab,
+                transitionSpec = {
+                    (fadeIn(ExpressiveMotion.effectsDefault()) +
+                        scaleIn(initialScale = 0.975f, animationSpec = ExpressiveMotion.spatialDefault()) +
+                        slideInVertically(ExpressiveMotion.intOffsetSpatial) { it / 28 }) togetherWith
+                        fadeOut(ExpressiveMotion.effectsFast())
+                },
+                label = "mainTab",
+            ) { currentTab ->
+                when (currentTab) {
+                    MainTab.Feed -> HomeScreen(
+                        state = home,
+                        savedUrls = savedUrls,
+                        isDark = isDark,
+                        updateBannerTag = updateBannerTag,
+                        onOpenUpdates = { vm.setSettingsOpen(true) },
+                        onToggleTheme = { vm.setDark(!isDark) },
+                        onSelectSource = vm::selectSource,
+                        onSelect = vm::select,
+                        onToggleBookmark = vm::toggleBookmark,
+                        onRefresh = vm::refresh,
+                        onOpen = vm::openArticle,
+                        onLoadMore = vm::loadMore,
+                        onErrorShown = vm::errorShown,
+                    )
+                    MainTab.Discover -> DiscoverScreen(onSelectSection = vm::selectFromDiscover)
+                    MainTab.Saved -> SavedScreen(
+                        bookmarks = bookmarks,
+                        onOpen = vm::openArticle,
+                        onRemove = vm::removeBookmark,
+                        onClearAll = vm::clearBookmarks,
+                    )
+                }
+            }
+
+            // Expressive floating navigation dock
+            AnimatedVisibility(
+                visible = !readerOpen,
+                enter = fadeIn(ExpressiveMotion.effectsDefault()),
+                exit = fadeOut(ExpressiveMotion.effectsFast()),
+                modifier = Modifier.align(Alignment.BottomCenter),
+            ) {
+                FloatingNavDock(
+                    activeTab = tab,
+                    savedCount = bookmarks.size,
+                    hasUpdate = updateBannerTag != null || updateState is UpdateState.ReadyToInstall,
+                    onSelect = vm::setTab,
+                    onOpenSettings = { vm.setSettingsOpen(true) },
                 )
-                MainTab.Discover -> DiscoverScreen(onSelectSection = vm::selectFromDiscover)
-                MainTab.Saved -> SavedScreen(
-                    bookmarks = bookmarks,
-                    onOpen = vm::openArticle,
-                    onRemove = vm::removeBookmark,
-                    onClearAll = vm::clearBookmarks,
-                )
+            }
+
+            // Expressive morph-up immersive reader with corner radius transition
+            AnimatedVisibility(
+                visible = readerOpen,
+                enter = scaleIn(initialScale = 0.94f, animationSpec = ExpressiveMotion.spatialDefault()) +
+                    slideInVertically(ExpressiveMotion.intOffsetSpatial) { it / 14 } +
+                    fadeIn(ExpressiveMotion.effectsDefault()),
+                exit = scaleOut(targetScale = 0.94f, animationSpec = ExpressiveMotion.spatialFast()) +
+                    slideOutVertically(ExpressiveMotion.intOffsetSpatial) { it / 16 } +
+                    fadeOut(ExpressiveMotion.effectsFast()),
+            ) {
+                val shown = if (readerOpen) reader else lastReader
+                if (shown != null) {
+                    Box(Modifier.fillMaxSize().clip(RoundedCornerShape(readerCorner))) {
+                        ReaderScreen(
+                            state = shown,
+                            fontScale = fontScale,
+                            isBookmarked = shown.url in savedUrls,
+                            isDark = isDark,
+                            amoled = amoled,
+                            narration = NarrationControls(
+                                state = narration,
+                                onListen = vm::listen,
+                                onToggle = vm::toggleNarration,
+                                onNext = vm::nextNarration,
+                                onPrevious = vm::previousNarration,
+                                onStop = vm::stopNarration,
+                                onCycleRate = vm::cycleNarrationRate,
+                                onCycleVoice = vm::cycleNarrationVoice,
+                            ),
+                            summary = SummaryControls(
+                                state = summary,
+                                onOpen = { vm.summarize(it) },
+                                onDismiss = vm::dismissSummary,
+                                onRetry = { vm.summarize(it, force = true) },
+                                onChangeKey = vm::changeGeminiKey,
+                                onSaveKey = vm::saveGeminiKey,
+                            ),
+                            onBack = vm::closeArticle,
+                            onToggleBookmark = vm::toggleBookmark,
+                            onFontScale = vm::setFontScale,
+                            onRetry = vm::retryArticle,
+                        )
+                    }
+                }
             }
         }
 
-        // Expressive floating navigation dock
-        AnimatedVisibility(
-            visible = reader is ReaderState.Closed,
-            enter = fadeIn(ExpressiveMotion.effectsDefault()),
-            exit = fadeOut(ExpressiveMotion.effectsFast()),
-            modifier = Modifier.align(Alignment.BottomCenter),
-        ) {
-            FloatingNavDock(
-                activeTab = tab,
-                savedCount = bookmarks.size,
-                hasUpdate = updateBannerTag != null || updateState is UpdateState.ReadyToInstall,
-                onSelect = vm::setTab,
-                onOpenSettings = { vm.setSettingsOpen(true) },
-            )
-        }
-
-        // Expressive morph-up immersive reader
-        AnimatedVisibility(
-            visible = reader !is ReaderState.Closed,
-            enter = scaleIn(initialScale = 0.94f, animationSpec = ExpressiveMotion.spatialDefault()) +
-                slideInVertically(ExpressiveMotion.intOffsetSpatial) { it / 16 } +
-                fadeIn(ExpressiveMotion.effectsDefault()),
-            exit = scaleOut(targetScale = 0.95f, animationSpec = ExpressiveMotion.spatialFast()) +
-                slideOutVertically(ExpressiveMotion.intOffsetSpatial) { it / 18 } +
-                fadeOut(ExpressiveMotion.effectsFast()),
-        ) {
-            val shown = if (reader !is ReaderState.Closed) reader else lastReader
-            if (shown != null) {
-                ReaderScreen(
-                    state = shown,
-                    fontScale = fontScale,
-                    isBookmarked = shown.url in savedUrls,
-                    isDark = isDark,
-                    amoled = amoled,
-                    narration = NarrationControls(
-                        state = narration,
-                        onListen = vm::listen,
-                        onToggle = vm::toggleNarration,
-                        onNext = vm::nextNarration,
-                        onPrevious = vm::previousNarration,
-                        onStop = vm::stopNarration,
-                        onCycleRate = vm::cycleNarrationRate,
-                        onCycleVoice = vm::cycleNarrationVoice,
-                    ),
-                    summary = SummaryControls(
-                        state = summary,
-                        onOpen = { vm.summarize(it) },
-                        onDismiss = vm::dismissSummary,
-                        onRetry = { vm.summarize(it, force = true) },
-                        onChangeKey = vm::changeGeminiKey,
-                        onSaveKey = vm::saveGeminiKey,
-                    ),
-                    onBack = vm::closeArticle,
-                    onToggleBookmark = vm::toggleBookmark,
-                    onFontScale = vm::setFontScale,
-                    onRetry = vm::retryArticle,
-                )
-            }
-        }
-
+        // Settings rendered above the blurred background layer
         SettingsSheet(
             open = settingsOpen,
             darkOverride = darkOverride,
@@ -161,7 +191,7 @@ fun AppRoot(vm: NewsViewModel, isDark: Boolean) {
             onInstallApk = vm::installDownloadedApk,
         )
 
-        if (reader is ReaderState.Closed && summary is SummaryState.NeedKey) {
+        if (!readerOpen && summary is SummaryState.NeedKey) {
             GeminiKeyDialog(
                 initialModel = (summary as SummaryState.NeedKey).model,
                 onSave = vm::saveGeminiKey,
