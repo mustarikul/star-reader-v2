@@ -1,6 +1,6 @@
 {
   "name": "Star Reader",
-  "description": "Personal reader for The Daily Star and The Business Standard, imported from mustarikul/star-reader.",
+  "description": "Unofficial Android news reader for The Daily Star and The Business Standard built with Jetpack Compose and Material 3 Expressive, featuring dynamic per-article color, offline bookmarks, TTS narration, Gemini AI summaries, Glance widgets, and signed GitHub Releases self-updates.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }
