@@ -14,11 +14,15 @@ export interface ReleasePayload {
 
 export type ThemeMode = 'system' | 'light' | 'dark';
 
+export type TtsEngineMode = 'gemini' | 'local';
+
 interface SettingsSheetProps {
   open: boolean;
   themeMode: ThemeMode;
   amoled: boolean;
   fontScale: number;
+  ttsEngine: TtsEngineMode;
+  audioCacheBytes: number;
   updateLoading: boolean;
   updateRelease: ReleasePayload | null;
   updateChecked: boolean;
@@ -27,6 +31,8 @@ interface SettingsSheetProps {
   onThemeMode: (mode: ThemeMode) => void;
   onAmoled: (next: boolean) => void;
   onFontScale: (next: number) => void;
+  onTtsEngine: (engine: TtsEngineMode) => void;
+  onClearAudioCache: () => void;
   onCheckUpdate: () => void;
 }
 
@@ -35,6 +41,8 @@ export function SettingsSheet({
   themeMode,
   amoled,
   fontScale,
+  ttsEngine,
+  audioCacheBytes,
   updateLoading,
   updateRelease,
   updateChecked,
@@ -43,6 +51,8 @@ export function SettingsSheet({
   onThemeMode,
   onAmoled,
   onFontScale,
+  onTtsEngine,
+  onClearAudioCache,
   onCheckUpdate,
 }: SettingsSheetProps) {
   if (!open) return null;
@@ -244,6 +254,61 @@ export function SettingsSheet({
               >
                 A+
               </button>
+            </div>
+          </div>
+
+          {/* Speech engine (Gemini default vs On-device) + 48h audio cache */}
+          <div className="space-y-3 rounded-[28px] bg-[var(--sr-surface-high)] p-4">
+            <div>
+              <h3 className="text-[15px] font-bold">Speech engine</h3>
+              <p className="mt-0.5 text-xs text-[var(--sr-on-surface-variant)]">
+                Gemini tries Flash TTS, then Flash Lite TTS. On-device uses browser speech with no limits.
+              </p>
+            </div>
+            <div className="grid grid-cols-2 gap-1.5 rounded-full bg-[var(--sr-surface-highest)] p-1">
+              {(
+                [
+                  ['gemini', 'Gemini'],
+                  ['local', 'On-device'],
+                ] as Array<[TtsEngineMode, string]>
+              ).map(([value, label]) => {
+                const selected = ttsEngine === value;
+                return (
+                  <button
+                    key={value}
+                    type="button"
+                    onClick={() => onTtsEngine(value)}
+                    className={`spring-morph rounded-full py-2 text-xs font-bold ${
+                      selected
+                        ? 'bg-[var(--sr-primary)] text-[var(--sr-on-primary)]'
+                        : 'text-[var(--sr-on-surface-variant)] hover:bg-[var(--sr-surface-high)]'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                );
+              })}
+            </div>
+            <div className="flex items-center justify-between gap-3 pt-1">
+              <div>
+                <div className="text-sm font-semibold">Cached narration</div>
+                <div className="text-xs text-[var(--sr-on-surface-variant)]">
+                  {audioCacheBytes <= 0
+                    ? 'No cached narration yet (saved for 48 hours)'
+                    : audioCacheBytes / 1_048_576 < 0.1
+                      ? 'Less than 0.1 MB saved (48-hour cache)'
+                      : `${(audioCacheBytes / 1_048_576).toFixed(1)} MB saved (48-hour cache)`}
+                </div>
+              </div>
+              {audioCacheBytes > 0 && (
+                <button
+                  type="button"
+                  onClick={onClearAudioCache}
+                  className="shrink-0 rounded-full bg-[var(--sr-secondary-container)] px-3.5 py-1.5 text-xs font-bold text-[var(--sr-on-secondary-container)]"
+                >
+                  Clear
+                </button>
+              )}
             </div>
           </div>
         </div>

@@ -125,6 +125,12 @@ class NewsViewModel(app: Application) : AndroidViewModel(app) {
     private val narrator = Narrator(app, prefs)
     val narration: StateFlow<NarrationState> = narrator.state
 
+    private val _ttsEngine = MutableStateFlow(narrator.state.value.engine)
+    val ttsEngine: StateFlow<String> = _ttsEngine.asStateFlow()
+
+    private val _audioCacheBytes = MutableStateFlow(0L)
+    val audioCacheBytes: StateFlow<Long> = _audioCacheBytes.asStateFlow()
+
     private val _summary = MutableStateFlow<SummaryState>(SummaryState.Hidden)
     val summary: StateFlow<SummaryState> = _summary.asStateFlow()
     private val _summarySheetOpen = MutableStateFlow(false)
@@ -157,6 +163,7 @@ class NewsViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setSettingsOpen(open: Boolean) {
         _settingsOpen.value = open
+        if (open) refreshAudioCacheSize()
     }
 
     fun setDark(dark: Boolean?) {
@@ -400,6 +407,24 @@ class NewsViewModel(app: Application) : AndroidViewModel(app) {
     fun cycleNarrationRate() = narrator.cycleRate()
     fun cycleNarrationVoice() = narrator.cycleVoice()
     fun refreshNarrationMedia() = narrator.refreshMediaControl()
+    fun dismissNarrationNotice() = narrator.dismissNotice()
+
+    fun setTtsEngine(engine: String) {
+        narrator.setEngine(engine)
+        _ttsEngine.value = narrator.state.value.engine
+    }
+
+    fun refreshAudioCacheSize() {
+        viewModelScope.launch(Dispatchers.IO) {
+            _audioCacheBytes.value = narrator.audioCacheBytes()
+        }
+    }
+
+    fun clearAudioCache() {
+        viewModelScope.launch(Dispatchers.IO) {
+            _audioCacheBytes.value = narrator.clearAudioCache()
+        }
+    }
 
     override fun onCleared() {
         narrator.shutdown()

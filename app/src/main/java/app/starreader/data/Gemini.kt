@@ -30,7 +30,7 @@ object Gemini {
     private const val INTERACTIONS_ENDPOINT =
         "https://generativelanguage.googleapis.com/v1beta/interactions"
     private const val MAX_CHARS = 7_500
-    private const val MAX_ATTEMPTS = 3
+    private const val MAX_ATTEMPTS = 2
     private const val MAX_RETRY_DELAY_MS = 8_000L
     private const val MIN_REQUEST_GAP_MS = 900L
 
@@ -163,8 +163,9 @@ object Gemini {
             val stream = if (code in 200..299) conn.inputStream else conn.errorStream
             val text = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
             if (code !in 200..299) {
-                val msg = errorMessage(code, text)
-                if (isRetryableStatus(code)) {
+                val daily = code == 429 && isDailyQuotaError(text)
+                val msg = errorMessage(code, text, daily)
+                if (!daily && isRetryableStatus(code)) {
                     throw RetryableHttpException(code, parseRetryAfterMs(conn.getHeaderField("Retry-After")), msg)
                 }
                 throw IOException(msg)
@@ -173,6 +174,16 @@ object Gemini {
         } finally {
             conn.disconnect()
         }
+    }
+
+    fun isDailyQuotaError(body: String): Boolean {
+        val lower = body.lowercase(Locale.US)
+        return lower.contains("perday") ||
+            lower.contains("per_day") ||
+            lower.contains("per day") ||
+            lower.contains("requestsperday") ||
+            lower.contains("daily") ||
+            lower.contains("rpd")
     }
 
     private fun isRetryableStatus(code: Int): Boolean =
@@ -246,7 +257,7 @@ object Gemini {
         }
     }
 
-    private fun errorMessage(code: Int, body: String): String {
+    private fun errorMessage(code: Int, body: String, daily: Boolean = false): String {
         val detail = runCatching {
             JSONObject(body).optJSONObject("error")?.optString("message")
         }.getOrNull()?.takeIf { it.isNotBlank() }
@@ -258,8 +269,10 @@ object Gemini {
                 "Gemini says this key can\u2019t be used (error $code). Check the key."
             code == 404 ->
                 "The summary model wasn\u2019t found right now. Try again shortly."
+            code == 429 && daily ->
+                "Daily Gemini summary limit reached. Try again tomorrow."
             code == 429 ->
-                "Gemini rate limit reached. Wait a moment and try again."
+                "Gemini rate limit reached. Wait a minute and try again."
             code == 500 || code == 502 || code == 503 || code == 504 ->
                 "Gemini is busy right now (error $code). Try again shortly."
             else -> detail ?: "Gemini returned error $code."

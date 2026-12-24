@@ -124,6 +124,8 @@ data class NarrationControls(
     val onCycleRate: () -> Unit,
     val onCycleVoice: () -> Unit,
     val onRefreshMedia: () -> Unit = {},
+    val onDismissNotice: () -> Unit = {},
+    val onSwitchToLocal: () -> Unit = {},
 )
 
 data class SummaryControls(
@@ -342,9 +344,11 @@ fun ReaderScreen(
         }
     }
 
-    LaunchedEffect(narration.state.notice) {
-        narration.state.notice?.let { msg ->
-            Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+    LaunchedEffect(narration.state.notice, narration.state.exhausted) {
+        val msg = narration.state.notice ?: return@LaunchedEffect
+        if (!narration.state.exhausted && !msg.contains("Add a Gemini API key", ignoreCase = true)) {
+            delay(4200L)
+            narration.onDismissNotice()
         }
     }
 
@@ -596,6 +600,24 @@ fun ReaderScreen(
                             .padding(top = 74.dp),
                     )
                 }
+
+                // M3 Expressive floating status pill for Flash -> Flash Lite switches & exhausted limits
+                NarrationStatusPill(
+                    notice = narration.state.notice,
+                    exhausted = narration.state.exhausted,
+                    onSwitchToLocal = {
+                        ExpressiveHaptics.confirm(view)
+                        narration.onSwitchToLocal()
+                    },
+                    onDismiss = {
+                        ExpressiveHaptics.cardTap(view)
+                        narration.onDismissNotice()
+                    },
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .navigationBarsPadding()
+                        .padding(horizontal = 16.dp, vertical = 96.dp),
+                )
             }
 
             if (sState is SummaryState.NeedKey) {
@@ -988,6 +1010,115 @@ private fun ExpressiveArticleBody(
                                 )
                                 ExternalLinkIcon(Modifier.size(13.dp), tint = MaterialTheme.colorScheme.onSurface)
                             }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun NarrationStatusPill(
+    notice: String?,
+    exhausted: Boolean,
+    onSwitchToLocal: () -> Unit,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val visible = !notice.isNullOrBlank()
+    val bgColor = if (exhausted) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.secondaryContainer
+    val fgColor = if (exhausted) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onSecondaryContainer
+
+    AnimatedVisibility(
+        visible = visible,
+        enter = slideInVertically(ExpressiveMotion.bouncy()) { it / 2 } +
+            scaleIn(initialScale = 0.88f, animationSpec = ExpressiveMotion.bouncy()) +
+            fadeIn(ExpressiveMotion.effectsDefault()),
+        exit = slideOutVertically(ExpressiveMotion.intOffsetSpatial) { it / 2 } +
+            scaleOut(targetScale = 0.90f, animationSpec = ExpressiveMotion.spatialFast()) +
+            fadeOut(ExpressiveMotion.effectsFast()),
+        modifier = modifier,
+    ) {
+        Surface(
+            shape = RoundedCornerShape(26.dp),
+            color = bgColor,
+            shadowElevation = 10.dp,
+            border = BorderStroke(1.dp, fgColor.copy(alpha = 0.14f)),
+            modifier = Modifier.widthIn(max = 380.dp),
+        ) {
+            Column(
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(28.dp)
+                            .clip(CircleShape)
+                            .background(fgColor.copy(alpha = 0.14f)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        SparkleIcon(modifier = Modifier.size(14.dp), tint = fgColor)
+                    }
+                    Text(
+                        text = notice.orEmpty(),
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            fontWeight = FontWeight.Medium,
+                            lineHeight = 17.sp,
+                        ),
+                        color = fgColor,
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (!exhausted) {
+                        Box(
+                            modifier = Modifier
+                                .size(28.dp)
+                                .clip(CircleShape)
+                                .clickable(onClick = onDismiss),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            CloseIcon(modifier = Modifier.size(15.dp), tint = fgColor.copy(alpha = 0.8f))
+                        }
+                    }
+                }
+                if (exhausted || notice?.contains("Add a Gemini API key", ignoreCase = true) == true) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.padding(start = 38.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .background(
+                                    if (exhausted) MaterialTheme.colorScheme.error
+                                    else MaterialTheme.colorScheme.primary,
+                                )
+                                .clickable(onClick = onSwitchToLocal)
+                                .padding(horizontal = 14.dp, vertical = 6.dp),
+                        ) {
+                            Text(
+                                "Use On-device",
+                                style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.sp),
+                                color = if (exhausted) MaterialTheme.colorScheme.onError
+                                else MaterialTheme.colorScheme.onPrimary,
+                            )
+                        }
+                        Box(
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .background(fgColor.copy(alpha = 0.12f))
+                                .clickable(onClick = onDismiss)
+                                .padding(horizontal = 14.dp, vertical = 6.dp),
+                        ) {
+                            Text(
+                                "Dismiss",
+                                style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.sp),
+                                color = fgColor,
+                            )
                         }
                     }
                 }

@@ -621,6 +621,18 @@ app.get('/api/image-proxy', async (req: Request, res: Response) => {
   }
 });
 
+const isDailyQuotaError = (err: any): boolean => {
+  const hay = `${err?.message ?? ''} ${JSON.stringify(err?.error ?? err?.body ?? '')}`.toLowerCase();
+  return (
+    hay.includes('perday') ||
+    hay.includes('per_day') ||
+    hay.includes('per day') ||
+    hay.includes('requestsperday') ||
+    hay.includes('daily') ||
+    hay.includes('rpd')
+  );
+};
+
 // POST /api/summarize
 app.post('/api/summarize', async (req: Request, res: Response) => {
   try {
@@ -652,7 +664,7 @@ app.post('/api/summarize', async (req: Request, res: Response) => {
     let interaction: any = null;
     let lastErr: any = null;
 
-    for (let attempt = 1; attempt <= 3; attempt++) {
+    for (let attempt = 1; attempt <= 2; attempt++) {
       try {
         interaction = await ai.interactions.create({
           model: 'gemini-helium',
@@ -667,7 +679,8 @@ app.post('/api/summarize', async (req: Request, res: Response) => {
       } catch (err: any) {
         lastErr = err;
         const status = typeof err?.status === 'number' ? err.status : 0;
-        if (!retryable.has(status) || attempt === 3) throw err;
+        const daily = status === 429 && isDailyQuotaError(err);
+        if (daily || !retryable.has(status) || attempt === 2) throw err;
         const retryAfterHeader = err?.headers?.get?.('retry-after') ?? err?.headers?.['retry-after'];
         const retrySec = Number(retryAfterHeader);
         const waitMs =
@@ -704,9 +717,11 @@ app.post('/api/summarize', async (req: Request, res: Response) => {
     res.json({ summary: text });
   } catch (err: any) {
     const status = typeof err?.status === 'number' ? err.status : 500;
-    const message =
-      status === 429
-        ? 'Gemini rate limit reached. Wait a moment and try again.'
+    const daily = status === 429 && isDailyQuotaError(err);
+    const message = daily
+      ? 'Daily Gemini summary limit reached. Try again tomorrow.'
+      : status === 429
+        ? 'Gemini rate limit reached. Wait a minute and try again.'
         : status >= 500
           ? `Gemini is busy right now (error ${status}). Try again shortly.`
           : err instanceof Error
@@ -716,7 +731,10 @@ app.post('/api/summarize', async (req: Request, res: Response) => {
   }
 });
 
-// POST /api/tts — streams headerless raw PCM (24kHz mono 16-bit LE) from gemini-3.8-flash-lite-tts
+const TTS_MODEL_CHAIN = ['gemini-3.8-flash-tts', 'gemini-3.8-flash-lite-tts'] as const;
+
+// POST /api/tts — streams headerless raw PCM (24kHz mono 16-bit LE)
+// Tries gemini-3.8-flash-tts first, then gemini-3.8-flash-lite-tts on 429.
 app.post('/api/tts', async (req: Request, res: Response) => {
   try {
     if (!process.env.GEMINI_API_KEY) {
@@ -729,7 +747,7 @@ app.post('/api/tts', async (req: Request, res: Response) => {
       .map((part) => part.replace(SPACES_RE, ' ').trim())
       .filter(Boolean)
       .join('\n\n')
-      .slice(0, 3500);
+      .slice(0, 5500);
     if (!text) {
       res.status(400).json({ error: 'Missing narration text.' });
       return;
@@ -737,48 +755,77 @@ app.post('/api/tts', async (req: Request, res: Response) => {
     const requestedVoice = String(req.body?.voice ?? 'Charon');
     const voice = GEMINI_TTS_VOICES.has(requestedVoice) ? requestedVoice : 'Charon';
 
-    const stream = await audioAi.interactions.create({
-      model: 'gemini-3.8-flash-lite-tts',
-      input: [
-        {
-          type: 'text',
-          text,
-          annotations: [
-            {
-              type: 'speech_metadata',
-              style: 'Read in a calm, neutral news broadcast tone',
-            },
-          ],
-        },
-      ],
-      response_format: { type: 'audio' },
-      generation_config: {
-        speech_config: [{ language: 'en-US', voice }],
-      },
-      stream: true,
-      store: false,
-    });
-
-    res.setHeader('Content-Type', 'application/octet-stream');
-    res.setHeader('X-Audio-Sample-Rate', '24000');
-    res.setHeader('Cache-Control', 'no-store');
-    res.flushHeaders?.();
-
     let closed = false;
     req.on('close', () => {
       closed = true;
     });
 
-    for await (const event of stream as AsyncIterable<any>) {
-      if (closed) break;
-      if (event?.event_type === 'step.delta' && event?.delta?.type === 'audio' && event?.delta?.data) {
-        const chunk = Buffer.from(event.delta.data, 'base64');
-        if (chunk.length > 0) {
-          res.write(chunk);
+    let lastQuotaErr: any = null;
+    for (let idx = 0; idx < TTS_MODEL_CHAIN.length; idx++) {
+      const model = TTS_MODEL_CHAIN[idx];
+      try {
+        const stream = await audioAi.interactions.create({
+          model,
+          input: [
+            {
+              type: 'text',
+              text,
+              annotations: [
+                {
+                  type: 'speech_metadata',
+                  style: 'Read in a calm, neutral news broadcast tone',
+                },
+              ],
+            },
+          ],
+          response_format: { type: 'audio' },
+          generation_config: {
+            speech_config: [{ language: 'en-US', voice }],
+          },
+          stream: true,
+          store: false,
+        });
+
+        res.setHeader('Content-Type', 'application/octet-stream');
+        res.setHeader('X-Audio-Sample-Rate', '24000');
+        res.setHeader('X-TTS-Model', model);
+        if (idx > 0) res.setHeader('X-TTS-Fallback', '1');
+        res.setHeader('Cache-Control', 'no-store');
+        res.flushHeaders?.();
+
+        for await (const event of stream as AsyncIterable<any>) {
+          if (closed) break;
+          if (event?.event_type === 'step.delta' && event?.delta?.type === 'audio' && event?.delta?.data) {
+            const chunk = Buffer.from(event.delta.data, 'base64');
+            if (chunk.length > 0) {
+              res.write(chunk);
+            }
+          }
         }
+        res.end();
+        return;
+      } catch (err: any) {
+        if (res.headersSent) {
+          res.end();
+          return;
+        }
+        const status = typeof err?.status === 'number' ? err.status : 0;
+        if (status === 429) {
+          lastQuotaErr = err;
+          continue; // Try Flash Lite TTS next
+        }
+        throw err;
       }
     }
-    res.end();
+
+    const daily = isDailyQuotaError(lastQuotaErr);
+    res.status(429).json({
+      exhausted: true,
+      daily,
+      error: daily
+        ? 'All Gemini speech models have reached today’s limit. Try again tomorrow or switch to On-device in Settings.'
+        : 'All Gemini speech models are rate-limited right now. Wait a moment or switch to On-device in Settings.',
+    });
   } catch (err: any) {
     if (res.headersSent) {
       res.end();
@@ -786,11 +833,7 @@ app.post('/api/tts', async (req: Request, res: Response) => {
     }
     const status = typeof err?.status === 'number' ? err.status : 502;
     const message =
-      status === 429
-        ? 'Gemini speech rate limit reached. Wait a moment and try again.'
-        : err instanceof Error
-          ? err.message
-          : 'Could not stream Gemini TTS audio.';
+      err instanceof Error ? err.message : 'Could not stream Gemini TTS audio.';
     res.status(status >= 400 && status < 600 ? status : 502).json({ error: message });
   }
 });

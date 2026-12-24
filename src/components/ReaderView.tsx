@@ -19,6 +19,8 @@ import { LoadingShape } from './LoadingShape';
 import { NewsImage } from './NewsImage';
 import { SummarySheet } from './SummarySheet';
 import { WavyProgressBar } from './WavyProgressBar';
+import { getCachedTts, putCachedTts } from '../utils/ttsCache';
+import type { TtsEngineMode } from './SettingsSheet';
 
 const RATES = [0.85, 1, 1.15, 1.3, 1.5];
 const GEMINI_VOICES = [
@@ -37,6 +39,19 @@ const GEMINI_VOICES = [
   { name: 'Puck', trait: 'Upbeat' },
 ];
 
+interface LiveTtsBuffer {
+  batchIdx: number;
+  cacheKey: string;
+  chunks: Uint8Array[];
+  flat: Uint8Array | null;
+  totalBytes: number;
+  sampleRate: number;
+  model: string;
+  done: boolean;
+  error: Error | null;
+  exhausted: boolean;
+}
+
 interface ReaderViewProps {
   article: Article;
   detail: ArticleDetail | null;
@@ -46,6 +61,8 @@ interface ReaderViewProps {
   loading: boolean;
   error: string | null;
   fontScale: number;
+  ttsEngine: TtsEngineMode;
+  onTtsEngineChange: (next: TtsEngineMode) => void;
   onFontScale: (next: number) => void;
   onToggleBookmark: (article: Article) => void;
   onBack: () => void;
@@ -61,6 +78,8 @@ export function ReaderView({
   loading,
   error,
   fontScale,
+  ttsEngine,
+  onTtsEngineChange,
   onFontScale,
   onToggleBookmark,
   onBack,
@@ -114,7 +133,10 @@ export function ReaderView({
     }
   });
   const [buffering, setBuffering] = useState<boolean>(false);
-  const [usingGemini, setUsingGemini] = useState<boolean>(true);
+  const [usingGemini, setUsingGemini] = useState<boolean>(ttsEngine === 'gemini');
+  const [narrationNotice, setNarrationNotice] = useState<string | null>(null);
+  const [narrationExhausted, setNarrationExhausted] = useState<boolean>(false);
+  const [activeModelLabel, setActiveModelLabel] = useState<string>('Flash TTS');
   const [geminiVoiceIdx, setGeminiVoiceIdx] = useState<number>(() => {
     try {
       const saved = localStorage.getItem('starreader_gemini_voice');
@@ -137,7 +159,9 @@ export function ReaderView({
   const activeSourcesRef = useRef<Set<AudioBufferSourceNode>>(new Set());
   const nextStartTimeRef = useRef(0);
   const rateRef = useRef(RATES[1]);
-  const ttsCacheRef = useRef<Map<string, { pcm: Uint8Array; sampleRate: number }>>(new Map());
+  const ttsCacheRef = useRef<Map<string, { pcm: Uint8Array; sampleRate: number; model: string }>>(new Map());
+  const liveBufferRef = useRef<LiveTtsBuffer | null>(null);
+  const pendingSeekRef = useRef<number>(-1);
 
   useEffect(() => {
     rateRef.current = RATES[rateIdx] ?? 1;
@@ -189,12 +213,27 @@ export function ReaderView({
 
   const stopNarration = useCallback(() => {
     sessionRef.current += 1;
+    liveBufferRef.current = null;
+    pendingSeekRef.current = -1;
     teardownAudio();
     setNarrationStatus('idle');
     setBuffering(false);
     setNarratedIndex(-1);
     setNarratedPos(0);
+    setNarrationNotice(null);
+    setNarrationExhausted(false);
   }, [teardownAudio]);
+
+  useEffect(() => {
+    stopNarration();
+    setUsingGemini(ttsEngine === 'gemini');
+  }, [ttsEngine, stopNarration]);
+
+  useEffect(() => {
+    if (!narrationNotice || narrationExhausted) return;
+    const id = window.setTimeout(() => setNarrationNotice(null), 4200);
+    return () => window.clearTimeout(id);
+  }, [narrationNotice, narrationExhausted]);
 
   useEffect(() => {
     setReadProgress(0);
@@ -224,7 +263,7 @@ export function ReaderView({
 
   const ttsBatches = useMemo(() => {
     if (!segments.length) return [];
-    const maxChars = 2200;
+    const maxChars = 5000;
     const out: Array<{
       index: number;
       text: string;
@@ -295,18 +334,34 @@ export function ReaderView({
   );
 
   const speakFrom = useCallback(
-    async (pos: number, _customRateIdx = rateIdx, customGeminiIdx = geminiVoiceIdx) => {
+    async (pos: number, customRateIdx = rateIdx, customGeminiIdx = geminiVoiceIdx) => {
       if (!segments.length || !ttsBatches.length) return;
       if (pos < 0) pos = 0;
       if (pos >= segments.length) {
         stopNarration();
         return;
       }
+
+      if (ttsEngine === 'local') {
+        const mySession = ++sessionRef.current;
+        teardownAudio();
+        setNarrationNotice(null);
+        setNarrationExhausted(false);
+        setNarrationStatus('playing');
+        setToolbarHidden(false);
+        speakLocalFrom(pos, mySession, customRateIdx, voiceIdx);
+        return;
+      }
+
       const mySession = ++sessionRef.current;
+      liveBufferRef.current = null;
+      pendingSeekRef.current = -1;
       teardownAudio();
 
       const voiceName = GEMINI_VOICES[customGeminiIdx]?.name ?? 'Charon';
       setUsingGemini(true);
+      setNarrationNotice(null);
+      setNarrationExhausted(false);
       setNarrationStatus('playing');
       setToolbarHidden(false);
 
@@ -372,157 +427,212 @@ export function ReaderView({
         return lastIdx;
       };
 
+      const flattenBuffer = (buf: LiveTtsBuffer): Uint8Array => {
+        if (buf.flat && buf.flat.byteLength === buf.totalBytes) return buf.flat;
+        const out = new Uint8Array(buf.totalBytes);
+        let writeAt = 0;
+        for (const c of buf.chunks) {
+          out.set(c, writeAt);
+          writeAt += c.byteLength;
+        }
+        buf.flat = out;
+        return out;
+      };
+
       try {
         for (let bIdx = startBatchIdx; bIdx < ttsBatches.length; bIdx++) {
           if (sessionRef.current !== mySession) return;
-          const fullBatch = ttsBatches[bIdx];
-          const targetPos = bIdx === startBatchIdx ? pos : fullBatch.segs[0].pos;
-          const firstSeg = fullBatch.segs.find((s) => s.pos >= targetPos) ?? fullBatch.segs[0];
-          const fullKey = `${article.url}|${voiceName}|b${bIdx}`;
-          const cachedFull = ttsCacheRef.current.get(fullKey);
+          const batch = ttsBatches[bIdx];
+          const targetPos = bIdx === startBatchIdx ? pos : batch.segs[0].pos;
+          const firstSeg = batch.segs.find((s) => s.pos >= targetPos) ?? batch.segs[0];
+          const cacheKey = `${article.url}|${voiceName}|b${bIdx}`;
+
+          let cached = ttsCacheRef.current.get(cacheKey);
+          if (!cached) {
+            const disk = await getCachedTts(cacheKey);
+            if (disk) {
+              cached = disk;
+              ttsCacheRef.current.set(cacheKey, disk);
+            }
+          }
+          if (sessionRef.current !== mySession) return;
+
+          const buf: LiveTtsBuffer = cached
+            ? {
+                batchIdx: bIdx,
+                cacheKey,
+                chunks: [cached.pcm],
+                flat: cached.pcm,
+                totalBytes: cached.pcm.byteLength,
+                sampleRate: cached.sampleRate,
+                model: cached.model,
+                done: true,
+                error: null,
+                exhausted: false,
+              }
+            : {
+                batchIdx: bIdx,
+                cacheKey,
+                chunks: [],
+                flat: null,
+                totalBytes: 0,
+                sampleRate: 24000,
+                model: 'gemini-3.8-flash-tts',
+                done: false,
+                error: null,
+                exhausted: false,
+              };
+          liveBufferRef.current = buf;
 
           setNarratedIndex(firstSeg.idx);
           setNarratedPos(firstSeg.pos);
           blockRefs.current.get(firstSeg.idx)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
           let lastIdx = firstSeg.idx;
 
-          if (cachedFull) {
+          if (!cached) {
+            setBuffering(true);
+            void (async () => {
+              try {
+                await new Promise((r) => setTimeout(r, 140));
+                if (sessionRef.current !== mySession) return;
+                const controller = new AbortController();
+                abortRef.current = controller;
+                const res = await fetch('/api/tts', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ text: batch.text, voice: voiceName }),
+                  signal: controller.signal,
+                });
+                if (!res.ok || !res.body) {
+                  const errJson = await res.json().catch(() => null);
+                  buf.exhausted = Boolean(errJson?.exhausted);
+                  const msg =
+                    errJson?.error ||
+                    (res.status === 429
+                      ? 'All Gemini speech models have reached their limit. Try again later or switch to On-device in Settings.'
+                      : `Gemini speech error (HTTP ${res.status}).`);
+                  buf.error = new Error(msg);
+                  buf.done = true;
+                  return;
+                }
+
+                buf.sampleRate = Number(res.headers.get('X-Audio-Sample-Rate')) || 24000;
+                const usedModel = res.headers.get('X-TTS-Model') || 'gemini-3.8-flash-tts';
+                buf.model = usedModel;
+                if (sessionRef.current === mySession) {
+                  setActiveModelLabel(usedModel.includes('lite') ? 'Flash Lite TTS' : 'Flash TTS');
+                  if (res.headers.get('X-TTS-Fallback') === '1') {
+                    setNarrationNotice('Flash TTS reached its limit · Switched to Flash Lite TTS');
+                  }
+                }
+
+                const reader = res.body.getReader();
+                let leftover = new Uint8Array(0);
+                while (sessionRef.current === mySession) {
+                  const { value, done } = await reader.read();
+                  if (done) break;
+                  if (!value || value.byteLength === 0) continue;
+                  const combined = new Uint8Array(leftover.byteLength + value.byteLength);
+                  combined.set(leftover, 0);
+                  combined.set(value, leftover.byteLength);
+                  const evenLen = combined.byteLength - (combined.byteLength % 2);
+                  leftover = combined.slice(evenLen);
+                  if (evenLen === 0) continue;
+                  const frame = combined.slice(0, evenLen);
+                  buf.chunks.push(frame);
+                  buf.flat = null;
+                  buf.totalBytes += evenLen;
+                }
+                buf.done = true;
+                if (sessionRef.current === mySession && buf.totalBytes > 0) {
+                  const full = flattenBuffer(buf);
+                  if (ttsCacheRef.current.size >= 16) {
+                    const oldest = ttsCacheRef.current.keys().next().value;
+                    if (oldest) ttsCacheRef.current.delete(oldest);
+                  }
+                  ttsCacheRef.current.set(cacheKey, { pcm: full, sampleRate: buf.sampleRate, model: buf.model });
+                  void putCachedTts(cacheKey, full, buf.sampleRate, buf.model);
+                }
+              } catch (err: any) {
+                if (err?.name !== 'AbortError') {
+                  buf.error = err instanceof Error ? err : new Error('Gemini speech unavailable.');
+                }
+                buf.done = true;
+              }
+            })();
+          } else {
+            setActiveModelLabel(cached.model.includes('lite') ? 'Flash Lite TTS' : 'Flash TTS');
             setBuffering(false);
-            const ratio = fullBatch.text.length ? firstSeg.startChar / fullBatch.text.length : 0;
-            let offset = Math.floor(ratio * cachedFull.pcm.byteLength);
-            offset -= offset % 2;
-            const totalLen = cachedFull.pcm.byteLength;
-            const chunkSize = 24000 * 2 * 2; // 2s chunks for smooth progress tracking
-            while (offset < totalLen && sessionRef.current === mySession) {
-              while (sessionRef.current === mySession && nextStartTimeRef.current > ctx.currentTime + 2.2) {
+          }
+
+          const startRatio = batch.text.length ? firstSeg.startChar / batch.text.length : 0;
+          const initEst = cached
+            ? cached.pcm.byteLength
+            : Math.max(16384, batch.text.length * 3200);
+          let readOffset = bIdx === startBatchIdx && startRatio > 0 ? Math.floor(startRatio * initEst) : 0;
+          readOffset -= readOffset % 2;
+          const chunkSize = 24000 * 2 * 2;
+
+          while (sessionRef.current === mySession) {
+            if (pendingSeekRef.current >= 0) {
+              const target = pendingSeekRef.current;
+              pendingSeekRef.current = -1;
+              for (const src of activeSourcesRef.current) {
+                try {
+                  src.stop();
+                } catch {
+                  // Ignore
+                }
+              }
+              activeSourcesRef.current.clear();
+              nextStartTimeRef.current = ctx.currentTime + 0.04;
+              readOffset = target - (target % 2);
+            }
+
+            if (buf.totalBytes > readOffset) {
+              while (sessionRef.current === mySession && pendingSeekRef.current < 0 && nextStartTimeRef.current > ctx.currentTime + 2.2) {
                 await new Promise((r) => setTimeout(r, 80));
               }
               if (sessionRef.current !== mySession) return;
-              const slice = cachedFull.pcm.subarray(offset, Math.min(totalLen, offset + chunkSize));
-              offset += schedulePcm(slice, cachedFull.sampleRate);
-              lastIdx = updateHighlight(fullBatch, offset, totalLen, lastIdx);
-            }
-          } else {
-            const isFull = firstSeg.pos === fullBatch.segs[0].pos;
-            const shift = isFull ? 0 : firstSeg.startChar;
-            const subBatch = isFull
-              ? fullBatch
-              : {
-                  index: bIdx,
-                  text: fullBatch.text.slice(shift),
-                  segs: fullBatch.segs
-                    .filter((s) => s.pos >= firstSeg.pos)
-                    .map((s) => ({
-                      ...s,
-                      startChar: Math.max(0, s.startChar - shift),
-                      endChar: Math.max(0, s.endChar - shift),
-                    })),
-                };
-            const cacheKey = isFull ? fullKey : `${article.url}|${voiceName}|b${bIdx}:p${firstSeg.pos}`;
-            const cachedSub = isFull ? undefined : ttsCacheRef.current.get(cacheKey);
-
-            if (cachedSub) {
+              if (pendingSeekRef.current >= 0) continue;
               setBuffering(false);
-              let offset = 0;
-              const totalLen = cachedSub.pcm.byteLength;
-              const chunkSize = 24000 * 2 * 2;
-              while (offset < totalLen && sessionRef.current === mySession) {
-                while (sessionRef.current === mySession && nextStartTimeRef.current > ctx.currentTime + 2.2) {
-                  await new Promise((r) => setTimeout(r, 80));
-                }
-                if (sessionRef.current !== mySession) return;
-                const slice = cachedSub.pcm.subarray(offset, Math.min(totalLen, offset + chunkSize));
-                offset += schedulePcm(slice, cachedSub.sampleRate);
-                lastIdx = updateHighlight(subBatch, offset, totalLen, lastIdx);
+              const flat = flattenBuffer(buf);
+              const slice = flat.subarray(readOffset, Math.min(flat.byteLength, readOffset + chunkSize));
+              readOffset += schedulePcm(slice, buf.sampleRate);
+              const estTotal = buf.done
+                ? buf.totalBytes
+                : Math.max(readOffset, batch.text.length * 3200);
+              lastIdx = updateHighlight(batch, readOffset, estTotal, lastIdx);
+            } else if (buf.done) {
+              if (buf.error) {
+                const err: any = buf.error;
+                err.exhausted = buf.exhausted;
+                throw err;
               }
+              break;
             } else {
               setBuffering(true);
-              await new Promise((r) => setTimeout(r, 160));
-              if (sessionRef.current !== mySession) return;
-
-              const controller = new AbortController();
-              abortRef.current = controller;
-              const res = await fetch('/api/tts', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ text: subBatch.text, voice: voiceName }),
-                signal: controller.signal,
-              });
-              if (!res.ok || !res.body) {
-                const errJson = await res.json().catch(() => null);
-                const msg =
-                  errJson?.error ||
-                  (res.status === 429
-                    ? 'Gemini speech rate limit reached. Wait a moment and try again.'
-                    : `Gemini speech error (HTTP ${res.status}).`);
-                throw new Error(msg);
-              }
-
-              const sampleRate = Number(res.headers.get('X-Audio-Sample-Rate')) || 24000;
-              const reader = res.body.getReader();
-              let leftover = new Uint8Array(0);
-              let sawFirst = false;
-              let bytesScheduled = 0;
-              const estTotalBytes = Math.max(16384, subBatch.text.length * 3200);
-              const parts: Uint8Array[] = [];
-              let recordedBytes = 0;
-
-              while (sessionRef.current === mySession) {
-                const { value, done } = await reader.read();
-                if (done) break;
-                if (!value || value.byteLength === 0) continue;
-
-                if (!sawFirst) {
-                  sawFirst = true;
-                  setBuffering(false);
-                }
-
-                const combined = new Uint8Array(leftover.byteLength + value.byteLength);
-                combined.set(leftover, 0);
-                combined.set(value, leftover.byteLength);
-                const evenLen = combined.byteLength - (combined.byteLength % 2);
-                leftover = combined.slice(evenLen);
-                if (evenLen === 0) continue;
-
-                const frameBytes = combined.slice(0, evenLen);
-                parts.push(frameBytes);
-                recordedBytes += evenLen;
-                bytesScheduled += schedulePcm(frameBytes, sampleRate);
-                lastIdx = updateHighlight(subBatch, bytesScheduled, Math.max(estTotalBytes, bytesScheduled), lastIdx);
-              }
-
-              if (sessionRef.current !== mySession) return;
-              if (recordedBytes > 0) {
-                const fullPcm = new Uint8Array(recordedBytes);
-                let writeOffset = 0;
-                for (const p of parts) {
-                  fullPcm.set(p, writeOffset);
-                  writeOffset += p.byteLength;
-                }
-                if (ttsCacheRef.current.size >= 16) {
-                  const oldest = ttsCacheRef.current.keys().next().value;
-                  if (oldest) ttsCacheRef.current.delete(oldest);
-                }
-                ttsCacheRef.current.set(cacheKey, { pcm: fullPcm, sampleRate });
-              }
+              await new Promise((r) => setTimeout(r, 80));
             }
           }
 
           setBuffering(false);
-          while (sessionRef.current === mySession && nextStartTimeRef.current > ctx.currentTime + 0.08) {
+          while (sessionRef.current === mySession && pendingSeekRef.current < 0 && nextStartTimeRef.current > ctx.currentTime + 0.08) {
             await new Promise((r) => setTimeout(r, 80));
           }
         }
         if (sessionRef.current === mySession) stopNarration();
       } catch (err: any) {
         if (sessionRef.current !== mySession || err?.name === 'AbortError') return;
+        liveBufferRef.current = null;
         teardownAudio();
         setNarrationStatus('idle');
         setBuffering(false);
-        showToast(err?.message || 'Gemini speech unavailable.');
+        setNarrationExhausted(Boolean(err?.exhausted));
+        setNarrationNotice(err?.message || 'Gemini speech unavailable.');
       }
     },
-    [article.url, geminiVoiceIdx, rateIdx, segments, showToast, stopNarration, teardownAudio, ttsBatches],
+    [article.url, geminiVoiceIdx, rateIdx, segments, showToast, speakLocalFrom, stopNarration, teardownAudio, ttsBatches, ttsEngine, voiceIdx],
   );
 
   const handleTogglePlay = () => {
@@ -548,7 +658,23 @@ export function ReaderView({
   const handleStep = (delta: number) => {
     haptics.segmentTick();
     const cur = Math.max(0, segments.findIndex((s) => s.idx === narratedIndex));
-    speakFrom(Math.max(0, Math.min(segments.length - 1, cur + delta)));
+    const nextPos = Math.max(0, Math.min(segments.length - 1, cur + delta));
+    const buf = liveBufferRef.current;
+    if (usingGemini && buf && !buf.error) {
+      const targetBatchIdx = Math.max(0, ttsBatches.findIndex((b) => b.segs.some((s) => s.pos >= nextPos)));
+      if (targetBatchIdx === buf.batchIdx) {
+        const batch = ttsBatches[targetBatchIdx];
+        const seg = batch.segs.find((s) => s.pos >= nextPos) ?? batch.segs[0];
+        const ratio = batch.text.length ? seg.startChar / batch.text.length : 0;
+        const estTotal = buf.done ? buf.totalBytes : Math.max(buf.totalBytes, batch.text.length * 3200);
+        pendingSeekRef.current = Math.max(0, Math.floor(ratio * estTotal));
+        setNarratedIndex(seg.idx);
+        setNarratedPos(seg.pos);
+        blockRefs.current.get(seg.idx)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        return;
+      }
+    }
+    speakFrom(nextPos);
   };
 
   const handleCycleRate = () => {
@@ -1148,7 +1274,7 @@ export function ReaderView({
                           ? 'Preparing broadcast…'
                           : narrationStatus === 'playing'
                             ? usingGemini
-                              ? `Gemini · ${activeGeminiVoice.name}`
+                              ? `${activeModelLabel} · ${activeGeminiVoice.name}`
                               : 'Listening live'
                             : 'Paused'}
                       </div>
@@ -1309,7 +1435,60 @@ export function ReaderView({
         </div>
       )}
 
-      {toast && (
+      {narrationNotice && (
+        <div className="animate-pop-in absolute inset-x-0 bottom-24 z-40 flex justify-center px-4">
+          <div
+            className={`w-full max-w-[360px] rounded-[26px] border px-4 py-3 shadow-xl ${
+              narrationExhausted
+                ? 'border-[var(--sr-on-error-container)]/15 bg-[var(--sr-error-container)] text-[var(--sr-on-error-container)]'
+                : 'border-[var(--sr-on-secondary-container)]/15 bg-[var(--sr-secondary-container)] text-[var(--sr-on-secondary-container)]'
+            }`}
+          >
+            <div className="flex items-center gap-2.5">
+              <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-current/12">
+                <Sparkles className="h-3.5 w-3.5" />
+              </div>
+              <p className="flex-1 text-xs font-medium leading-snug">{narrationNotice}</p>
+              {!narrationExhausted && (
+                <button
+                  type="button"
+                  onClick={() => setNarrationNotice(null)}
+                  aria-label="Dismiss notice"
+                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full hover:bg-current/10"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              )}
+            </div>
+            {narrationExhausted && (
+              <div className="mt-2.5 flex items-center gap-2 pl-9">
+                <button
+                  type="button"
+                  onClick={() => {
+                    haptics.confirm();
+                    onTtsEngineChange('local');
+                  }}
+                  className="rounded-full bg-[var(--sr-error)] px-3.5 py-1.5 text-xs font-bold text-[var(--sr-on-error)]"
+                >
+                  Use On-device
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setNarrationNotice(null);
+                    setNarrationExhausted(false);
+                  }}
+                  className="rounded-full bg-current/12 px-3.5 py-1.5 text-xs font-bold"
+                >
+                  Dismiss
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {toast && !narrationNotice && (
         <div className="animate-pop-in pointer-events-none absolute inset-x-0 bottom-24 z-40 flex justify-center px-4">
           <div className="rounded-full bg-[var(--sr-on-surface)] px-4 py-2 text-xs font-bold text-[var(--sr-surface)] shadow-lg">
             {toast}

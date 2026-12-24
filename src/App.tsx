@@ -17,8 +17,10 @@ import {
   SettingsSheet,
   type ReleasePayload,
   type ThemeMode,
+  type TtsEngineMode,
 } from './components/SettingsSheet';
 import { WidgetPreviews } from './components/WidgetPreviews';
+import { clearTtsCache, getTtsCacheBytes } from './utils/ttsCache';
 
 interface CachedFeed {
   articles: Article[];
@@ -32,6 +34,7 @@ const THEME_KEY = 'starreader_theme_mode';
 const AMOLED_KEY = 'starreader_amoled';
 const FONT_SCALE_KEY = 'starreader_font_scale';
 const BOOKMARKS_KEY = 'starreader_bookmarks';
+const TTS_ENGINE_KEY = 'starreader_tts_engine';
 const CACHE_PREFIX = 'starreader_feed_v2_';
 
 function readCachedFeed(key: string): CachedFeed | null {
@@ -109,9 +112,34 @@ export default function App() {
   });
 
   const [bookmarks, setBookmarks] = useState<Article[]>(readBookmarks);
+  const [ttsEngine, setTtsEngine] = useState<TtsEngineMode>(() => {
+    try {
+      return localStorage.getItem(TTS_ENGINE_KEY) === 'local' ? 'local' : 'gemini';
+    } catch {
+      return 'gemini';
+    }
+  });
+  const [audioCacheBytes, setAudioCacheBytes] = useState<number>(0);
   const [desktopView, setDesktopView] = useState<'preview' | 'widgets'>('preview');
   const [tab, setTab] = useState<MainTab>('feed');
   const [settingsOpen, setSettingsOpen] = useState(false);
+
+  const updateTtsEngine = useCallback((next: TtsEngineMode) => {
+    setTtsEngine(next);
+    try {
+      localStorage.setItem(TTS_ENGINE_KEY, next);
+    } catch {
+      // Ignore
+    }
+  }, []);
+
+  const refreshAudioCacheSize = useCallback(() => {
+    getTtsCacheBytes().then(setAudioCacheBytes).catch(() => {});
+  }, []);
+
+  const handleClearAudioCache = useCallback(() => {
+    clearTtsCache().then(() => setAudioCacheBytes(0)).catch(() => {});
+  }, []);
 
   const [section, setSection] = useState<Section>(ALL_SECTION);
   const [articles, setArticles] = useState<Article[]>([]);
@@ -359,6 +387,8 @@ export default function App() {
           loading={articleLoading}
           error={articleError}
           fontScale={fontScale}
+          ttsEngine={ttsEngine}
+          onTtsEngineChange={updateTtsEngine}
           onFontScale={setFontScale}
           onToggleBookmark={toggleBookmark}
           onBack={() => setSelectedArticle(null)}
@@ -415,6 +445,7 @@ export default function App() {
             onSelect={setTab}
             onOpenSettings={() => {
               setSettingsOpen(true);
+              refreshAudioCacheSize();
               if (!updateChecked) checkUpdates();
             }}
           />
@@ -426,6 +457,8 @@ export default function App() {
         themeMode={themeMode}
         amoled={amoled}
         fontScale={fontScale}
+        ttsEngine={ttsEngine}
+        audioCacheBytes={audioCacheBytes}
         updateLoading={updateLoading}
         updateRelease={updateRelease}
         updateChecked={updateChecked}
@@ -434,6 +467,8 @@ export default function App() {
         onThemeMode={setThemeMode}
         onAmoled={setAmoled}
         onFontScale={setFontScale}
+        onTtsEngine={updateTtsEngine}
+        onClearAudioCache={handleClearAudioCache}
         onCheckUpdate={checkUpdates}
       />
     </div>

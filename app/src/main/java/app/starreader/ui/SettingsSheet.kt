@@ -43,12 +43,16 @@ fun SettingsSheet(
     currentVersion: String,
     githubRepo: String,
     hasGeminiKey: Boolean,
+    ttsEngine: String,
+    audioCacheBytes: Long,
     updateState: UpdateState,
     onDismiss: () -> Unit,
     onSetDark: (Boolean?) -> Unit,
     onSetAmoled: (Boolean) -> Unit,
     onSetUseWallpaperColor: (Boolean) -> Unit,
     onFontScale: (Float) -> Unit,
+    onSetTtsEngine: (String) -> Unit,
+    onClearAudioCache: () -> Unit,
     onOpenGeminiKey: () -> Unit,
     onCheckUpdate: () -> Unit,
     onDownloadUpdate: (ReleaseInfo) -> Unit,
@@ -441,6 +445,109 @@ fun SettingsSheet(
                             ) {
                                 Text(
                                     label,
+                                    style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.sp),
+                                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Speech engine (Gemini default vs On-device) + 48h audio cache
+            Surface(
+                shape = RoundedCornerShape(28.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text("Speech engine", style = MaterialTheme.typography.titleSmall)
+                        Text(
+                            "Gemini tries Flash TTS, then Flash Lite TTS. On-device uses phone speech with no limits.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+                            .padding(4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        val engineOptions = listOf(
+                            Narrator.ENGINE_GEMINI to "Gemini",
+                            Narrator.ENGINE_LOCAL to "On-device",
+                        )
+                        engineOptions.forEach { (value, label) ->
+                            val selected = ttsEngine == value
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .bounceOnSelect(selected)
+                                    .clip(CircleShape)
+                                    .background(
+                                        if (selected) MaterialTheme.colorScheme.primary
+                                        else Color.Transparent,
+                                    )
+                                    .clickable {
+                                        ExpressiveHaptics.segmentTick(view)
+                                        onSetTtsEngine(value)
+                                    }
+                                    .padding(vertical = 8.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    label,
+                                    style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.sp, lineHeight = 16.sp),
+                                    color = if (selected) MaterialTheme.colorScheme.onPrimary
+                                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                )
+                            }
+                        }
+                    }
+
+                    val cacheMb = audioCacheBytes / (1024f * 1024f)
+                    val cacheLabel = when {
+                        audioCacheBytes <= 0L -> "No cached narration yet (saved for 48 hours)"
+                        cacheMb < 0.1f -> "Less than 0.1 MB saved (48-hour cache)"
+                        else -> String.format("%.1f MB saved (48-hour cache)", cacheMb)
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f).padding(end = 10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                "Cached narration",
+                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                            )
+                            Text(
+                                cacheLabel,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        if (audioCacheBytes > 0L) {
+                            Box(
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.secondaryContainer)
+                                    .clickable {
+                                        ExpressiveHaptics.cardTap(view)
+                                        onClearAudioCache()
+                                    }
+                                    .padding(horizontal = 14.dp, vertical = 6.dp),
+                            ) {
+                                Text(
+                                    "Clear",
                                     style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.sp),
                                     color = MaterialTheme.colorScheme.onSecondaryContainer,
                                 )

@@ -15,12 +15,18 @@ data class GeminiVoice(
 )
 
 /**
- * Streaming Gemini 3.8 Flash Lite TTS client using the v1beta Interactions API (SSE)
- * with structured `speech_metadata` annotations so the delivery tone is strictly
- * treated as metadata and never spoken aloud. Uses no fallback model or endpoint.
+ * Streaming Gemini TTS client using the v1beta Interactions API (SSE) with structured
+ * `speech_metadata` annotations so the delivery style is never spoken aloud.
+ *
+ * Model chain (strictly controlled by Narrator):
+ *   1. `gemini-3.8-flash-tts` (primary)
+ *   2. `gemini-3.8-flash-lite-tts` (fallback when primary is rate-limited/exhausted)
  */
 object GeminiTts {
-    const val MODEL = "gemini-3.8-flash-lite-tts"
+    const val PRIMARY_MODEL = "gemini-3.8-flash-tts"
+    const val FALLBACK_MODEL = "gemini-3.8-flash-lite-tts"
+    val MODEL_CHAIN: List<String> = listOf(PRIMARY_MODEL, FALLBACK_MODEL)
+
     const val DEFAULT_VOICE = "Charon"
     const val STYLE_INSTRUCTION = "Read in a calm, neutral news broadcast tone"
     const val DEFAULT_SAMPLE_RATE = 24_000
@@ -29,7 +35,6 @@ object GeminiTts {
         "https://generativelanguage.googleapis.com/v1beta/interactions"
     private val RATE_RE = Regex("rate=(\\d{4,6})", RegexOption.IGNORE_CASE)
 
-    /** Curated Gemini TTS prebuilt voices suited for news narration. */
     val VOICES: List<GeminiVoice> = listOf(
         GeminiVoice("Charon", "Informative"),
         GeminiVoice("Kore", "Firm"),
@@ -49,14 +54,33 @@ object GeminiTts {
     fun findVoice(name: String?): GeminiVoice =
         VOICES.firstOrNull { it.name.equals(name, ignoreCase = true) } ?: VOICES.first()
 
+    fun modelShortLabel(model: String): String = when (model) {
+        PRIMARY_MODEL -> "Flash TTS"
+        FALLBACK_MODEL -> "Flash Lite TTS"
+        else -> "Gemini TTS"
+    }
+
+    /** Thrown when a specific Gemini TTS model hits HTTP 429 (RPM/TPM/RPD). */
+    class QuotaExhaustedException(
+        val code: Int,
+        val isDaily: Boolean,
+        override val message: String,
+    ) : IOException(message)
+
+    /** Thrown when both Flash TTS and Flash Lite TTS are rate-limited / exhausted. */
+    class AllModelsExhaustedException(
+        val isDaily: Boolean,
+        override val message: String,
+    ) : IOException(message)
+
     /**
-     * Opens a streaming TTS session and delivers decoded little-endian 16-bit mono PCM chunks
-     * as they arrive from Gemini. Returns when the stream completes or [isCancelled] becomes true.
+     * Streams decoded little-endian 16-bit mono PCM chunks for [text] using the specified [model].
      */
     fun streamSpeech(
         apiKey: String,
         text: String,
         voiceName: String,
+        model: String = PRIMARY_MODEL,
         isCancelled: () -> Boolean,
         onConnectionReady: (HttpURLConnection) -> Unit = {},
         onPcmChunk: (pcm: ByteArray, sampleRate: Int) -> Unit,
@@ -64,26 +88,8 @@ object GeminiTts {
         val cleanText = text.trim()
         if (cleanText.isEmpty()) return
 
-        streamViaInteractions(
-            apiKey = apiKey,
-            cleanText = cleanText,
-            voiceName = voiceName,
-            isCancelled = isCancelled,
-            onConnectionReady = onConnectionReady,
-            onPcmChunk = onPcmChunk,
-        )
-    }
-
-    private fun streamViaInteractions(
-        apiKey: String,
-        cleanText: String,
-        voiceName: String,
-        isCancelled: () -> Boolean,
-        onConnectionReady: (HttpURLConnection) -> Unit,
-        onPcmChunk: (pcm: ByteArray, sampleRate: Int) -> Unit,
-    ) {
         val payload = JSONObject()
-            .put("model", MODEL)
+            .put("model", model)
             .put(
                 "input",
                 JSONArray().put(
@@ -119,9 +125,9 @@ object GeminiTts {
             endpoint = INTERACTIONS_ENDPOINT,
             apiKey = apiKey,
             payload = payload,
+            model = model,
             isCancelled = isCancelled,
             onConnectionReady = onConnectionReady,
-            extract = ::extractInteractionPcm,
             onPcmChunk = onPcmChunk,
         )
     }
@@ -130,15 +136,15 @@ object GeminiTts {
         endpoint: String,
         apiKey: String,
         payload: JSONObject,
+        model: String,
         isCancelled: () -> Boolean,
         onConnectionReady: (HttpURLConnection) -> Unit,
-        extract: (String) -> Pair<ByteArray, Int>?,
         onPcmChunk: (pcm: ByteArray, sampleRate: Int) -> Unit,
     ) {
         val conn = (URL(endpoint).openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"
-            connectTimeout = 10_000
-            readTimeout = 60_000
+            connectTimeout = 12_000
+            readTimeout = 90_000
             doOutput = true
             setRequestProperty("Content-Type", "application/json")
             setRequestProperty("Accept", "text/event-stream")
@@ -155,12 +161,16 @@ object GeminiTts {
             val code = conn.responseCode
             if (code !in 200..299) {
                 val errBody = conn.errorStream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
-                throw HttpEndpointException(code, errorMessage(code, errBody))
+                val msg = errorMessage(code, errBody, model)
+                if (code == 429) {
+                    throw QuotaExhaustedException(code, Gemini.isDailyQuotaError(errBody), msg)
+                }
+                throw IOException(msg)
             }
 
             fun handleEvent(json: String) {
                 if (json.isBlank() || json == "[DONE]" || isCancelled()) return
-                val pair = extract(json) ?: return
+                val pair = extractInteractionPcm(json) ?: return
                 val (rawBytes, mimeRate) = pair
                 if (mimeRate > 0) detectedRate = mimeRate
                 val bytes = if (!checkedHeader) {
@@ -199,7 +209,7 @@ object GeminiTts {
             }
 
             if (!sawAudio && !isCancelled()) {
-                throw IOException("Gemini returned no audio for this paragraph.")
+                throw IOException("Gemini returned no audio for this article.")
             }
         } finally {
             conn.disconnect()
@@ -210,9 +220,13 @@ object GeminiTts {
         val root = runCatching { JSONObject(jsonStr) }.getOrNull() ?: return null
         val eventType = root.optString("event_type")
         if (eventType == "error") {
+            val rawErr = root.optJSONObject("error")?.toString().orEmpty()
             val msg = root.optJSONObject("error")?.optString("message")
                 ?.takeIf { it.isNotBlank() }
                 ?: "Gemini speech stream returned an error."
+            if (rawErr.contains("429") || msg.contains("rate", ignoreCase = true) || msg.contains("quota", ignoreCase = true)) {
+                throw QuotaExhaustedException(429, Gemini.isDailyQuotaError(rawErr + " " + msg), msg)
+            }
             throw IOException(msg)
         }
         if (eventType != "step.delta") return null
@@ -242,16 +256,20 @@ object GeminiTts {
         return bytes
     }
 
-    private class HttpEndpointException(val code: Int, message: String) : IOException(message)
-
-    private fun errorMessage(code: Int, body: String): String {
-        val detail = runCatching { JSONObject(body).getJSONObject("error").getString("message") }.getOrNull()
+    private fun errorMessage(code: Int, body: String, model: String): String {
+        val detail = runCatching { JSONObject(body).optJSONObject("error")?.optString("message") }
+            .getOrNull()?.takeIf { it.isNotBlank() }
+        val label = modelShortLabel(model)
         return when {
             code == 400 && detail?.contains("API key", ignoreCase = true) == true ->
                 "Gemini rejected the API key."
-            code == 401 || code == 403 -> "Gemini key isn't authorized for speech (error $code)."
-            code == 429 -> "Gemini speech rate limit reached. Wait a moment and try again."
-            else -> detail ?: "Gemini speech returned error $code."
+            code == 401 || code == 403 ->
+                "Gemini key isn\u2019t authorized for speech (error $code)."
+            code == 429 && Gemini.isDailyQuotaError(body) ->
+                "$label daily limit reached."
+            code == 429 ->
+                "$label rate limit reached."
+            else -> detail ?: "$label returned error $code."
         }
     }
 }

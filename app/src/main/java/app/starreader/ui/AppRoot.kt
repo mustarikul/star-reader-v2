@@ -40,6 +40,8 @@ fun AppRoot(vm: NewsViewModel, isDark: Boolean) {
     val settingsOpen by vm.settingsOpen.collectAsStateWithLifecycle()
     val updateState by vm.updateState.collectAsStateWithLifecycle()
     val narration by vm.narration.collectAsStateWithLifecycle()
+    val ttsEngine by vm.ttsEngine.collectAsStateWithLifecycle()
+    val audioCacheBytes by vm.audioCacheBytes.collectAsStateWithLifecycle()
     val summary by vm.summary.collectAsStateWithLifecycle()
     val summarySheetOpen by vm.summarySheetOpen.collectAsStateWithLifecycle()
 
@@ -152,6 +154,8 @@ fun AppRoot(vm: NewsViewModel, isDark: Boolean) {
                                 onCycleRate = vm::cycleNarrationRate,
                                 onCycleVoice = vm::cycleNarrationVoice,
                                 onRefreshMedia = vm::refreshNarrationMedia,
+                                onDismissNotice = vm::dismissNarrationNotice,
+                                onSwitchToLocal = { vm.setTtsEngine(Narrator.ENGINE_LOCAL) },
                             ),
                             summary = SummaryControls(
                                 state = summary,
@@ -184,12 +188,16 @@ fun AppRoot(vm: NewsViewModel, isDark: Boolean) {
             currentVersion = vm.currentVersionLabel(),
             githubRepo = vm.githubRepo(),
             hasGeminiKey = vm.hasGeminiKey(),
+            ttsEngine = ttsEngine,
+            audioCacheBytes = audioCacheBytes,
             updateState = updateState,
             onDismiss = { vm.setSettingsOpen(false) },
             onSetDark = vm::setDark,
             onSetAmoled = vm::setAmoled,
             onSetUseWallpaperColor = vm::setUseWallpaperColor,
             onFontScale = vm::setFontScale,
+            onSetTtsEngine = vm::setTtsEngine,
+            onClearAudioCache = vm::clearAudioCache,
             onOpenGeminiKey = vm::changeGeminiKey,
             onCheckUpdate = { vm.checkForUpdates(silent = false) },
             onDownloadUpdate = vm::downloadAndInstallUpdate,
