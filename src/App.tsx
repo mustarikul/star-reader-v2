@@ -501,15 +501,21 @@ export default function App() {
           {desktopView === 'preview' ? (
             <>
               <div className="shrink-0">
-                <div className="relative h-[832px] w-[408px] overflow-hidden rounded-[50px] bg-[var(--sr-surface)] shadow-[0_26px_74px_-22px_rgba(35,25,25,0.3)] ring-[10px] ring-[#231919] dark:shadow-[0_26px_74px_-22px_rgba(0,0,0,0.85)] dark:ring-[#322828]">
-                  <div className="relative flex h-7 items-center justify-between bg-[var(--sr-surface)] px-6 pt-1 text-[11px] font-semibold text-[var(--sr-on-surface)]/80">
-                    <span>9:41</span>
-                    <div className="h-3.5 w-3.5 rounded-full bg-[#1a1111]/85 dark:bg-black" aria-hidden="true" />
-                    <span className="tabular-nums">5G · 100%</span>
+                <div
+                  className="relative h-[915px] w-[412px] overflow-hidden rounded-[46px] bg-[var(--sr-surface)] shadow-[0_28px_78px_-22px_rgba(35,25,25,0.32)] ring-[11px] ring-[#1a1616] dark:shadow-[0_28px_78px_-22px_rgba(0,0,0,0.88)] dark:ring-[#2b2626]"
+                  aria-label="Pixel 8a preview (412 by 915 dp)"
+                >
+                  <div className="relative flex h-9 items-center justify-between bg-[var(--sr-surface)] px-6 pt-1 text-[12px] font-semibold text-[var(--sr-on-surface)]/85">
+                    <span className="tabular-nums">3:19</span>
+                    <div
+                      className="absolute left-1/2 top-2.5 h-[14px] w-[14px] -translate-x-1/2 rounded-full bg-[#0e0c0c] ring-1 ring-white/10"
+                      aria-hidden="true"
+                    />
+                    <span className="tabular-nums tracking-tight">LTE · 92%</span>
                   </div>
-                  <div className="h-[calc(100%-44px)]">{phoneBody}</div>
-                  <div className="flex h-4 items-center justify-center bg-[var(--sr-surface)]">
-                    <div className="h-1 w-28 rounded-full bg-[var(--sr-on-surface)]/25" />
+                  <div className="h-[calc(100%-56px)]">{phoneBody}</div>
+                  <div className="flex h-5 items-center justify-center bg-[var(--sr-surface)]">
+                    <div className="h-[4px] w-[108px] rounded-full bg-[var(--sr-on-surface)]/30" />
                   </div>
                 </div>
               </div>
@@ -518,7 +524,7 @@ export default function App() {
                 <div className="space-y-2.5">
                   <div className="flex items-center gap-2 text-xs font-semibold text-[var(--sr-primary)]">
                     <Smartphone className="h-3.5 w-3.5" />
-                    <span>Material 3 Expressive · v2.0 Preview</span>
+                    <span>Material 3 Expressive · Pixel 8a (412 × 915 dp)</span>
                   </div>
                   <h2 className="font-editorial text-4xl font-bold tracking-tight text-balance">
                     Reimagined from the ground up

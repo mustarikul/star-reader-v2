@@ -20,7 +20,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -310,27 +309,29 @@ fun SettingsSheet(
                         val options = listOf(null to "System", false to "Light", true to "Dark")
                         options.forEach { (value, label) ->
                             val selected = darkOverride == value
-                            Surface(
-                                onClick = {
-                                    ExpressiveHaptics.segmentTick(view)
-                                    onSetDark(value)
-                                },
-                                shape = CircleShape,
-                                color = if (selected) MaterialTheme.colorScheme.primary
-                                else Color.Transparent,
-                                modifier = Modifier.weight(1f).bounceOnSelect(selected),
-                            ) {
-                                Box(
-                                    modifier = Modifier.padding(vertical = 8.dp),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Text(
-                                        label,
-                                        style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.sp),
-                                        color = if (selected) MaterialTheme.colorScheme.onPrimary
-                                        else MaterialTheme.colorScheme.onSurfaceVariant,
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .bounceOnSelect(selected)
+                                    .clip(CircleShape)
+                                    .background(
+                                        if (selected) MaterialTheme.colorScheme.primary
+                                        else Color.Transparent,
                                     )
-                                }
+                                    .clickable {
+                                        ExpressiveHaptics.segmentTick(view)
+                                        onSetDark(value)
+                                    }
+                                    .padding(vertical = 8.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    label,
+                                    style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.sp, lineHeight = 16.sp),
+                                    color = if (selected) MaterialTheme.colorScheme.onPrimary
+                                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                )
                             }
                         }
                     }
@@ -483,20 +484,19 @@ fun SettingsSheet(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    TextButton(
-                        onClick = {
-                            ExpressiveHaptics.cardTap(view)
-                            onDismiss()
-                            onOpenGeminiKey()
-                        },
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
-                    ) {
-                        Text(
-                            "Edit",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.primary,
-                        )
-                    }
+                    Text(
+                        "Edit",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .clickable {
+                                ExpressiveHaptics.cardTap(view)
+                                onDismiss()
+                                onOpenGeminiKey()
+                            }
+                            .padding(horizontal = 10.dp, vertical = 6.dp),
+                    )
                 }
             }
         }

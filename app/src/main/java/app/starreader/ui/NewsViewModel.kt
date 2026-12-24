@@ -56,7 +56,7 @@ sealed interface ReaderState {
 
 sealed interface SummaryState {
     data object Hidden : SummaryState
-    data class NeedKey(val model: String) : SummaryState
+    data object NeedKey : SummaryState
     data object Loading : SummaryState
     data class Ready(val text: String) : SummaryState
     data class Error(val message: String) : SummaryState
@@ -402,10 +402,7 @@ class NewsViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---------- AI summary (Gemini) ----------
 
-    private fun geminiModel(): String {
-        val saved = prefs.getString("gemini_model", null)?.trim()
-        return if (saved.isNullOrBlank() || saved == "gemini-3.5-flash") Gemini.DEFAULT_MODEL else saved
-    }
+    private fun geminiModel(): String = Gemini.DEFAULT_MODEL
 
     fun summarize(detail: ArticleDetail, force: Boolean = false) {
         summaryFor = detail
@@ -418,9 +415,9 @@ class NewsViewModel(app: Application) : AndroidViewModel(app) {
                     return@launch
                 }
             }
-            val key = prefs.getString("gemini_key", "").orEmpty()
+            val key = prefs.getString("gemini_key", "").orEmpty().trim()
             if (key.isBlank()) {
-                _summary.value = SummaryState.NeedKey(geminiModel())
+                _summary.value = SummaryState.NeedKey
                 return@launch
             }
             _summary.value = SummaryState.Loading
@@ -442,21 +439,28 @@ class NewsViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun saveGeminiKey(key: String, model: String) {
+    fun saveGeminiKey(key: String) {
+        val cleaned = key.trim()
+        if (cleaned.isEmpty()) return
+        // Flush synchronously with commit() so the key is guaranteed written to disk before any app update/close.
         prefs.edit()
-            .putString("gemini_key", key.trim())
-            .putString("gemini_model", model.trim().ifBlank { Gemini.DEFAULT_MODEL })
-            .apply()
+            .putString("gemini_key", cleaned)
+            .remove("gemini_model")
+            .commit()
         narrator.onApiKeyChanged()
         val detail = summaryFor
-        if (detail != null) summarize(detail, force = true) else _summary.value = SummaryState.Hidden
+        if (detail != null && _reader.value !is ReaderState.Closed) {
+            summarize(detail, force = true)
+        } else {
+            _summary.value = SummaryState.Hidden
+        }
     }
 
     fun changeGeminiKey() {
-        _summary.value = SummaryState.NeedKey(geminiModel())
+        _summary.value = SummaryState.NeedKey
     }
 
-    fun hasGeminiKey(): Boolean = prefs.getString("gemini_key", "").orEmpty().isNotBlank()
+    fun hasGeminiKey(): Boolean = prefs.getString("gemini_key", "").orEmpty().trim().isNotBlank()
 
     fun dismissSummary() {
         summaryJob?.cancel()

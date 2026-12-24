@@ -201,7 +201,7 @@ fun HomeScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(start = 16.dp, end = 10.dp, top = 10.dp, bottom = 4.dp),
+                        .padding(start = 16.dp, end = 10.dp, top = 12.dp, bottom = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
@@ -214,7 +214,7 @@ fun HomeScreen(
                         color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,
                     )
-                    Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
                         val spinInfinite = rememberInfiniteTransition(label = "refreshSpin")
                         val spinAngle by spinInfinite.animateFloat(
                             initialValue = 0f,
@@ -425,7 +425,7 @@ private fun Filters(
                 Box(
                     modifier = Modifier
                         .weight(1f)
-                        .clip(RoundedCornerShape(corner))
+                        .clip(RoundedCornerShape(corner.coerceAtLeast(0.dp)))
                         .background(bg)
                         .clickable { onSelectSource(id) }
                         .padding(vertical = 8.dp),
@@ -612,16 +612,17 @@ private fun StoryList(
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        else -> Surface(
-                            onClick = onLoadMore,
-                            shape = CircleShape,
-                            color = MaterialTheme.colorScheme.secondaryContainer,
-                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                        else -> Box(
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.secondaryContainer)
+                                .clickable(onClick = onLoadMore)
+                                .padding(horizontal = 20.dp, vertical = 10.dp),
                         ) {
                             Text(
                                 "Show more stories",
                                 style = MaterialTheme.typography.labelLarge,
-                                modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp),
+                                color = MaterialTheme.colorScheme.onSecondaryContainer,
                             )
                         }
                     }
@@ -646,7 +647,7 @@ private fun StoryList(
             FloatingActionButton(
                 onClick = { scope.launch { listState.animateScrollToItem(0) } },
                 modifier = Modifier.size(56.dp),
-                shape = RoundedCornerShape(fabCorner),
+                shape = RoundedCornerShape(fabCorner.coerceAtLeast(0.dp)),
                 containerColor = MaterialTheme.colorScheme.primaryContainer,
                 contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                 interactionSource = fabInteraction,
@@ -679,7 +680,7 @@ private fun FeatureSpotlightCard(
     Card(
         onClick = onClick,
         interactionSource = interaction,
-        shape = RoundedCornerShape(corner),
+        shape = RoundedCornerShape(corner.coerceAtLeast(0.dp)),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
         modifier = modifier.fillMaxWidth().graphicsLayer { scaleX = scale; scaleY = scale },
     ) {
@@ -693,10 +694,14 @@ private fun FeatureSpotlightCard(
                 )
                 Box(
                     Modifier.matchParentSize().background(
-                        Brush.verticalGradient(0.30f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.88f)),
+                        Brush.verticalGradient(
+                            0f to Color.Transparent,
+                            0.50f to Color.Black.copy(alpha = 0.28f),
+                            1f to Color.Black.copy(alpha = 0.88f),
+                        ),
                     ),
                 )
-                val bmShape = if (saved) RoundedCornerShape(16.dp) else CircleShape
+                val bmShape = if (saved) RoundedCornerShape(15.dp) else CircleShape
                 IconButton(
                     onClick = onToggleBookmark,
                     modifier = Modifier
@@ -704,10 +709,13 @@ private fun FeatureSpotlightCard(
                         .padding(if (lead) 14.dp else 12.dp)
                         .size(44.dp)
                         .clip(bmShape)
-                        .background(if (saved) MaterialTheme.colorScheme.primary else Color.Black.copy(alpha = 0.45f))
-                        .then(
-                            if (saved) Modifier.border(BorderStroke(1.5.dp, Color.White.copy(alpha = 0.65f)), bmShape)
-                            else Modifier,
+                        .background(if (saved) MaterialTheme.colorScheme.primary else Color.Black.copy(alpha = 0.56f))
+                        .border(
+                            BorderStroke(
+                                if (saved) 1.5.dp else 1.dp,
+                                Color.White.copy(alpha = if (saved) 0.65f else 0.26f),
+                            ),
+                            bmShape,
                         ),
                 ) {
                     AnimatedBookmarkIcon(filled = saved, tint = Color.White, modifier = Modifier.size(19.dp))
@@ -828,9 +836,9 @@ private fun GroupedStoryRow(
                 )
                 Box(
                     modifier = Modifier
-                        .padding(top = 6.dp)
-                        .size(44.dp)
-                        .clip(RoundedCornerShape(bmCorner))
+                        .padding(top = 4.dp)
+                        .size(40.dp)
+                        .clip(RoundedCornerShape(bmCorner.coerceAtLeast(0.dp)))
                         .background(
                             if (saved) MaterialTheme.colorScheme.primaryContainer
                             else Color.Transparent,

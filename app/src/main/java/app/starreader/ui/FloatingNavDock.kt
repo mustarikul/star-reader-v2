@@ -133,15 +133,15 @@ private fun DockItem(
 
     Box(
         modifier = Modifier
+            .bounceOnSelect(selected)
             .clip(CircleShape)
             .background(bg)
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
-            .padding(horizontal = horizPad, vertical = 10.dp)
-            .bounceOnSelect(selected),
+            .padding(horizontal = horizPad.coerceAtLeast(0.dp), vertical = 10.dp),
         contentAlignment = Alignment.Center,
     ) {
         Row(
-            horizontalArrangement = Arrangement.spacedBy(7.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box {

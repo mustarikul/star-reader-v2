@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
@@ -103,7 +104,7 @@ fun SavedScreen(
 
         if (bookmarks.isEmpty()) {
             Column(
-                modifier = Modifier.fillMaxSize().padding(start = 24.dp, end = 24.dp, bottom = 84.dp),
+                modifier = Modifier.fillMaxSize().padding(start = 24.dp, end = 24.dp, bottom = 112.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
             ) {
@@ -132,6 +133,7 @@ fun SavedScreen(
                     style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 22.75.sp),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
+                    modifier = Modifier.widthIn(max = 280.dp),
                 )
             }
         } else {

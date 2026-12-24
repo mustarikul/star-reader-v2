@@ -116,7 +116,7 @@ object Gemini {
             code == 400 && detail?.contains("API key", ignoreCase = true) == true ->
                 "Gemini rejected the API key. Check it and try again."
             code == 401 || code == 403 -> "Gemini says this key can\u2019t be used (error $code). Check the key."
-            code == 404 -> "Gemini doesn\u2019t know the model \u201C$detail\u201D. Change the model name in the key settings."
+            code == 404 -> "The summary model wasn\u2019t found right now. Try again shortly."
             code == 429 -> "Gemini\u2019s rate limit was reached. Wait a minute and try again."
             code >= 500 -> "Gemini is busy right now (error $code). Try again shortly."
             else -> detail ?: "Gemini returned error $code."

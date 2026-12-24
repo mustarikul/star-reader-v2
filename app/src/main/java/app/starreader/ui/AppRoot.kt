@@ -56,7 +56,7 @@ fun AppRoot(vm: NewsViewModel, isDark: Boolean) {
     val readerOpen = reader !is ReaderState.Closed
     val readerCorner by animateDpAsState(
         targetValue = if (readerOpen) 0.dp else 40.dp,
-        animationSpec = ExpressiveMotion.dpSpatialFast,
+        animationSpec = ExpressiveMotion.effectsDefault(),
         label = "readerCorner",
     )
 
@@ -134,7 +134,7 @@ fun AppRoot(vm: NewsViewModel, isDark: Boolean) {
             ) {
                 val shown = if (readerOpen) reader else lastReader
                 if (shown != null) {
-                    Box(Modifier.fillMaxSize().clip(RoundedCornerShape(readerCorner))) {
+                    Box(Modifier.fillMaxSize().clip(RoundedCornerShape(readerCorner.coerceAtLeast(0.dp)))) {
                         ReaderScreen(
                             state = shown,
                             fontScale = fontScale,
@@ -153,6 +153,7 @@ fun AppRoot(vm: NewsViewModel, isDark: Boolean) {
                             ),
                             summary = SummaryControls(
                                 state = summary,
+                                hasGeminiKey = vm.hasGeminiKey(),
                                 onOpen = { vm.summarize(it) },
                                 onDismiss = vm::dismissSummary,
                                 onRetry = { vm.summarize(it, force = true) },
@@ -193,7 +194,8 @@ fun AppRoot(vm: NewsViewModel, isDark: Boolean) {
 
         if (!readerOpen && summary is SummaryState.NeedKey) {
             GeminiKeyDialog(
-                initialModel = (summary as SummaryState.NeedKey).model,
+                hasExistingKey = vm.hasGeminiKey(),
+                confirmLabel = "Save key",
                 onSave = vm::saveGeminiKey,
                 onDismiss = vm::dismissSummary,
             )

@@ -238,8 +238,17 @@ fun SummarySheet(
                                 color = MaterialTheme.colorScheme.onSecondaryContainer,
                             )
                         }
-                        TextButton(onClick = onChangeKey) {
-                            Text("API key", style = MaterialTheme.typography.labelLarge)
+                        Box(
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .clickable(onClick = onChangeKey)
+                                .padding(horizontal = 14.dp, vertical = 10.dp),
+                        ) {
+                            Text(
+                                "API key",
+                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                                color = MaterialTheme.colorScheme.primary,
+                            )
                         }
                     }
                 }
@@ -250,7 +259,10 @@ fun SummarySheet(
                         style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 22.sp),
                         color = MaterialTheme.colorScheme.error,
                     )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
                         Button(
                             onClick = onRegenerate,
                             shape = CircleShape,
@@ -261,8 +273,17 @@ fun SummarySheet(
                         ) {
                             Text("Try again", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold))
                         }
-                        TextButton(onClick = onChangeKey) {
-                            Text("API key", style = MaterialTheme.typography.labelLarge)
+                        Box(
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .clickable(onClick = onChangeKey)
+                                .padding(horizontal = 14.dp, vertical = 10.dp),
+                        ) {
+                            Text(
+                                "API key",
+                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                                color = MaterialTheme.colorScheme.primary,
+                            )
                         }
                     }
                 }
@@ -275,12 +296,12 @@ fun SummarySheet(
 
 @Composable
 fun GeminiKeyDialog(
-    initialModel: String,
-    onSave: (key: String, model: String) -> Unit,
+    hasExistingKey: Boolean,
+    confirmLabel: String,
+    onSave: (key: String) -> Unit,
     onDismiss: () -> Unit,
 ) {
     var key by remember { mutableStateOf("") }
-    var model by remember { mutableStateOf(initialModel) }
     AlertDialog(
         onDismissRequest = onDismiss,
         shape = RoundedCornerShape(32.dp),
@@ -289,9 +310,16 @@ fun GeminiKeyDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(
-                    "Paste a key from Google AI Studio. It stays on this phone and powers both AI summaries and Gemini 3.8 Flash TTS live narration.",
+                    "Paste a key from Google AI Studio. It stays saved on this phone across app updates and powers both AI summaries and live narration.",
                     style = MaterialTheme.typography.bodyMedium,
                 )
+                if (hasExistingKey) {
+                    Text(
+                        "A key is already saved. Paste a new one below to replace it.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
                 OutlinedTextField(
                     value = key,
                     onValueChange = { key = it },
@@ -299,18 +327,16 @@ fun GeminiKeyDialog(
                     singleLine = true,
                     visualTransformation = PasswordVisualTransformation(),
                     shape = RoundedCornerShape(16.dp),
-                )
-                OutlinedTextField(
-                    value = model,
-                    onValueChange = { model = it },
-                    label = { Text("Model") },
-                    singleLine = true,
-                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier.fillMaxWidth(),
                 )
             }
         },
         confirmButton = {
-            Button(onClick = { onSave(key, model) }, enabled = key.isNotBlank()) { Text("Save and summarise") }
+            Button(
+                onClick = { onSave(key) },
+                enabled = key.isNotBlank(),
+                shape = CircleShape,
+            ) { Text(confirmLabel) }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )

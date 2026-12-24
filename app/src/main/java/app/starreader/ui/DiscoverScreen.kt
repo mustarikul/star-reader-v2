@@ -3,9 +3,12 @@ package app.starreader.ui
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -29,8 +32,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.starreader.data.Category
@@ -75,22 +80,27 @@ fun DiscoverScreen(
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(bottom = 6.dp)) {
                 Sources.all.forEach { s ->
                     val selected = s.id == sourceId
-                    Surface(
-                        onClick = {
-                            ExpressiveHaptics.segmentTick(view)
-                            sourceId = s.id
-                        },
-                        shape = CircleShape,
-                        color = if (selected) MaterialTheme.colorScheme.primary else Color.Transparent,
-                        border = if (selected) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                        modifier = Modifier.bounceOnSelect(selected),
+                    Box(
+                        modifier = Modifier
+                            .bounceOnSelect(selected)
+                            .clip(CircleShape)
+                            .background(if (selected) MaterialTheme.colorScheme.primary else Color.Transparent)
+                            .then(
+                                if (selected) Modifier
+                                else Modifier.border(BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant), CircleShape),
+                            )
+                            .clickable {
+                                ExpressiveHaptics.segmentTick(view)
+                                sourceId = s.id
+                            }
+                            .padding(horizontal = 16.dp, vertical = 8.dp),
                     ) {
                         Text(
                             s.name,
-                            style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.sp),
+                            style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.sp, lineHeight = 16.sp),
                             color = if (selected) MaterialTheme.colorScheme.onPrimary
                             else MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                            maxLines = 1,
                         )
                     }
                 }
@@ -133,7 +143,7 @@ private fun CategoryExpressiveCard(
     Surface(
         onClick = { onOpen(category.root) },
         interactionSource = interaction,
-        shape = RoundedCornerShape(corner),
+        shape = RoundedCornerShape(corner.coerceAtLeast(0.dp)),
         color = bg,
         modifier = Modifier.fillMaxWidth(),
     ) {
@@ -148,12 +158,16 @@ private fun CategoryExpressiveCard(
             ) {
                 Text(
                     category.label,
-                    style = MaterialTheme.typography.headlineSmall.copy(fontSize = 21.sp),
+                    style = MaterialTheme.typography.headlineSmall.copy(
+                        fontSize = 21.sp,
+                        lineHeight = 26.sp,
+                        letterSpacing = (-0.58).sp,
+                    ),
                     color = MaterialTheme.colorScheme.onSurface,
                 )
                 Text(
                     if (category.children.isEmpty()) "Open" else "${category.children.size + 1} desks",
-                    style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.sp),
+                    style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.sp, lineHeight = 16.sp),
                     color = MaterialTheme.colorScheme.primary,
                 )
             }
@@ -164,16 +178,22 @@ private fun CategoryExpressiveCard(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     category.children.forEach { child ->
-                        Surface(
-                            onClick = { onOpen(child) },
-                            shape = RoundedCornerShape(14.dp),
-                            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f),
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.85f))
+                                .clickable { onOpen(child) }
+                                .padding(horizontal = 12.dp, vertical = 6.dp),
                         ) {
                             Text(
                                 child.label,
-                                style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.sp),
+                                style = MaterialTheme.typography.labelMedium.copy(
+                                    fontSize = 12.sp,
+                                    lineHeight = 16.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                ),
                                 color = MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                maxLines = 1,
                             )
                         }
                     }

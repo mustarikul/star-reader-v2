@@ -111,11 +111,12 @@ data class NarrationControls(
 
 data class SummaryControls(
     val state: SummaryState,
+    val hasGeminiKey: Boolean,
     val onOpen: (ArticleDetail) -> Unit,
     val onDismiss: () -> Unit,
     val onRetry: (ArticleDetail) -> Unit,
     val onChangeKey: () -> Unit,
-    val onSaveKey: (key: String, model: String) -> Unit,
+    val onSaveKey: (key: String) -> Unit,
 )
 
 private val ReaderPlatformStyle = PlatformTextStyle(includeFontPadding = false)
@@ -470,7 +471,12 @@ fun ReaderScreen(
             }
 
             if (sState is SummaryState.NeedKey) {
-                GeminiKeyDialog(sState.model, summary.onSaveKey, summary.onDismiss)
+                GeminiKeyDialog(
+                    hasExistingKey = summary.hasGeminiKey,
+                    confirmLabel = "Save and summarise",
+                    onSave = summary.onSaveKey,
+                    onDismiss = summary.onDismiss,
+                )
             }
             SummarySheet(
                 state = sState,
@@ -696,19 +702,23 @@ private fun ExpressiveArticleBody(
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                 }
-                                Surface(
-                                    onClick = onOpenSummary,
-                                    shape = CircleShape,
-                                    color = MaterialTheme.colorScheme.primaryContainer,
-                                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                Box(
+                                    modifier = Modifier
+                                        .clip(CircleShape)
+                                        .background(MaterialTheme.colorScheme.primaryContainer)
+                                        .clickable(onClick = onOpenSummary)
+                                        .padding(horizontal = 16.dp, vertical = 8.dp),
                                 ) {
                                     Row(
-                                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                                     ) {
                                         SparkleIcon(Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onPrimaryContainer)
-                                        Text("Key points", style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.sp))
+                                        Text(
+                                            "Key points",
+                                            style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.sp, lineHeight = 16.sp),
+                                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        )
                                     }
                                 }
                             }
@@ -761,6 +771,7 @@ private fun ExpressiveArticleBody(
                 }
                 i == firstBodyIdx && !active && b.text.isNotEmpty() -> {
                     val primary = MaterialTheme.colorScheme.primary
+                    val firstLen = Character.charCount(b.text.codePointAt(0)).coerceAtMost(b.text.length)
                     val dropText = buildAnnotatedString {
                         withStyle(
                             SpanStyle(
@@ -770,9 +781,9 @@ private fun ExpressiveArticleBody(
                                 fontSize = (46f * fontScale).sp,
                             ),
                         ) {
-                            append(b.text.first())
+                            append(b.text.substring(0, firstLen))
                         }
-                        append(b.text.substring(1))
+                        append(b.text.substring(firstLen))
                     }
                     Text(dropText, style = bodyStyle, modifier = padMod)
                 }
@@ -830,19 +841,23 @@ private fun ExpressiveArticleBody(
                             Spacer(Modifier.width(6.dp))
                             Text("Summarize story", style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.sp))
                         }
-                        Surface(
-                            onClick = onOpenSite,
-                            shape = CircleShape,
-                            color = MaterialTheme.colorScheme.surface,
-                            contentColor = MaterialTheme.colorScheme.onSurface,
+                        Box(
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.surface)
+                                .clickable(onClick = onOpenSite)
+                                .padding(horizontal = 16.dp, vertical = 10.dp),
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                             ) {
-                                Text("Read on $siteName", style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.sp))
-                                ExternalLinkIcon(Modifier.size(13.dp))
+                                Text(
+                                    "Read on $siteName",
+                                    style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.sp, lineHeight = 16.sp),
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                                ExternalLinkIcon(Modifier.size(13.dp), tint = MaterialTheme.colorScheme.onSurface)
                             }
                         }
                     }
@@ -880,7 +895,7 @@ private fun ReaderFloatingCapsule(
     )
 
     Surface(
-        shape = RoundedCornerShape(corner),
+        shape = RoundedCornerShape(corner.coerceAtLeast(0.dp)),
         color = if (listening) MaterialTheme.colorScheme.surfaceContainerHighest
         else MaterialTheme.colorScheme.secondaryContainer,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
@@ -1151,7 +1166,7 @@ private fun PlayPauseButton(playing: Boolean, onClick: () -> Unit) {
     )
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(corner),
+        shape = RoundedCornerShape(corner.coerceAtLeast(0.dp)),
         color = MaterialTheme.colorScheme.primary,
         contentColor = MaterialTheme.colorScheme.onPrimary,
         shadowElevation = 4.dp,
