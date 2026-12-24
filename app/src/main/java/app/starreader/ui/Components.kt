@@ -1,5 +1,7 @@
 package app.starreader.ui
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -8,35 +10,42 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.launch
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.PathOperation
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.unit.dp
@@ -47,8 +56,9 @@ import androidx.graphics.shapes.RoundedPolygon
 import androidx.graphics.shapes.pill
 import androidx.graphics.shapes.rectangle
 import androidx.graphics.shapes.star
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import kotlin.math.PI
-import kotlin.math.cos
 import kotlin.math.floor
 import kotlin.math.sin
 
@@ -103,7 +113,9 @@ fun ContainedLoadingIndicator(
     val path = remember { Path() }
 
     Canvas(modifier.size(48.dp)) {
-        drawCircle(containerColor)
+        if (containerColor != Color.Transparent) {
+            drawCircle(containerColor)
+        }
 
         val p = progress?.invoke()?.coerceIn(0f, 1f)
         val t = if (p != null) p * (n - 1) else cycle
@@ -113,7 +125,7 @@ fun ContainedLoadingIndicator(
         val rotation = if (p != null) p * 360f else cycle / n * 360f
 
         fillPath(morphs[index].asCubics(local), path)
-        val radius = size.minDimension * (38f / 48f) / 2f
+        val radius = size.minDimension * (36f / 48f) / 2f
         withTransform({
             translate(size.width / 2f, size.height / 2f)
             rotate(rotation, Offset.Zero)
@@ -124,7 +136,7 @@ fun ContainedLoadingIndicator(
     }
 }
 
-/** Material 3 Expressive wavy linear progress indicator used for article reading progress & APK downloads. */
+/** Material 3 Expressive wavy linear progress indicator matching preview stroke/amplitude. */
 @Composable
 fun WavyProgressBar(
     progress: Float,
@@ -146,11 +158,10 @@ fun WavyProgressBar(
     Canvas(modifier.fillMaxWidth().height(8.dp)) {
         val w = size.width
         val cy = size.height / 2f
-        val stroke = 3.dp.toPx()
-        val amp = 1.8.dp.toPx()
+        val stroke = 2.8.dp.toPx()
+        val amp = 1.65.dp.toPx()
         val activeX = w * clamped
 
-        // Unfilled track
         if (activeX < w) {
             drawLine(
                 color = trackColor,
@@ -161,11 +172,10 @@ fun WavyProgressBar(
             )
         }
 
-        // Filled sinusoidal wave
         if (activeX > 1f) {
             val path = Path()
             val step = 4f
-            val freq = 0.22f
+            val freq = 0.24f
             var x = 0f
             while (x <= activeX) {
                 val y = cy + sin(x * freq - p) * amp
@@ -215,7 +225,7 @@ class HideOnScrollState {
 @Composable
 fun Modifier.bounceOnSelect(selected: Boolean): Modifier {
     val scale by animateFloatAsState(
-        targetValue = if (selected) 1.05f else 1f,
+        targetValue = if (selected) 1.04f else 1f,
         animationSpec = ExpressiveMotion.bouncy(),
         label = "chipBounce",
     )
@@ -226,193 +236,221 @@ fun Modifier.bounceOnSelect(selected: Boolean): Modifier {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Crisp custom drawn vector icons (keeps APK tiny without material-icons-extended)
+// Crisp Lucide-exact 24x24 vector icons (matches web preview stroke weight & silhouette)
 // ---------------------------------------------------------------------------------------------
 
+private fun DrawScope.drawSvgPath(
+    d: String,
+    color: Color,
+    strokeWidth: Float = 2f,
+    filled: Boolean = false,
+) {
+    val scale = size.minDimension / 24f
+    val path = PathParser().parsePathString(d).toPath()
+    withTransform({
+        scale(scale, scale, Offset.Zero)
+    }) {
+        if (filled) {
+            drawPath(path, color)
+        } else {
+            drawPath(
+                path = path,
+                color = color,
+                style = Stroke(width = strokeWidth, cap = StrokeCap.Round, join = StrokeJoin.Round),
+            )
+        }
+    }
+}
+
 @Composable
-fun ThemeToggleIcon(isDark: Boolean, tint: Color = LocalContentColor.current) {
+fun ThemeToggleIcon(isDark: Boolean, modifier: Modifier = Modifier.size(20.dp), tint: Color = LocalContentColor.current) {
     val spin by animateFloatAsState(
-        targetValue = if (isDark) 360f else 0f,
+        targetValue = if (isDark) 180f else 0f,
         animationSpec = ExpressiveMotion.bouncy(),
         label = "themeSpin",
     )
-    Canvas(Modifier.size(22.dp).graphicsLayer { rotationZ = spin }) {
-        val c = center
-        val r = size.minDimension / 2f
+    Canvas(modifier.graphicsLayer { rotationZ = spin }) {
         if (isDark) {
-            drawCircle(tint, radius = r * 0.42f, center = c)
-            for (i in 0 until 8) {
-                val a = Math.toRadians(i * 45.0)
-                val dx = cos(a).toFloat()
-                val dy = sin(a).toFloat()
-                drawLine(
-                    color = tint,
-                    start = Offset(c.x + dx * r * 0.66f, c.y + dy * r * 0.66f),
-                    end = Offset(c.x + dx * r * 0.95f, c.y + dy * r * 0.95f),
-                    strokeWidth = r * 0.14f,
-                    cap = StrokeCap.Round,
-                )
+            // Lucide Sun
+            val s = size.minDimension / 24f
+            withTransform({ scale(s, s, Offset.Zero) }) {
+                drawCircle(tint, radius = 4f, center = Offset(12f, 12f), style = Stroke(2f))
             }
+            drawSvgPath(
+                "M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41",
+                tint,
+                strokeWidth = 2f,
+            )
         } else {
-            val outer = Path().apply { addOval(Rect(center = c, radius = r * 0.8f)) }
-            val bite = Path().apply {
-                addOval(Rect(center = Offset(c.x + r * 0.42f, c.y - r * 0.32f), radius = r * 0.66f))
-            }
-            drawPath(Path.combine(PathOperation.Difference, outer, bite), tint)
+            // Lucide Moon
+            drawSvgPath("M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z", tint, strokeWidth = 2f)
         }
+    }
+}
+
+@Composable
+fun RefreshIcon(modifier: Modifier = Modifier.size(20.dp), tint: Color = LocalContentColor.current) {
+    Canvas(modifier) {
+        // Lucide RefreshCw
+        drawSvgPath(
+            "M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8M21 3v5h-5M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16M8 16H3v5",
+            tint,
+            strokeWidth = 2f,
+        )
+    }
+}
+
+@Composable
+fun ArrowBackIcon(modifier: Modifier = Modifier.size(20.dp), tint: Color = LocalContentColor.current) {
+    Canvas(modifier) {
+        // Lucide ArrowLeft
+        drawSvgPath("M19 12H5M12 19l-7-7 7-7", tint, strokeWidth = 2.1f)
+    }
+}
+
+@Composable
+fun ArrowUpIcon(modifier: Modifier = Modifier.size(22.dp), tint: Color = LocalContentColor.current) {
+    Canvas(modifier) {
+        // Lucide ArrowUp
+        drawSvgPath("M12 19V5M5 12l7-7 7 7", tint, strokeWidth = 2.2f)
+    }
+}
+
+@Composable
+fun ShareIcon(modifier: Modifier = Modifier.size(18.dp), tint: Color = LocalContentColor.current) {
+    Canvas(modifier) {
+        // Lucide Share2
+        val s = size.minDimension / 24f
+        withTransform({ scale(s, s, Offset.Zero) }) {
+            drawCircle(tint, radius = 3f, center = Offset(18f, 5f), style = Stroke(2f))
+            drawCircle(tint, radius = 3f, center = Offset(6f, 12f), style = Stroke(2f))
+            drawCircle(tint, radius = 3f, center = Offset(18f, 19f), style = Stroke(2f))
+        }
+        drawSvgPath("M8.59 13.51l6.83 3.98M15.41 6.51l-6.82 3.98", tint, strokeWidth = 2f)
+    }
+}
+
+@Composable
+fun CloseIcon(modifier: Modifier = Modifier.size(18.dp), tint: Color = LocalContentColor.current) {
+    Canvas(modifier) {
+        // Lucide X
+        drawSvgPath("M18 6L6 18M6 6l12 12", tint, strokeWidth = 2.1f)
+    }
+}
+
+@Composable
+fun CheckIcon(modifier: Modifier = Modifier.size(16.dp), tint: Color = LocalContentColor.current) {
+    Canvas(modifier) {
+        // Lucide Check
+        drawSvgPath("M20 6L9 17l-5-5", tint, strokeWidth = 2.6f)
+    }
+}
+
+@Composable
+fun ExternalLinkIcon(modifier: Modifier = Modifier.size(14.dp), tint: Color = LocalContentColor.current) {
+    Canvas(modifier) {
+        // Lucide ExternalLink
+        drawSvgPath("M15 3h6v6M10 14L21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6", tint, strokeWidth = 2f)
+    }
+}
+
+@Composable
+fun PlayIcon(modifier: Modifier = Modifier.size(20.dp), tint: Color = LocalContentColor.current) {
+    Canvas(modifier) {
+        // Lucide Play (filled)
+        drawSvgPath("M6 4l14 8-14 8V4z", tint, filled = true)
     }
 }
 
 @Composable
 fun PauseIcon(modifier: Modifier = Modifier.size(24.dp), tint: Color = LocalContentColor.current) {
     Canvas(modifier) {
-        val w = size.width
-        val h = size.height
-        val barW = w * 0.2f
-        val gap = w * 0.16f
-        val left = (w - 2 * barW - gap) / 2f
-        val r = CornerRadius(barW / 2f, barW / 2f)
-        drawRoundRect(tint, Offset(left, h * 0.2f), Size(barW, h * 0.6f), r)
-        drawRoundRect(tint, Offset(left + barW + gap, h * 0.2f), Size(barW, h * 0.6f), r)
+        // Lucide Pause (filled rounded bars)
+        drawSvgPath("M6 4h4v16H6zM14 4h4v16h-4z", tint, filled = true)
     }
 }
 
 @Composable
-fun SkipIcon(forward: Boolean, modifier: Modifier = Modifier.size(24.dp), tint: Color = LocalContentColor.current) {
+fun SkipIcon(forward: Boolean, modifier: Modifier = Modifier.size(18.dp), tint: Color = LocalContentColor.current) {
     Canvas(modifier) {
-        val w = size.width
-        val h = size.height
-        val tri = Path().apply {
-            if (forward) {
-                moveTo(w * 0.22f, h * 0.22f)
-                lineTo(w * 0.68f, h * 0.5f)
-                lineTo(w * 0.22f, h * 0.78f)
-            } else {
-                moveTo(w * 0.78f, h * 0.22f)
-                lineTo(w * 0.32f, h * 0.5f)
-                lineTo(w * 0.78f, h * 0.78f)
-            }
-            close()
-        }
-        drawPath(tri, tint)
-        val barX = if (forward) w * 0.74f else w * 0.19f
-        drawRoundRect(tint, Offset(barX, h * 0.22f), Size(w * 0.07f, h * 0.56f), CornerRadius(w * 0.035f))
-    }
-}
-
-@Composable
-fun SparkleIcon(modifier: Modifier = Modifier.size(24.dp), tint: Color = LocalContentColor.current) {
-    Canvas(modifier) {
-        fun star(cx: Float, cy: Float, r: Float) = Path().apply {
-            moveTo(cx, cy - r)
-            quadraticTo(cx, cy, cx + r, cy)
-            quadraticTo(cx, cy, cx, cy + r)
-            quadraticTo(cx, cy, cx - r, cy)
-            quadraticTo(cx, cy, cx, cy - r)
-            close()
-        }
-        val s = size.minDimension
-        drawPath(star(s * 0.42f, s * 0.58f, s * 0.40f), tint)
-        drawPath(star(s * 0.78f, s * 0.22f, s * 0.17f), tint)
-    }
-}
-
-@Composable
-fun BookmarkIcon(filled: Boolean, modifier: Modifier = Modifier.size(22.dp), tint: Color = LocalContentColor.current) {
-    Canvas(modifier) {
-        val w = size.width
-        val h = size.height
-        val path = Path().apply {
-            moveTo(w * 0.24f, h * 0.16f)
-            lineTo(w * 0.76f, h * 0.16f)
-            lineTo(w * 0.76f, h * 0.84f)
-            lineTo(w * 0.5f, h * 0.65f)
-            lineTo(w * 0.24f, h * 0.84f)
-            close()
-        }
-        if (filled) {
-            drawPath(path, tint)
+        // Lucide SkipForward / SkipBack
+        if (forward) {
+            drawSvgPath("M5 4l10 8-10 8V4zM19 5v14", tint, strokeWidth = 2f)
         } else {
-            drawPath(path, tint, style = Stroke(width = w * 0.085f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+            drawSvgPath("M19 20L9 12l10-8v16zM5 19V5", tint, strokeWidth = 2f)
         }
     }
 }
 
 @Composable
-fun FeedIcon(filled: Boolean, modifier: Modifier = Modifier.size(22.dp), tint: Color = LocalContentColor.current) {
+fun SparkleIcon(modifier: Modifier = Modifier.size(18.dp), tint: Color = LocalContentColor.current) {
     Canvas(modifier) {
-        val w = size.width
-        val h = size.height
-        val stroke = w * 0.085f
-        val rect = Rect(w * 0.16f, h * 0.18f, w * 0.84f, h * 0.82f)
-        if (filled) {
-            drawRoundRect(tint, rect.topLeft, rect.size, CornerRadius(w * 0.14f))
-        } else {
-            drawRoundRect(tint, rect.topLeft, rect.size, CornerRadius(w * 0.14f), style = Stroke(stroke))
-            drawLine(tint, Offset(w * 0.3f, h * 0.38f), Offset(w * 0.7f, h * 0.38f), stroke, StrokeCap.Round)
-            drawLine(tint, Offset(w * 0.3f, h * 0.54f), Offset(w * 0.58f, h * 0.54f), stroke, StrokeCap.Round)
-            drawLine(tint, Offset(w * 0.3f, h * 0.68f), Offset(w * 0.7f, h * 0.68f), stroke, StrokeCap.Round)
-        }
+        // Lucide Sparkles
+        drawSvgPath(
+            "M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z",
+            tint,
+            strokeWidth = 2f,
+        )
+        drawSvgPath("M20 3v4M22 5h-4M4 17v2M5 18H3", tint, strokeWidth = 1.9f)
     }
 }
 
 @Composable
-fun DiscoverIcon(filled: Boolean, modifier: Modifier = Modifier.size(22.dp), tint: Color = LocalContentColor.current) {
+fun BookmarkIcon(filled: Boolean, modifier: Modifier = Modifier.size(19.dp), tint: Color = LocalContentColor.current) {
     Canvas(modifier) {
-        val c = center
-        val r = size.minDimension * 0.38f
-        val stroke = size.minDimension * 0.085f
-        if (filled) {
-            drawCircle(tint, radius = r, center = c)
-        } else {
-            drawCircle(tint, radius = r, center = c, style = Stroke(stroke))
-            val needle = Path().apply {
-                moveTo(c.x + r * 0.45f, c.y - r * 0.45f)
-                lineTo(c.x + r * 0.15f, c.y + r * 0.15f)
-                lineTo(c.x - r * 0.45f, c.y + r * 0.45f)
-                lineTo(c.x - r * 0.15f, c.y - r * 0.15f)
-                close()
-            }
-            drawPath(needle, tint)
-        }
+        // Lucide Bookmark
+        val d = "M19 21l-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"
+        drawSvgPath(d, tint, strokeWidth = if (filled) 2.2f else 2f, filled = filled)
     }
 }
 
 @Composable
-fun DownloadIcon(modifier: Modifier = Modifier.size(22.dp), tint: Color = LocalContentColor.current) {
+fun FeedIcon(filled: Boolean, modifier: Modifier = Modifier.size(19.dp), tint: Color = LocalContentColor.current) {
     Canvas(modifier) {
-        val w = size.width
-        val h = size.height
-        val s = w * 0.09f
-        drawLine(tint, Offset(w * 0.5f, h * 0.18f), Offset(w * 0.5f, h * 0.64f), s, StrokeCap.Round)
-        val arrow = Path().apply {
-            moveTo(w * 0.3f, h * 0.48f)
-            lineTo(w * 0.5f, h * 0.68f)
-            lineTo(w * 0.7f, h * 0.48f)
-        }
-        drawPath(arrow, tint, style = Stroke(s, cap = StrokeCap.Round, join = StrokeJoin.Round))
-        drawLine(tint, Offset(w * 0.22f, h * 0.82f), Offset(w * 0.78f, h * 0.82f), s, StrokeCap.Round)
+        // Lucide Newspaper (keeps crisp details in both active and inactive states)
+        val stroke = if (filled) 2.25f else 1.85f
+        drawSvgPath(
+            "M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2Zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2",
+            tint,
+            strokeWidth = stroke,
+        )
+        drawSvgPath("M18 14h-8M15 18h-5M10 6h8v4h-8V6Z", tint, strokeWidth = stroke)
     }
 }
 
 @Composable
-fun SettingsGearIcon(modifier: Modifier = Modifier.size(22.dp), tint: Color = LocalContentColor.current) {
+fun DiscoverIcon(filled: Boolean, modifier: Modifier = Modifier.size(19.dp), tint: Color = LocalContentColor.current) {
     Canvas(modifier) {
-        val c = center
-        val r = size.minDimension * 0.30f
-        val stroke = size.minDimension * 0.09f
-        drawCircle(tint, radius = r, center = c, style = Stroke(stroke))
-        for (i in 0 until 6) {
-            val a = Math.toRadians(i * 60.0)
-            val dx = cos(a).toFloat()
-            val dy = sin(a).toFloat()
-            drawLine(
-                color = tint,
-                start = Offset(c.x + dx * r * 1.1f, c.y + dy * r * 1.1f),
-                end = Offset(c.x + dx * r * 1.48f, c.y + dy * r * 1.48f),
-                strokeWidth = stroke * 1.05f,
-                cap = StrokeCap.Round,
-            )
+        // Lucide Compass (keeps needle visible when selected)
+        val stroke = if (filled) 2.25f else 1.85f
+        val s = size.minDimension / 24f
+        withTransform({ scale(s, s, Offset.Zero) }) {
+            drawCircle(tint, radius = 10f, center = Offset(12f, 12f), style = Stroke(stroke))
+        }
+        drawSvgPath("M16.24 7.76l-2.12 6.36-6.36 2.12 2.12-6.36 6.36-2.12z", tint, strokeWidth = stroke, filled = filled)
+    }
+}
+
+@Composable
+fun DownloadIcon(modifier: Modifier = Modifier.size(18.dp), tint: Color = LocalContentColor.current) {
+    Canvas(modifier) {
+        // Lucide Download
+        drawSvgPath("M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3", tint, strokeWidth = 2f)
+    }
+}
+
+@Composable
+fun SettingsGearIcon(modifier: Modifier = Modifier.size(19.dp), tint: Color = LocalContentColor.current) {
+    Canvas(modifier) {
+        // Lucide Settings (authentic 8-tooth gear)
+        drawSvgPath(
+            "M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z",
+            tint,
+            strokeWidth = 1.9f,
+        )
+        val s = size.minDimension / 24f
+        withTransform({ scale(s, s, Offset.Zero) }) {
+            drawCircle(tint, radius = 3f, center = Offset(12f, 12f), style = Stroke(1.9f))
         }
     }
 }
@@ -421,15 +459,15 @@ fun SettingsGearIcon(modifier: Modifier = Modifier.size(22.dp), tint: Color = Lo
 @Composable
 fun AnimatedBookmarkIcon(
     filled: Boolean,
-    modifier: Modifier = Modifier.size(20.dp),
+    modifier: Modifier = Modifier.size(19.dp),
     tint: Color = LocalContentColor.current,
 ) {
-    val scale = remember { androidx.compose.animation.core.Animatable(1f) }
-    val tilt = remember { androidx.compose.animation.core.Animatable(0f) }
-    val ring = remember { androidx.compose.animation.core.Animatable(0f) }
-    val first = remember { androidx.compose.runtime.mutableStateOf(true) }
+    val scale = remember { Animatable(1f) }
+    val tilt = remember { Animatable(0f) }
+    val ring = remember { Animatable(0f) }
+    val first = remember { mutableStateOf(true) }
 
-    androidx.compose.runtime.LaunchedEffect(filled) {
+    LaunchedEffect(filled) {
         if (first.value) {
             first.value = false
             return@LaunchedEffect
@@ -437,29 +475,29 @@ fun AnimatedBookmarkIcon(
         coroutineScope {
             if (filled) {
                 ring.snapTo(0.01f)
-                scale.snapTo(0.78f)
-                tilt.snapTo(-10f)
+                scale.snapTo(0.82f)
+                tilt.snapTo(-8f)
                 launch { scale.animateTo(1f, ExpressiveMotion.bouncy()) }
                 launch { tilt.animateTo(0f, ExpressiveMotion.spatialFast()) }
                 launch {
-                    ring.animateTo(1f, tween(420, easing = FastOutSlowInEasing))
+                    ring.animateTo(1f, tween(480, easing = FastOutSlowInEasing))
                     ring.snapTo(0f)
                 }
             } else {
                 scale.snapTo(1.06f)
-                tilt.snapTo(9f)
+                tilt.snapTo(8f)
                 launch { scale.animateTo(1f, ExpressiveMotion.effectsDefault()) }
                 launch { tilt.animateTo(0f, ExpressiveMotion.effectsDefault()) }
             }
         }
     }
 
-    androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
+    Box(contentAlignment = Alignment.Center) {
         if (ring.value > 0f) {
             Canvas(Modifier.size(34.dp)) {
                 drawCircle(
-                    color = tint.copy(alpha = (1f - ring.value) * 0.55f),
-                    radius = size.minDimension * (0.28f + ring.value * 0.45f),
+                    color = tint.copy(alpha = (1f - ring.value) * 0.6f),
+                    radius = size.minDimension * (0.28f + ring.value * 0.48f),
                     style = Stroke(width = 2.dp.toPx()),
                 )
             }
@@ -486,48 +524,47 @@ fun ExpressiveRefreshPill(
     progress: (() -> Float)? = null,
     modifier: Modifier = Modifier,
 ) {
-    val bg by androidx.compose.animation.animateColorAsState(
+    val bg by animateColorAsState(
         targetValue = if (done) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.primaryContainer,
         animationSpec = ExpressiveMotion.effectsDefault(),
         label = "refreshPillBg",
     )
-    val fg by androidx.compose.animation.animateColorAsState(
+    val fg by animateColorAsState(
         targetValue = if (done) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onPrimaryContainer,
         animationSpec = ExpressiveMotion.effectsDefault(),
         label = "refreshPillFg",
     )
-    androidx.compose.material3.Surface(
+    val border = if (done) null else BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.22f))
+    Surface(
         modifier = modifier,
-        shape = androidx.compose.foundation.shape.CircleShape,
+        shape = CircleShape,
         color = bg,
         contentColor = fg,
-        shadowElevation = 8.dp,
+        border = border,
+        shadowElevation = 10.dp,
         tonalElevation = 4.dp,
     ) {
-        androidx.compose.foundation.layout.Row(
+        Row(
             modifier = Modifier.padding(start = 6.dp, end = 16.dp, top = 5.dp, bottom = 5.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             if (done) {
-                Canvas(Modifier.size(28.dp)) {
-                    val s = size.minDimension
-                    val path = Path().apply {
-                        moveTo(s * 0.25f, s * 0.52f)
-                        lineTo(s * 0.43f, s * 0.70f)
-                        lineTo(s * 0.76f, s * 0.34f)
-                    }
-                    drawPath(path, fg, style = Stroke(width = 2.6.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+                Box(
+                    modifier = Modifier.size(28.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    CheckIcon(modifier = Modifier.size(16.dp), tint = fg)
                 }
             } else {
                 ContainedLoadingIndicator(
-                    modifier = Modifier.size(30.dp),
+                    modifier = Modifier.size(28.dp),
                     progress = if (refreshing) null else progress,
                     containerColor = Color.Transparent,
                     indicatorColor = fg,
                 )
             }
-            androidx.compose.material3.Text(
+            Text(
                 text = label,
                 style = MaterialTheme.typography.labelLarge,
                 color = fg,
@@ -551,7 +588,7 @@ fun EqualizerBars(
     val p4 by infinite.animateFloat(0.8f, 0.25f, infiniteRepeatable(tween(410), RepeatMode.Reverse), label = "e4")
     val bars = if (playing) listOf(p1, p2, p3, p4) else listOf(0.28f, 0.28f, 0.28f, 0.28f)
 
-    Canvas(modifier.size(width = 22.dp, height = 18.dp)) {
+    Canvas(modifier.size(width = 20.dp, height = 18.dp)) {
         val barW = 3.dp.toPx()
         val gap = (size.width - barW * 4) / 3f
         bars.forEachIndexed { idx, frac ->

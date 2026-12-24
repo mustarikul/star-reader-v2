@@ -17,10 +17,12 @@ object DailyStarSource : NewsSource {
     override val name = "The Daily Star"
     override val shortName = "Daily Star"
     override val latest = Section("Latest", "/todays-news", "ds")
+    override val home = Section("Top News", "/top-news", "ds")
 
     override val categories: List<Category> = listOf(
-        cat("ds", "Top", "/"),
+        Category("Top News", home),
         Category("Latest", latest),
+        cat("ds", "Front Page", "/"),
         cat(
             "ds", "News", "/news",
             "Politics" to "/news/politics",

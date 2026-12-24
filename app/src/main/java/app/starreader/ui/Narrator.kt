@@ -4,18 +4,21 @@ import android.content.Context
 import android.content.SharedPreferences
 import android.media.AudioAttributes
 import android.media.AudioFocusRequest
+import android.media.AudioFormat
 import android.media.AudioManager
+import android.media.AudioTrack
+import android.media.PlaybackParams
 import android.os.Handler
 import android.os.Looper
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import android.speech.tts.Voice
 import app.starreader.data.ArticleDetail
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.update
+import app.starreader.data.GeminiTts
+import java.net.HttpURLConnection
 import java.util.Locale
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicInteger
 
 enum class NarrationStatus { Idle, Playing, Paused }
 
@@ -26,15 +29,20 @@ data class NarrationState(
     val rate: Float = 1f,
     val ready: Boolean = false,
     val voiceLabel: String = "",
-    /** No text-to-speech engine or English voice on this phone. */
+    val voiceTrait: String = "",
+    val engineLabel: String = "On-device voice",
+    val buffering: Boolean = false,
+    val notice: String? = null,
+    val usingGemini: Boolean = false,
+    /** No text-to-speech engine or English voice on this phone and no Gemini key. */
     val unavailable: Boolean = false,
 )
 
 /**
- * Reads an article aloud with the phone's text-to-speech engine, tuned to sound as natural as
- * the engine allows: it picks the highest-quality English voice installed, speaks paragraph by
- * paragraph (never one long run), leaves human-length pauses between headline, headings,
- * bullets and paragraphs, and expands things engines mangle ("Tk 5cr" -> "taka 5 crore").
+ * Dual-engine news narrator:
+ * - Primary: Gemini 3.8 Flash TTS streaming (streamGenerateContent) using the saved summary API key,
+ *   reading in a calm, neutral news broadcast tone with official prebuilt voices.
+ * - Fallback: On-device Android TextToSpeech if no Gemini API key is configured or streaming fails.
  */
 class Narrator(context: Context, private val prefs: SharedPreferences) {
     private data class Item(val text: String, val block: Int, val pauseMs: Long)
@@ -42,17 +50,28 @@ class Narrator(context: Context, private val prefs: SharedPreferences) {
     private val app = context.applicationContext
     private val main = Handler(Looper.getMainLooper())
     private val audio = app.getSystemService(AudioManager::class.java)
+    private val streamExecutor = Executors.newSingleThreadExecutor()
+    private val sessionSeq = AtomicInteger(0)
+
     private val attrs = AudioAttributes.Builder()
         .setUsage(AudioAttributes.USAGE_MEDIA)
         .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
         .build()
 
-    private val _state = MutableStateFlow(NarrationState(rate = prefs.getFloat("tts_rate", 1f)))
-    val state: StateFlow<NarrationState> = _state.asStateFlow()
+    private val _state = MutableStateFlowInit(prefs.getFloat("tts_rate", 1f))
+    val state: kotlinx.coroutines.flow.StateFlow<NarrationState> = _state
 
     private var tts: TextToSpeech? = null
-    private var voices: List<Voice> = emptyList()
-    private var currentVoice: Voice? = null
+    private var localVoices: List<Voice> = emptyList()
+    private var currentLocalVoice: Voice? = null
+    private var localReady = false
+
+    private var geminiVoice = GeminiTts.findVoice(prefs.getString("gemini_tts_voice", GeminiTts.DEFAULT_VOICE))
+    private var activeTrack: AudioTrack? = null
+    private var activeConn: HttpURLConnection? = null
+    private var trackSampleRate = GeminiTts.DEFAULT_SAMPLE_RATE
+    @Volatile private var pausedForGemini = false
+
     private var items: List<Item> = emptyList()
     private var loadedUrl: String? = null
     private var focus: AudioFocusRequest? = null
@@ -66,7 +85,7 @@ class Narrator(context: Context, private val prefs: SharedPreferences) {
             if (!id.startsWith("u")) return
             val i = id.substring(1).toIntOrNull() ?: return
             cursor = i
-            _state.update { it.copy(index = items.getOrNull(i)?.block ?: it.index) }
+            _state.update { it.copy(index = items.getOrNull(i)?.block ?: it.index, buffering = false) }
         }
 
         override fun onDone(utteranceId: String?) {
@@ -85,43 +104,78 @@ class Narrator(context: Context, private val prefs: SharedPreferences) {
     }
 
     init {
+        refreshEngineBadge()
         tts = TextToSpeech(app) { status ->
             main.post {
                 val t = tts
                 if (status != TextToSpeech.SUCCESS || t == null) {
-                    _state.update { it.copy(unavailable = true) }
+                    localReady = false
+                    if (!hasGeminiKey()) _state.update { it.copy(unavailable = true) }
                 } else {
-                    onReady(t)
+                    onLocalReady(t)
                 }
             }
         }
     }
 
-    // ---------- Setup ----------
+    private fun hasGeminiKey(): Boolean = prefs.getString("gemini_key", "").orEmpty().trim().isNotBlank()
 
-    private fun onReady(t: TextToSpeech) {
+    private fun refreshEngineBadge() {
+        if (hasGeminiKey()) {
+            _state.update {
+                it.copy(
+                    ready = true,
+                    unavailable = false,
+                    usingGemini = true,
+                    engineLabel = "Gemini · ${geminiVoice.name}",
+                    voiceLabel = geminiVoice.name,
+                    voiceTrait = geminiVoice.trait,
+                )
+            }
+        } else {
+            val lv = currentLocalVoice
+            _state.update {
+                it.copy(
+                    ready = localReady,
+                    unavailable = !localReady && tts != null,
+                    usingGemini = false,
+                    engineLabel = "On-device voice",
+                    voiceLabel = lv?.let(::localLabel) ?: "Voice",
+                    voiceTrait = "Device TTS",
+                )
+            }
+        }
+    }
+
+    /** Called when the user saves or removes the Gemini API key. */
+    fun onApiKeyChanged() {
+        main.post { refreshEngineBadge() }
+    }
+
+    // ---------- On-device setup ----------
+
+    private fun onLocalReady(t: TextToSpeech) {
         t.setAudioAttributes(attrs)
         t.setOnUtteranceProgressListener(listener)
-        voices = pickVoices(t)
-        if (voices.isNotEmpty()) {
+        localVoices = pickLocalVoices(t)
+        if (localVoices.isNotEmpty()) {
             val saved = prefs.getString("tts_voice", null)
-            applyVoice(t, voices.firstOrNull { it.name == saved } ?: voices.first())
+            applyLocalVoice(t, localVoices.firstOrNull { it.name == saved } ?: localVoices.first())
         } else {
-            // Engine does not list voices: fall back to its default English.
             var r = t.setLanguage(Locale.UK)
             if (r < TextToSpeech.LANG_AVAILABLE) r = t.setLanguage(Locale.US)
             if (r < TextToSpeech.LANG_AVAILABLE) {
-                _state.update { it.copy(unavailable = true) }
+                localReady = false
+                if (!hasGeminiKey()) _state.update { it.copy(unavailable = true) }
                 return
             }
-            _state.update { it.copy(voiceLabel = "Default voice") }
         }
         t.setSpeechRate(_state.value.rate)
-        _state.update { it.copy(ready = true) }
+        localReady = true
+        refreshEngineBadge()
     }
 
-    /** Best quality first; ties prefer British, Indian, then US English. */
-    private fun pickVoices(t: TextToSpeech): List<Voice> {
+    private fun pickLocalVoices(t: TextToSpeech): List<Voice> {
         val all = try {
             t.voices ?: emptySet()
         } catch (e: Exception) {
@@ -140,32 +194,33 @@ class Narrator(context: Context, private val prefs: SharedPreferences) {
             .sortedWith(compareByDescending<Voice> { it.quality }.thenBy { rank(it.locale) }.thenBy { it.name })
     }
 
-    private fun label(v: Voice): String {
+    private fun localLabel(v: Voice): String {
         val place = v.locale.displayCountry.ifBlank { v.locale.language.uppercase() }
-        return "$place ${voices.indexOf(v) + 1}/${voices.size}"
+        return "$place ${localVoices.indexOf(v) + 1}/${localVoices.size}"
     }
 
-    private fun applyVoice(t: TextToSpeech, v: Voice) {
+    private fun applyLocalVoice(t: TextToSpeech, v: Voice) {
         t.setVoice(v)
-        currentVoice = v
+        currentLocalVoice = v
         prefs.edit().putString("tts_voice", v.name).apply()
-        _state.update { it.copy(voiceLabel = label(v)) }
+        if (!hasGeminiKey()) {
+            _state.update { it.copy(voiceLabel = localLabel(v), voiceTrait = "Device TTS") }
+        }
     }
 
     // ---------- Content ----------
 
-    /** Prepares an article for reading. Opening a different article stops any narration. */
     fun load(detail: ArticleDetail) {
         if (loadedUrl == detail.url && items.isNotEmpty()) return
         stop()
         loadedUrl = detail.url
         val out = ArrayList<Item>()
-        out += Item(speakable(detail.title), -1, 750L)
+        out += Item(speakable(detail.title), -1, 700L)
         detail.blocks.forEachIndexed { bi, b ->
             val pause = when {
-                b.heading -> 500L
+                b.heading -> 480L
                 b.bullet -> 260L
-                else -> 420L
+                else -> 380L
             }
             val chunks = chunk(speakable(b.text))
             chunks.forEachIndexed { ci, c ->
@@ -173,6 +228,7 @@ class Narrator(context: Context, private val prefs: SharedPreferences) {
             }
         }
         items = out
+        refreshEngineBadge()
     }
 
     private fun speakable(raw: String): String {
@@ -186,13 +242,12 @@ class Narrator(context: Context, private val prefs: SharedPreferences) {
         return Regex("\\s+").replace(t, " ").trim()
     }
 
-    /** Sentences are packed into chunks of at most ~500 characters. */
     private fun chunk(text: String): List<String> {
-        if (text.length <= 500) return listOf(text)
+        if (text.length <= 520) return listOf(text)
         val out = ArrayList<String>()
         var cur = StringBuilder()
         for (s in text.split(Regex("(?<=[.!?])\\s+"))) {
-            if (cur.isNotEmpty() && cur.length + s.length > 500) {
+            if (cur.isNotEmpty() && cur.length + s.length > 520) {
                 out += cur.toString().trim()
                 cur = StringBuilder()
             }
@@ -205,17 +260,36 @@ class Narrator(context: Context, private val prefs: SharedPreferences) {
     // ---------- Controls ----------
 
     fun play() {
-        if (!_state.value.ready || items.isEmpty()) return
+        if (items.isEmpty()) return
+        refreshEngineBadge()
+        if (!_state.value.ready && !hasGeminiKey()) return
         requestFocus()
-        _state.update { it.copy(status = NarrationStatus.Playing) }
-        speakFrom(cursor.coerceIn(0, items.size - 1))
+
+        if (pausedForGemini && activeTrack != null && _state.value.usingGemini) {
+            pausedForGemini = false
+            runCatching {
+                applyRateToTrack(activeTrack, _state.value.rate)
+                activeTrack?.play()
+            }
+            _state.update { it.copy(status = NarrationStatus.Playing, buffering = false) }
+            return
+        }
+
+        _state.update { it.copy(status = NarrationStatus.Playing, notice = null) }
+        startFrom(cursor.coerceIn(0, items.size - 1))
     }
 
     fun pause() {
         if (_state.value.status != NarrationStatus.Playing) return
-        tts?.stop()
+        if (_state.value.usingGemini && activeTrack != null) {
+            pausedForGemini = true
+            runCatching { activeTrack?.pause() }
+        } else {
+            cancelGeminiStream()
+            tts?.stop()
+        }
         abandonFocus()
-        _state.update { it.copy(status = NarrationStatus.Paused) }
+        _state.update { it.copy(status = NarrationStatus.Paused, buffering = false) }
     }
 
     fun toggle() {
@@ -243,15 +317,21 @@ class Narrator(context: Context, private val prefs: SharedPreferences) {
             target = 0
         }
         cursor = target
+        pausedForGemini = false
         _state.update { it.copy(index = items[target].block) }
-        if (_state.value.status == NarrationStatus.Playing) speakFrom(target)
+        if (_state.value.status == NarrationStatus.Playing) startFrom(target)
+        else {
+            cancelGeminiStream()
+        }
     }
 
     fun stop() {
+        cancelGeminiStream()
+        pausedForGemini = false
         tts?.stop()
         abandonFocus()
         cursor = 0
-        _state.update { it.copy(status = NarrationStatus.Idle, index = -1) }
+        _state.update { it.copy(status = NarrationStatus.Idle, index = -1, buffering = false, notice = null) }
     }
 
     fun cycleRate() {
@@ -261,31 +341,258 @@ class Narrator(context: Context, private val prefs: SharedPreferences) {
         val next = if (i < 0) steps.first() else steps[i]
         prefs.edit().putFloat("tts_rate", next).apply()
         _state.update { it.copy(rate = next) }
-        if (_state.value.status == NarrationStatus.Playing) speakFrom(cursor)
+        if (_state.value.usingGemini) {
+            activeTrack?.let { applyRateToTrack(it, next) }
+        } else if (_state.value.status == NarrationStatus.Playing) {
+            speakLocalFrom(cursor)
+        }
     }
 
     fun cycleVoice() {
+        if (hasGeminiKey()) {
+            val idx = GeminiTts.VOICES.indexOfFirst { it.name == geminiVoice.name }
+            geminiVoice = GeminiTts.VOICES[(idx + 1) % GeminiTts.VOICES.size]
+            prefs.edit().putString("gemini_tts_voice", geminiVoice.name).apply()
+            pausedForGemini = false
+            _state.update {
+                it.copy(
+                    usingGemini = true,
+                    engineLabel = "Gemini · ${geminiVoice.name}",
+                    voiceLabel = geminiVoice.name,
+                    voiceTrait = geminiVoice.trait,
+                )
+            }
+            if (_state.value.status == NarrationStatus.Playing) startFrom(cursor)
+            return
+        }
+
         val t = tts ?: return
-        if (voices.size < 2) return
-        val i = voices.indexOfFirst { it.name == currentVoice?.name }
-        applyVoice(t, voices[(i + 1) % voices.size])
-        if (_state.value.status == NarrationStatus.Playing) speakFrom(cursor)
+        if (localVoices.size < 2) return
+        val i = localVoices.indexOfFirst { it.name == currentLocalVoice?.name }
+        applyLocalVoice(t, localVoices[(i + 1) % localVoices.size])
+        if (_state.value.status == NarrationStatus.Playing) speakLocalFrom(cursor)
     }
 
     fun shutdown() {
+        cancelGeminiStream()
+        streamExecutor.shutdownNow()
         tts?.stop()
         tts?.shutdown()
         tts = null
         abandonFocus()
     }
 
-    // ---------- Internals ----------
+    // ---------- Routing ----------
 
-    private fun speakFrom(start: Int) {
+    private fun startFrom(start: Int) {
+        if (hasGeminiKey()) {
+            streamGeminiFrom(start)
+        } else {
+            speakLocalFrom(start)
+        }
+    }
+
+    private fun streamGeminiFrom(start: Int) {
+        cancelGeminiStream()
+        tts?.stop()
+        val key = prefs.getString("gemini_key", "").orEmpty().trim()
+        if (key.isBlank()) {
+            speakLocalFrom(start)
+            return
+        }
+        val mySeq = sessionSeq.incrementAndGet()
+        val voiceName = geminiVoice.name
+        val snapshot = items.toList()
+        pausedForGemini = false
+
+        _state.update {
+            it.copy(
+                usingGemini = true,
+                engineLabel = "Gemini · $voiceName",
+                voiceLabel = voiceName,
+                voiceTrait = geminiVoice.trait,
+                buffering = true,
+                notice = null,
+            )
+        }
+
+        streamExecutor.execute {
+            try {
+                for (i in start until snapshot.size) {
+                    if (sessionSeq.get() != mySeq) return@execute
+                    val item = snapshot[i]
+                    cursor = i
+                    main.post {
+                        if (sessionSeq.get() == mySeq) {
+                            _state.update { it.copy(index = item.block, buffering = true) }
+                        }
+                    }
+
+                    var firstChunk = true
+                    var trackRef: AudioTrack? = null
+                    GeminiTts.streamSpeech(
+                        apiKey = key,
+                        text = item.text,
+                        voiceName = voiceName,
+                        isCancelled = { sessionSeq.get() != mySeq },
+                        onConnectionReady = { conn -> activeConn = conn },
+                    ) { pcm, sampleRate ->
+                        if (sessionSeq.get() != mySeq) return@streamSpeech
+                        if (trackRef == null || sampleRate != trackSampleRate) {
+                            releaseTrack(trackRef)
+                            trackSampleRate = sampleRate
+                            trackRef = createTrack(sampleRate)
+                            activeTrack = trackRef
+                            applyRateToTrack(trackRef, _state.value.rate)
+                            trackRef?.play()
+                        }
+                        if (firstChunk) {
+                            firstChunk = false
+                            main.post {
+                                if (sessionSeq.get() == mySeq) {
+                                    _state.update { it.copy(buffering = false) }
+                                }
+                            }
+                        }
+                        waitWhilePaused(mySeq)
+                        if (sessionSeq.get() != mySeq) return@streamSpeech
+                        var offset = 0
+                        while (offset < pcm.size && sessionSeq.get() == mySeq) {
+                            waitWhilePaused(mySeq)
+                            if (sessionSeq.get() != mySeq) return@streamSpeech
+                            val t = trackRef ?: break
+                            val written = t.write(pcm, offset, pcm.size - offset, AudioTrack.WRITE_BLOCKING)
+                            if (written <= 0) break
+                            offset += written
+                        }
+                    }
+                    activeConn = null
+                    if (sessionSeq.get() != mySeq) return@execute
+
+                    // Short natural breath between paragraphs
+                    if (item.pauseMs > 0L) {
+                        val silenceBytes = ByteArray(((trackSampleRate * item.pauseMs / 1000L) * 2L).toInt().coerceAtLeast(0))
+                        if (silenceBytes.isNotEmpty()) {
+                            waitWhilePaused(mySeq)
+                            trackRef?.write(silenceBytes, 0, silenceBytes.size, AudioTrack.WRITE_BLOCKING)
+                        }
+                    }
+                }
+                if (sessionSeq.get() == mySeq) {
+                    main.post {
+                        if (sessionSeq.get() == mySeq) finish()
+                    }
+                }
+            } catch (e: Exception) {
+                if (sessionSeq.get() != mySeq) return@execute
+                val msg = e.message ?: "Gemini speech unavailable"
+                main.post {
+                    if (sessionSeq.get() != mySeq) return@post
+                    cancelGeminiStream()
+                    if (localReady) {
+                        _state.update {
+                            it.copy(
+                                usingGemini = false,
+                                buffering = false,
+                                engineLabel = "On-device fallback",
+                                notice = "$msg — switched to device voice.",
+                            )
+                        }
+                        speakLocalFrom(cursor.coerceIn(0, items.lastIndex))
+                    } else {
+                        _state.update {
+                            it.copy(
+                                status = NarrationStatus.Idle,
+                                buffering = false,
+                                notice = msg,
+                            )
+                        }
+                    }
+                }
+            } finally {
+                if (sessionSeq.get() == mySeq) {
+                    releaseTrack(activeTrack)
+                    activeTrack = null
+                    activeConn = null
+                }
+            }
+        }
+    }
+
+    private fun waitWhilePaused(mySeq: Int) {
+        while (pausedForGemini && sessionSeq.get() == mySeq) {
+            try {
+                Thread.sleep(60L)
+            } catch (_: InterruptedException) {
+                return
+            }
+        }
+    }
+
+    private fun createTrack(sampleRate: Int): AudioTrack {
+        val minBuf = AudioTrack.getMinBufferSize(
+            sampleRate,
+            AudioFormat.CHANNEL_OUT_MONO,
+            AudioFormat.ENCODING_PCM_16BIT,
+        ).coerceAtLeast(4096)
+        return AudioTrack.Builder()
+            .setAudioAttributes(attrs)
+            .setAudioFormat(
+                AudioFormat.Builder()
+                    .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                    .setSampleRate(sampleRate)
+                    .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+                    .build(),
+            )
+            .setTransferMode(AudioTrack.MODE_STREAM)
+            .setBufferSizeInBytes(minBuf * 2)
+            .build()
+    }
+
+    private fun applyRateToTrack(track: AudioTrack?, rate: Float) {
+        if (track == null) return
+        runCatching {
+            val params = PlaybackParams().setSpeed(rate.coerceIn(0.7f, 2.0f)).setPitch(1.0f)
+            track.playbackParams = params
+        }
+    }
+
+    private fun releaseTrack(track: AudioTrack?) {
+        if (track == null) return
+        runCatching {
+            track.pause()
+            track.flush()
+            track.release()
+        }
+    }
+
+    private fun cancelGeminiStream() {
+        sessionSeq.incrementAndGet()
+        pausedForGemini = false
+        val conn = activeConn
+        activeConn = null
+        if (conn != null) {
+            Thread { runCatching { conn.disconnect() } }.start()
+        }
+        val t = activeTrack
+        activeTrack = null
+        releaseTrack(t)
+    }
+
+    private fun speakLocalFrom(start: Int) {
         val t = tts ?: return
         if (items.isEmpty()) return
         t.stop()
         t.setSpeechRate(_state.value.rate)
+        _state.update {
+            it.copy(
+                usingGemini = false,
+                buffering = false,
+                engineLabel = "On-device voice",
+                voiceLabel = currentLocalVoice?.let(::localLabel) ?: "Default voice",
+                voiceTrait = "Device TTS",
+            )
+        }
         for (i in start until items.size) {
             t.speak(items[i].text, TextToSpeech.QUEUE_ADD, null, "u$i")
             t.playSilentUtterance(items[i].pauseMs, TextToSpeech.QUEUE_ADD, "s$i")
@@ -294,9 +601,10 @@ class Narrator(context: Context, private val prefs: SharedPreferences) {
     }
 
     private fun finish() {
+        cancelGeminiStream()
         abandonFocus()
         cursor = 0
-        _state.update { it.copy(status = NarrationStatus.Idle, index = -1) }
+        _state.update { it.copy(status = NarrationStatus.Idle, index = -1, buffering = false) }
     }
 
     private fun requestFocus() {
@@ -311,5 +619,18 @@ class Narrator(context: Context, private val prefs: SharedPreferences) {
     private fun abandonFocus() {
         focus?.let { audio?.abandonAudioFocusRequest(it) }
         focus = null
+    }
+}
+
+private fun MutableStateFlowInit(rate: Float) =
+    kotlinx.coroutines.flow.MutableStateFlow(NarrationState(rate = rate))
+
+private inline fun kotlinx.coroutines.flow.MutableStateFlow<NarrationState>.update(
+    transform: (NarrationState) -> NarrationState,
+) {
+    while (true) {
+        val prev = value
+        val next = transform(prev)
+        if (compareAndSet(prev, next)) return
     }
 }

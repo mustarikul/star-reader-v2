@@ -20,7 +20,22 @@ import { NewsImage } from './NewsImage';
 import { SummarySheet } from './SummarySheet';
 import { WavyProgressBar } from './WavyProgressBar';
 
-const RATES = [0.75, 1, 1.25, 1.5, 1.75, 2];
+const RATES = [0.85, 1, 1.15, 1.3, 1.5];
+const GEMINI_VOICES = [
+  { name: 'Charon', trait: 'Informative' },
+  { name: 'Kore', trait: 'Firm' },
+  { name: 'Zephyr', trait: 'Clear & bright' },
+  { name: 'Orus', trait: 'Calm & firm' },
+  { name: 'Iapetus', trait: 'Clear' },
+  { name: 'Erinome', trait: 'Articulate' },
+  { name: 'Schedar', trait: 'Even' },
+  { name: 'Sadaltager', trait: 'Knowledgeable' },
+  { name: 'Rasalgethi', trait: 'Broadcast' },
+  { name: 'Gacrux', trait: 'Mature' },
+  { name: 'Sulafat', trait: 'Warm' },
+  { name: 'Aoede', trait: 'Breezy' },
+  { name: 'Puck', trait: 'Upbeat' },
+];
 
 interface ReaderViewProps {
   article: Article;
@@ -84,11 +99,22 @@ export function ReaderView({
   const [summaryText, setSummaryText] = useState<string | null>(null);
   const [summaryError, setSummaryError] = useState<string | null>(null);
 
-  // Narration studio state
+  // Narration studio state (Gemini 3.8 Flash TTS primary + Web Speech fallback)
   const [narrationStatus, setNarrationStatus] = useState<'idle' | 'playing' | 'paused'>('idle');
   const [narratedIndex, setNarratedIndex] = useState<number>(-1);
   const [narratedPos, setNarratedPos] = useState<number>(0);
   const [rateIdx, setRateIdx] = useState<number>(1);
+  const [buffering, setBuffering] = useState<boolean>(false);
+  const [usingGemini, setUsingGemini] = useState<boolean>(true);
+  const [geminiVoiceIdx, setGeminiVoiceIdx] = useState<number>(() => {
+    try {
+      const saved = localStorage.getItem('starreader_gemini_voice');
+      const idx = GEMINI_VOICES.findIndex((v) => v.name === saved);
+      return idx >= 0 ? idx : 0;
+    } catch {
+      return 0;
+    }
+  });
   const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
   const [voiceIdx, setVoiceIdx] = useState<number>(0);
 
@@ -97,6 +123,22 @@ export function ReaderView({
   const blockRefs = useRef<Map<number, HTMLElement>>(new Map());
   const sessionRef = useRef(0);
   const lastScrollTop = useRef(0);
+  const abortRef = useRef<AbortController | null>(null);
+  const audioCtxRef = useRef<AudioContext | null>(null);
+  const activeSourcesRef = useRef<Set<AudioBufferSourceNode>>(new Set());
+  const nextStartTimeRef = useRef(0);
+  const rateRef = useRef(RATES[1]);
+
+  useEffect(() => {
+    rateRef.current = RATES[rateIdx] ?? 1;
+    for (const src of activeSourcesRef.current) {
+      try {
+        src.playbackRate.value = rateRef.current;
+      } catch {
+        // Source already stopped
+      }
+    }
+  }, [rateIdx]);
 
   const showToast = useCallback((msg: string) => {
     setToast(msg);
@@ -115,13 +157,34 @@ export function ReaderView({
     return () => window.speechSynthesis.removeEventListener('voiceschanged', loadVoices);
   }, [speechSupported]);
 
+  const teardownAudio = useCallback(() => {
+    abortRef.current?.abort();
+    abortRef.current = null;
+    for (const src of activeSourcesRef.current) {
+      try {
+        src.stop();
+      } catch {
+        // Ignore
+      }
+    }
+    activeSourcesRef.current.clear();
+    nextStartTimeRef.current = 0;
+    const ctx = audioCtxRef.current;
+    audioCtxRef.current = null;
+    if (ctx && ctx.state !== 'closed') {
+      ctx.close().catch(() => {});
+    }
+    if (speechSupported) window.speechSynthesis.cancel();
+  }, [speechSupported]);
+
   const stopNarration = useCallback(() => {
     sessionRef.current += 1;
-    if (speechSupported) window.speechSynthesis.cancel();
+    teardownAudio();
     setNarrationStatus('idle');
+    setBuffering(false);
     setNarratedIndex(-1);
     setNarratedPos(0);
-  }, [speechSupported]);
+  }, [teardownAudio]);
 
   useEffect(() => {
     setReadProgress(0);
@@ -129,9 +192,9 @@ export function ReaderView({
     setToolbarHidden(false);
     return () => {
       sessionRef.current += 1;
-      if (speechSupported) window.speechSynthesis.cancel();
+      teardownAudio();
     };
-  }, [article.url, speechSupported]);
+  }, [article.url, teardownAudio]);
 
   const segments = useMemo(() => {
     if (!detail) return [];
@@ -147,25 +210,23 @@ export function ReaderView({
     return Math.max(1, Math.round(words / 210));
   }, [detail]);
 
-  const speakFrom = useCallback(
-    (pos: number, customRateIdx = rateIdx, customVoiceIdx = voiceIdx) => {
+  const speakLocalFrom = useCallback(
+    (pos: number, mySession: number, customRateIdx = rateIdx, customVoiceIdx = voiceIdx) => {
       if (!speechSupported) {
         showToast('Speech playback is not supported in this browser');
+        setNarrationStatus('idle');
+        setBuffering(false);
         return;
       }
-      if (!segments.length) return;
-      if (pos < 0) pos = 0;
       if (pos >= segments.length) {
         stopNarration();
         return;
       }
-      const mySession = ++sessionRef.current;
-      window.speechSynthesis.cancel();
+      setUsingGemini(false);
+      setBuffering(false);
       const seg = segments[pos];
       setNarratedIndex(seg.idx);
       setNarratedPos(pos);
-      setNarrationStatus('playing');
-      setToolbarHidden(false);
       blockRefs.current.get(seg.idx)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
 
       const utter = new SpeechSynthesisUtterance(seg.text);
@@ -173,7 +234,7 @@ export function ReaderView({
       if (voices[customVoiceIdx]) utter.voice = voices[customVoiceIdx];
       utter.onend = () => {
         if (sessionRef.current !== mySession) return;
-        if (pos + 1 < segments.length) speakFrom(pos + 1, customRateIdx, customVoiceIdx);
+        if (pos + 1 < segments.length) speakLocalFrom(pos + 1, mySession, customRateIdx, customVoiceIdx);
         else stopNarration();
       };
       utter.onerror = () => {
@@ -185,12 +246,128 @@ export function ReaderView({
     [rateIdx, segments, showToast, speechSupported, stopNarration, voiceIdx, voices],
   );
 
+  const speakFrom = useCallback(
+    async (pos: number, customRateIdx = rateIdx, customGeminiIdx = geminiVoiceIdx) => {
+      if (!segments.length) return;
+      if (pos < 0) pos = 0;
+      if (pos >= segments.length) {
+        stopNarration();
+        return;
+      }
+      const mySession = ++sessionRef.current;
+      teardownAudio();
+
+      const voiceName = GEMINI_VOICES[customGeminiIdx]?.name ?? 'Charon';
+      setUsingGemini(true);
+      setNarrationStatus('playing');
+      setToolbarHidden(false);
+
+      const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
+      if (!AudioCtx) {
+        speakLocalFrom(pos, mySession, customRateIdx, voiceIdx);
+        return;
+      }
+
+      const ctx: AudioContext = new AudioCtx({ sampleRate: 24000 });
+      audioCtxRef.current = ctx;
+      nextStartTimeRef.current = ctx.currentTime + 0.04;
+
+      try {
+        for (let i = pos; i < segments.length; i++) {
+          if (sessionRef.current !== mySession) return;
+          const seg = segments[i];
+          setNarratedIndex(seg.idx);
+          setNarratedPos(i);
+          setBuffering(true);
+          blockRefs.current.get(seg.idx)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+
+          const controller = new AbortController();
+          abortRef.current = controller;
+          const res = await fetch('/api/tts', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ text: seg.text, voice: voiceName }),
+            signal: controller.signal,
+          });
+          if (!res.ok || !res.body) {
+            throw new Error(`HTTP ${res.status}`);
+          }
+
+          const sampleRate = Number(res.headers.get('X-Audio-Sample-Rate')) || 24000;
+          const reader = res.body.getReader();
+          let leftover = new Uint8Array(0);
+          let sawFirst = false;
+
+          while (sessionRef.current === mySession) {
+            const { value, done } = await reader.read();
+            if (done) break;
+            if (!value || value.byteLength === 0) continue;
+
+            if (!sawFirst) {
+              sawFirst = true;
+              setBuffering(false);
+            }
+
+            const combined = new Uint8Array(leftover.byteLength + value.byteLength);
+            combined.set(leftover, 0);
+            combined.set(value, leftover.byteLength);
+            const evenLen = combined.byteLength - (combined.byteLength % 2);
+            leftover = combined.slice(evenLen);
+            if (evenLen === 0) continue;
+
+            const samples = evenLen / 2;
+            const buffer = ctx.createBuffer(1, samples, sampleRate);
+            const out = buffer.getChannelData(0);
+            const view = new DataView(combined.buffer, combined.byteOffset, evenLen);
+            for (let s = 0; s < samples; s++) {
+              out[s] = view.getInt16(s * 2, true) / 32768;
+            }
+
+            const node = ctx.createBufferSource();
+            node.buffer = buffer;
+            node.playbackRate.value = rateRef.current;
+            node.connect(ctx.destination);
+            const startAt = Math.max(ctx.currentTime + 0.02, nextStartTimeRef.current);
+            node.start(startAt);
+            nextStartTimeRef.current = startAt + buffer.duration / Math.max(0.5, rateRef.current);
+            activeSourcesRef.current.add(node);
+            node.onended = () => {
+              activeSourcesRef.current.delete(node);
+            };
+          }
+
+          if (sessionRef.current !== mySession) return;
+          setBuffering(false);
+          // Wait for scheduled audio of this paragraph to finish before moving to the next
+          while (sessionRef.current === mySession && nextStartTimeRef.current > ctx.currentTime + 0.08) {
+            await new Promise((r) => setTimeout(r, 80));
+          }
+        }
+        if (sessionRef.current === mySession) stopNarration();
+      } catch (err: any) {
+        if (sessionRef.current !== mySession || err?.name === 'AbortError') return;
+        teardownAudio();
+        showToast('Gemini speech unavailable — using browser voice');
+        speakLocalFrom(pos, mySession, customRateIdx, voiceIdx);
+      }
+    },
+    [geminiVoiceIdx, rateIdx, segments, showToast, speakLocalFrom, stopNarration, teardownAudio, voiceIdx],
+  );
+
   const handleTogglePlay = () => {
     haptics.toggle(narrationStatus !== 'playing');
     if (narrationStatus === 'playing') {
-      sessionRef.current += 1;
-      if (speechSupported) window.speechSynthesis.cancel();
+      if (usingGemini && audioCtxRef.current) {
+        audioCtxRef.current.suspend().catch(() => {});
+      } else {
+        sessionRef.current += 1;
+        if (speechSupported) window.speechSynthesis.cancel();
+      }
       setNarrationStatus('paused');
+      setBuffering(false);
+    } else if (usingGemini && audioCtxRef.current && audioCtxRef.current.state === 'suspended') {
+      audioCtxRef.current.resume().catch(() => {});
+      setNarrationStatus('playing');
     } else {
       const pos = Math.max(0, segments.findIndex((s) => s.idx === narratedIndex));
       speakFrom(pos);
@@ -207,18 +384,31 @@ export function ReaderView({
     haptics.segmentTick();
     const next = (rateIdx + 1) % RATES.length;
     setRateIdx(next);
-    if (narrationStatus === 'playing') {
-      speakFrom(Math.max(0, segments.findIndex((s) => s.idx === narratedIndex)), next, voiceIdx);
+    if (!usingGemini && narrationStatus === 'playing') {
+      speakLocalFrom(Math.max(0, segments.findIndex((s) => s.idx === narratedIndex)), ++sessionRef.current, next, voiceIdx);
     }
   };
 
   const handleCycleVoice = () => {
-    if (!voices.length) return;
     haptics.segmentTick();
+    if (usingGemini) {
+      const next = (geminiVoiceIdx + 1) % GEMINI_VOICES.length;
+      setGeminiVoiceIdx(next);
+      try {
+        localStorage.setItem('starreader_gemini_voice', GEMINI_VOICES[next].name);
+      } catch {
+        // Ignore
+      }
+      if (narrationStatus === 'playing') {
+        speakFrom(Math.max(0, segments.findIndex((s) => s.idx === narratedIndex)), rateIdx, next);
+      }
+      return;
+    }
+    if (!voices.length) return;
     const next = (voiceIdx + 1) % voices.length;
     setVoiceIdx(next);
     if (narrationStatus === 'playing') {
-      speakFrom(Math.max(0, segments.findIndex((s) => s.idx === narratedIndex)), rateIdx, next);
+      speakLocalFrom(Math.max(0, segments.findIndex((s) => s.idx === narratedIndex)), ++sessionRef.current, rateIdx, next);
     }
   };
 
@@ -299,7 +489,10 @@ export function ReaderView({
   const hasHero = Boolean(heroUrl && !error);
   const collapsed = hasHero ? scrollTop > 160 : scrollTop > 28;
   const parallaxY = Math.min(72, scrollTop * 0.36);
-  const voiceLabel = voices[voiceIdx]?.name?.split(' ').slice(0, 2).join(' ') ?? '';
+  const activeGeminiVoice = GEMINI_VOICES[geminiVoiceIdx] ?? GEMINI_VOICES[0];
+  const voiceLabel = usingGemini
+    ? activeGeminiVoice.name
+    : voices[voiceIdx]?.name?.split(' ').slice(0, 2).join(' ') ?? '';
   const listening = narrationStatus !== 'idle';
   const narrationProgress = segments.length > 1 ? narratedPos / (segments.length - 1) : 0;
 
@@ -657,10 +850,17 @@ export function ReaderView({
                     </div>
                     <div className="min-w-0">
                       <div className="truncate text-xs font-bold">
-                        {narrationStatus === 'playing' ? 'Listening live' : 'Paused'}
+                        {buffering
+                          ? 'Preparing broadcast…'
+                          : narrationStatus === 'playing'
+                            ? usingGemini
+                              ? `Gemini · ${activeGeminiVoice.name}`
+                              : 'Listening live'
+                            : 'Paused'}
                       </div>
                       <div className="text-[10.5px] font-medium text-[var(--sr-on-surface-variant)] tabular-nums">
                         Paragraph {Math.min(segments.length, narratedPos + 1)} of {segments.length}
+                        {usingGemini ? ` · ${activeGeminiVoice.trait}` : ''}
                       </div>
                     </div>
                   </div>

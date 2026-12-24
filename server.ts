@@ -86,6 +86,29 @@ function getGemini(): GoogleGenAI {
   return geminiClient;
 }
 
+// Audio transcription and TTS require v1beta (SDK 3.0+ defaults to v1).
+const audioAi = new GoogleGenAI({
+  apiKey: process.env.GEMINI_API_KEY,
+  apiVersion: 'v1beta',
+  httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
+});
+
+const GEMINI_TTS_VOICES = new Set([
+  'Charon',
+  'Kore',
+  'Zephyr',
+  'Orus',
+  'Iapetus',
+  'Erinome',
+  'Schedar',
+  'Sadaltager',
+  'Rasalgethi',
+  'Gacrux',
+  'Sulafat',
+  'Aoede',
+  'Puck',
+]);
+
 function cleanText(s: string): string {
   return s.replace(INVISIBLE_RE, '').replace(SPACES_RE, ' ').trim();
 }
@@ -480,7 +503,7 @@ app.get('/api/feed', async (req: Request, res: Response) => {
 
     if (sourceParam === 'all') {
       const results = await Promise.allSettled(
-        ALL_SOURCES.map((s) => loadSourceSection(s, '/', page)),
+        ALL_SOURCES.map((s) => loadSourceSection(s, s.home.path, page)),
       );
       const lists: Article[][] = [];
       const failedNames: string[] = [];
@@ -642,10 +665,78 @@ app.post('/api/summarize', async (req: Request, res: Response) => {
   }
 });
 
+// POST /api/tts — streams headerless raw PCM (24kHz mono 16-bit LE) from gemini-3.8-flash-tts
+app.post('/api/tts', async (req: Request, res: Response) => {
+  try {
+    if (!process.env.GEMINI_API_KEY) {
+      res.status(503).json({ error: 'GEMINI_API_KEY is not configured.' });
+      return;
+    }
+    const text = cleanText(String(req.body?.text ?? '')).slice(0, 1200);
+    if (!text) {
+      res.status(400).json({ error: 'Missing narration text.' });
+      return;
+    }
+    const requestedVoice = String(req.body?.voice ?? 'Charon');
+    const voice = GEMINI_TTS_VOICES.has(requestedVoice) ? requestedVoice : 'Charon';
+
+    const stream = await audioAi.interactions.create({
+      model: 'gemini-3.8-flash-tts',
+      input: [
+        {
+          type: 'text',
+          text,
+          annotations: [
+            {
+              type: 'speech_metadata',
+              style: 'Read in a calm, neutral news broadcast tone',
+            },
+          ],
+        },
+      ],
+      response_format: { type: 'audio' },
+      generation_config: {
+        speech_config: [{ language: 'en-US', voice }],
+      },
+      stream: true,
+      store: false,
+    });
+
+    res.setHeader('Content-Type', 'application/octet-stream');
+    res.setHeader('X-Audio-Sample-Rate', '24000');
+    res.setHeader('Cache-Control', 'no-store');
+    res.flushHeaders?.();
+
+    let closed = false;
+    req.on('close', () => {
+      closed = true;
+    });
+
+    for await (const event of stream as AsyncIterable<any>) {
+      if (closed) break;
+      if (event?.event_type === 'step.delta' && event?.delta?.type === 'audio' && event?.delta?.data) {
+        const chunk = Buffer.from(event.delta.data, 'base64');
+        if (chunk.length > 0) {
+          res.write(chunk);
+        }
+      }
+    }
+    res.end();
+  } catch (err: any) {
+    if (res.headersSent) {
+      res.end();
+      return;
+    }
+    const status = typeof err?.status === 'number' ? err.status : 502;
+    const message = err instanceof Error ? err.message : 'Could not stream Gemini TTS audio.';
+    res.status(status >= 400 && status < 600 ? status : 502).json({ error: message });
+  }
+});
+
 // GET /api/releases/latest — checks GitHub Releases for the Star Reader repo
 app.get('/api/releases/latest', async (_req: Request, res: Response) => {
   try {
-    const repo = 'mustarikul/star-reader';
+    const repo = 'mustarikul/star-reader-v2';
     const r = await fetch(`https://api.github.com/repos/${repo}/releases/latest`, {
       headers: {
         Accept: 'application/vnd.github+json',

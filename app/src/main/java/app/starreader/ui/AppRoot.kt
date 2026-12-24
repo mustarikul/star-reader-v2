@@ -31,6 +31,7 @@ fun AppRoot(vm: NewsViewModel, isDark: Boolean) {
     val fontScale by vm.fontScale.collectAsStateWithLifecycle()
     val darkOverride by vm.darkOverride.collectAsStateWithLifecycle()
     val amoled by vm.amoled.collectAsStateWithLifecycle()
+    val useWallpaperColor by vm.useWallpaperColor.collectAsStateWithLifecycle()
     val settingsOpen by vm.settingsOpen.collectAsStateWithLifecycle()
     val updateState by vm.updateState.collectAsStateWithLifecycle()
     val narration by vm.narration.collectAsStateWithLifecycle()
@@ -98,11 +99,11 @@ fun AppRoot(vm: NewsViewModel, isDark: Boolean) {
         // Expressive morph-up immersive reader
         AnimatedVisibility(
             visible = reader !is ReaderState.Closed,
-            enter = scaleIn(initialScale = 0.92f, animationSpec = ExpressiveMotion.spatialDefault()) +
-                slideInVertically(ExpressiveMotion.intOffsetSpatial) { it / 8 } +
+            enter = scaleIn(initialScale = 0.94f, animationSpec = ExpressiveMotion.spatialDefault()) +
+                slideInVertically(ExpressiveMotion.intOffsetSpatial) { it / 16 } +
                 fadeIn(ExpressiveMotion.effectsDefault()),
-            exit = scaleOut(targetScale = 0.94f, animationSpec = ExpressiveMotion.spatialFast()) +
-                slideOutVertically(ExpressiveMotion.intOffsetSpatial) { it / 10 } +
+            exit = scaleOut(targetScale = 0.95f, animationSpec = ExpressiveMotion.spatialFast()) +
+                slideOutVertically(ExpressiveMotion.intOffsetSpatial) { it / 18 } +
                 fadeOut(ExpressiveMotion.effectsFast()),
         ) {
             val shown = if (reader !is ReaderState.Closed) reader else lastReader
@@ -143,6 +144,7 @@ fun AppRoot(vm: NewsViewModel, isDark: Boolean) {
             open = settingsOpen,
             darkOverride = darkOverride,
             amoled = amoled,
+            useWallpaperColor = useWallpaperColor,
             fontScale = fontScale,
             currentVersion = vm.currentVersionLabel(),
             githubRepo = vm.githubRepo(),
@@ -151,6 +153,7 @@ fun AppRoot(vm: NewsViewModel, isDark: Boolean) {
             onDismiss = { vm.setSettingsOpen(false) },
             onSetDark = vm::setDark,
             onSetAmoled = vm::setAmoled,
+            onSetUseWallpaperColor = vm::setUseWallpaperColor,
             onFontScale = vm::setFontScale,
             onOpenGeminiKey = vm::changeGeminiKey,
             onCheckUpdate = { vm.checkForUpdates(silent = false) },

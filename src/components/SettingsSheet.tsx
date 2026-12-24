@@ -85,7 +85,7 @@ export function SettingsSheet({
             <div className="flex items-start justify-between gap-3">
               <div>
                 <h3 className="text-[15px] font-bold">App updates</h3>
-                <p className="mt-0.5 text-xs opacity-80">v2.0 · mustarikul/star-reader</p>
+                <p className="mt-0.5 text-xs opacity-80">v2.0 · mustarikul/star-reader-v2</p>
               </div>
               <div className="flex h-9 w-9 items-center justify-center rounded-[12px] bg-[var(--sr-surface)]/70 text-[var(--sr-primary)]">
                 <Download className="h-4 w-4" />

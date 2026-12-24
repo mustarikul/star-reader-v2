@@ -16,7 +16,6 @@ import app.starreader.data.NewsRepository
 import app.starreader.data.ReleaseInfo
 import app.starreader.data.Section
 import app.starreader.data.Sources
-import app.starreader.data.top
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -113,6 +112,10 @@ class NewsViewModel(app: Application) : AndroidViewModel(app) {
     private val _amoled = MutableStateFlow(prefs.getBoolean("amoled", false))
     val amoled: StateFlow<Boolean> = _amoled.asStateFlow()
 
+    /** Default to Editorial Crimson palette matching the design; wallpaper colors are opt-in. */
+    private val _useWallpaperColor = MutableStateFlow(prefs.getBoolean("use_wallpaper_color", false))
+    val useWallpaperColor: StateFlow<Boolean> = _useWallpaperColor.asStateFlow()
+
     private val _settingsOpen = MutableStateFlow(false)
     val settingsOpen: StateFlow<Boolean> = _settingsOpen.asStateFlow()
 
@@ -138,7 +141,7 @@ class NewsViewModel(app: Application) : AndroidViewModel(app) {
         val last = prefs.getString("source", "all") ?: "all"
         val initial = when (last) {
             Sources.ALL.source -> Sources.ALL
-            else -> Sources.byId(last)?.top ?: Sources.ALL
+            else -> Sources.byId(last)?.home ?: Sources.ALL
         }
         select(initial)
         maybeAutoCheckUpdate()
@@ -167,6 +170,11 @@ class NewsViewModel(app: Application) : AndroidViewModel(app) {
     fun setAmoled(enabled: Boolean) {
         _amoled.value = enabled
         prefs.edit().putBoolean("amoled", enabled).apply()
+    }
+
+    fun setUseWallpaperColor(enabled: Boolean) {
+        _useWallpaperColor.value = enabled
+        prefs.edit().putBoolean("use_wallpaper_color", enabled).apply()
     }
 
     // ---------- Bookmarks ----------
@@ -243,7 +251,7 @@ class NewsViewModel(app: Application) : AndroidViewModel(app) {
     // ---------- Home ----------
 
     fun selectSource(id: String) {
-        val target = if (id == Sources.ALL.source) Sources.ALL else Sources.byId(id)?.top ?: return
+        val target = if (id == Sources.ALL.source) Sources.ALL else Sources.byId(id)?.home ?: return
         prefs.edit().putString("source", id).apply()
         if (_home.value.section != target) select(target)
     }
@@ -439,6 +447,7 @@ class NewsViewModel(app: Application) : AndroidViewModel(app) {
             .putString("gemini_key", key.trim())
             .putString("gemini_model", model.trim().ifBlank { Gemini.DEFAULT_MODEL })
             .apply()
+        narrator.onApiKeyChanged()
         val detail = summaryFor
         if (detail != null) summarize(detail, force = true) else _summary.value = SummaryState.Hidden
     }

@@ -22,7 +22,7 @@ object Feed {
         val results = Sources.all.map { s ->
             async {
                 try {
-                    Result.success(s.loadSection(s.top, 0))
+                    Result.success(s.loadSection(s.home, 0))
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {

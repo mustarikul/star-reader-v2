@@ -2,6 +2,7 @@
 
 package app.starreader.ui
 
+import android.os.Build
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -9,8 +10,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -19,6 +22,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
@@ -42,6 +46,7 @@ fun SettingsSheet(
     open: Boolean,
     darkOverride: Boolean?,
     amoled: Boolean,
+    useWallpaperColor: Boolean,
     fontScale: Float,
     currentVersion: String,
     githubRepo: String,
@@ -50,6 +55,7 @@ fun SettingsSheet(
     onDismiss: () -> Unit,
     onSetDark: (Boolean?) -> Unit,
     onSetAmoled: (Boolean) -> Unit,
+    onSetUseWallpaperColor: (Boolean) -> Unit,
     onFontScale: (Float) -> Unit,
     onOpenGeminiKey: () -> Unit,
     onCheckUpdate: () -> Unit,
@@ -64,19 +70,40 @@ fun SettingsSheet(
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         shape = RoundedCornerShape(topStart = 36.dp, topEnd = 36.dp),
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        dragHandle = {
+            Box(
+                modifier = Modifier
+                    .padding(top = 12.dp, bottom = 14.dp)
+                    .width(40.dp)
+                    .height(4.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)),
+            )
+        },
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .padding(start = 20.dp, end = 20.dp, bottom = 36.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+                .padding(start = 20.dp, end = 20.dp, bottom = 34.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Text(
-                "Settings",
-                style = MaterialTheme.typography.headlineMedium,
-                modifier = Modifier.padding(horizontal = 4.dp),
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    "Settings",
+                    style = MaterialTheme.typography.headlineMedium.copy(fontSize = 26.sp),
+                )
+                IconButton(
+                    onClick = onDismiss,
+                    modifier = Modifier.size(40.dp).clip(CircleShape),
+                ) {
+                    CloseIcon(modifier = Modifier.size(19.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
 
             // Updates card (GitHub Releases seamless self-updater)
             Surface(
@@ -91,7 +118,7 @@ fun SettingsSheet(
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Column(
-                    modifier = Modifier.padding(18.dp),
+                    modifier = Modifier.padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     Row(
@@ -99,8 +126,8 @@ fun SettingsSheet(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text("App updates", style = MaterialTheme.typography.titleMedium)
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp), modifier = Modifier.weight(1f)) {
+                            Text("App updates", style = MaterialTheme.typography.titleSmall.copy(fontSize = 15.sp))
                             Text(
                                 "$currentVersion · $githubRepo",
                                 style = MaterialTheme.typography.bodySmall,
@@ -109,12 +136,12 @@ fun SettingsSheet(
                         }
                         Box(
                             modifier = Modifier
-                                .size(40.dp)
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.65f)),
+                                .size(36.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.7f)),
                             contentAlignment = Alignment.Center,
                         ) {
-                            DownloadIcon(modifier = Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
+                            DownloadIcon(modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
                         }
                     }
 
@@ -126,21 +153,21 @@ fun SettingsSheet(
                                     onCheckUpdate()
                                 },
                                 shape = CircleShape,
-                            ) { Text("Check for updates") }
+                            ) { Text("Check now", style = MaterialTheme.typography.labelLarge) }
                         }
                         UpdateState.Checking -> Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
-                            ContainedLoadingIndicator(Modifier.size(32.dp))
-                            Text("Checking GitHub Releases…", style = MaterialTheme.typography.bodyMedium)
+                            ContainedLoadingIndicator(Modifier.size(30.dp))
+                            Text("Checking GitHub Releases\u2026", style = MaterialTheme.typography.bodySmall)
                         }
                         UpdateState.UpToDate -> Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Text("You’re on the latest release.", style = MaterialTheme.typography.bodyMedium)
+                            Text("You\u2019re on the latest release.", style = MaterialTheme.typography.bodySmall)
                             TextButton(onClick = onCheckUpdate) { Text("Recheck") }
                         }
                         is UpdateState.Available -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -176,7 +203,7 @@ fun SettingsSheet(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                             ) {
                                 Text(
-                                    "Downloading ${updateState.release.tagName}…",
+                                    "Downloading ${updateState.release.tagName}\u2026",
                                     style = MaterialTheme.typography.labelLarge,
                                     color = MaterialTheme.colorScheme.onPrimaryContainer,
                                 )
@@ -229,13 +256,17 @@ fun SettingsSheet(
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Column(
-                    modifier = Modifier.padding(18.dp),
+                    modifier = Modifier.padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    Text("Appearance", style = MaterialTheme.typography.titleMedium)
+                    Text("Appearance", style = MaterialTheme.typography.titleSmall.copy(fontSize = 15.sp))
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+                            .padding(4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
                         val options = listOf(null to "System", false to "Light", true to "Dark")
                         options.forEach { (value, label) ->
@@ -247,16 +278,16 @@ fun SettingsSheet(
                                 },
                                 shape = CircleShape,
                                 color = if (selected) MaterialTheme.colorScheme.primary
-                                else MaterialTheme.colorScheme.surfaceContainerHighest,
+                                else androidx.compose.ui.graphics.Color.Transparent,
                                 modifier = Modifier.weight(1f).bounceOnSelect(selected),
                             ) {
                                 Box(
-                                    modifier = Modifier.padding(vertical = 10.dp),
+                                    modifier = Modifier.padding(vertical = 8.dp),
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     Text(
                                         label,
-                                        style = MaterialTheme.typography.labelLarge,
+                                        style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.sp),
                                         color = if (selected) MaterialTheme.colorScheme.onPrimary
                                         else MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
@@ -270,10 +301,10 @@ fun SettingsSheet(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Column(Modifier.weight(1f)) {
-                            Text("Pure black dark mode", style = MaterialTheme.typography.bodyLarge)
+                        Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                            Text("Pure black dark mode", style = MaterialTheme.typography.bodyLarge.copy(fontSize = 14.sp))
                             Text(
-                                "OLED-friendly canvas when dark theme is active.",
+                                "OLED canvas when dark theme is active.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -286,6 +317,30 @@ fun SettingsSheet(
                             },
                         )
                     }
+
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                                Text("Match wallpaper colors", style = MaterialTheme.typography.bodyLarge.copy(fontSize = 14.sp))
+                                Text(
+                                    "Use Android Material You instead of Editorial Crimson.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            Switch(
+                                checked = useWallpaperColor,
+                                onCheckedChange = {
+                                    ExpressiveHaptics.toggle(view, it)
+                                    onSetUseWallpaperColor(it)
+                                },
+                            )
+                        }
+                    }
                 }
             }
 
@@ -296,7 +351,7 @@ fun SettingsSheet(
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Column(
-                    modifier = Modifier.padding(18.dp),
+                    modifier = Modifier.padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     Row(
@@ -304,18 +359,19 @@ fun SettingsSheet(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text("Reader text size", style = MaterialTheme.typography.titleMedium)
+                        Text("Reader text size", style = MaterialTheme.typography.titleSmall.copy(fontSize = 15.sp))
                         Text(
                             "${(fontScale * 100).roundToInt()}%",
-                            style = MaterialTheme.typography.labelLarge,
+                            style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.sp),
                             color = MaterialTheme.colorScheme.primary,
                         )
                     }
                     Text(
                         "Morning headlines read clearly with generous line height.",
                         style = MaterialTheme.typography.bodyLarge.copy(
-                            fontSize = (16f * fontScale).sp,
-                            lineHeight = (24f * fontScale).sp,
+                            fontFamily = FrauncesFamily,
+                            fontSize = (15f * fontScale).sp,
+                            lineHeight = (23f * fontScale).sp,
                         ),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -326,38 +382,38 @@ fun SettingsSheet(
                                 onFontScale(fontScale - 0.1f)
                             },
                             shape = CircleShape,
-                        ) { Text("A\u2212") }
+                        ) { Text("A\u2212", style = MaterialTheme.typography.labelLarge) }
                         FilledTonalButton(
                             onClick = {
                                 ExpressiveHaptics.segmentTick(view)
                                 onFontScale(1f)
                             },
                             shape = CircleShape,
-                        ) { Text("Reset") }
+                        ) { Text("Reset", style = MaterialTheme.typography.labelLarge) }
                         FilledTonalButton(
                             onClick = {
                                 ExpressiveHaptics.segmentTick(view)
                                 onFontScale(fontScale + 0.1f)
                             },
                             shape = CircleShape,
-                        ) { Text("A+") }
+                        ) { Text("A+", style = MaterialTheme.typography.labelLarge) }
                     }
                 }
             }
 
-            // AI summary configuration
+            // AI summary & live narration configuration
             Surface(
                 onClick = {
                     ExpressiveHaptics.cardTap(view)
                     onDismiss()
                     onOpenGeminiKey()
                 },
-                shape = RoundedCornerShape(24.dp),
+                shape = RoundedCornerShape(28.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerHigh,
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Row(
-                    modifier = Modifier.padding(18.dp),
+                    modifier = Modifier.padding(16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
@@ -368,13 +424,13 @@ fun SettingsSheet(
                             .background(MaterialTheme.colorScheme.secondaryContainer),
                         contentAlignment = Alignment.Center,
                     ) {
-                        SparkleIcon(modifier = Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSecondaryContainer)
+                        SparkleIcon(modifier = Modifier.size(19.dp), tint = MaterialTheme.colorScheme.onSecondaryContainer)
                     }
                     Column(Modifier.weight(1f)) {
-                        Text("AI summary settings", style = MaterialTheme.typography.titleSmall)
+                        Text("AI summary & live narration", style = MaterialTheme.typography.titleSmall)
                         Text(
-                            if (hasGeminiKey) "Gemini key configured on this device"
-                            else "Add a Gemini API key to enable summaries",
+                            if (hasGeminiKey) "Gemini key active for summaries & Flash TTS"
+                            else "Add a Gemini API key for summaries & live listen",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )

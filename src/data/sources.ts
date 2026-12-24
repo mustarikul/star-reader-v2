@@ -17,6 +17,7 @@ export interface NewsSourceMeta {
   shortName: string;
   baseUrl: string;
   latest: Section;
+  home: Section;
   categories: Category[];
 }
 
@@ -75,9 +76,11 @@ export const DAILY_STAR_SOURCE: NewsSourceMeta = {
   shortName: 'Daily Star',
   baseUrl: 'https://www.thedailystar.net',
   latest: { label: 'Latest', path: '/todays-news', source: 'ds' },
+  home: { label: 'Top News', path: '/top-news', source: 'ds' },
   categories: [
-    cat('ds', 'Top', '/'),
+    cat('ds', 'Top News', '/top-news'),
     cat('ds', 'Latest', '/todays-news'),
+    cat('ds', 'Front Page', '/'),
     cat('ds', 'News', '/news', [
       ['Politics', '/news/politics'],
       ['Governance', '/news/governance'],
@@ -146,9 +149,10 @@ export const TBS_SOURCE: NewsSourceMeta = {
   shortName: 'TBS',
   baseUrl: 'https://www.tbsnews.net',
   latest: { label: 'Latest', path: '/latest', source: 'tbs' },
+  home: { label: 'Latest', path: '/latest', source: 'tbs' },
   categories: [
-    cat('tbs', 'Top', '/'),
     cat('tbs', 'Latest', '/latest'),
+    cat('tbs', 'Top', '/'),
     cat('tbs', 'Economy', '/economy', [
       ['Banking', '/economy/banking'],
       ['Stocks', '/economy/stocks'],

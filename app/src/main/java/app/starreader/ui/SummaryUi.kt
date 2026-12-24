@@ -39,7 +39,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
@@ -126,7 +125,7 @@ fun SummarySheet(
                     Staggered(0) {
                         Text(
                             p.takeaway,
-                            style = MaterialTheme.typography.headlineSmall.emphasized.copy(fontFamily = FontFamily.Serif),
+                            style = MaterialTheme.typography.headlineSmall.emphasized.copy(fontFamily = FrauncesFamily),
                         )
                     }
                     p.bullets.forEachIndexed { i, b ->
@@ -141,7 +140,7 @@ fun SummarySheet(
                                 )
                                 Text(
                                     b,
-                                    style = MaterialTheme.typography.bodyLarge.copy(fontFamily = FontFamily.Serif),
+                                    style = MaterialTheme.typography.bodyLarge.copy(fontFamily = FrauncesFamily),
                                     modifier = Modifier.weight(1f),
                                 )
                             }
@@ -207,7 +206,7 @@ fun GeminiKeyDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(
-                    "Paste a key from Google AI Studio. It stays on this phone and is only used when you ask for a summary.",
+                    "Paste a key from Google AI Studio. It stays on this phone and powers both AI summaries and Gemini 3.8 Flash TTS live narration.",
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 OutlinedTextField(

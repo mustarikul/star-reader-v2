@@ -28,6 +28,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             val override by vm.darkOverride.collectAsStateWithLifecycle()
             val amoled by vm.amoled.collectAsStateWithLifecycle()
+            val useWallpaperColor by vm.useWallpaperColor.collectAsStateWithLifecycle()
             val dark = override ?: isSystemInDarkTheme()
 
             DisposableEffect(dark) {
@@ -38,7 +39,7 @@ class MainActivity : ComponentActivity() {
                 onDispose {}
             }
 
-            StarReaderTheme(darkTheme = dark, amoled = amoled) {
+            StarReaderTheme(darkTheme = dark, amoled = amoled, useWallpaperColor = useWallpaperColor) {
                 AppRoot(vm, dark)
             }
         }

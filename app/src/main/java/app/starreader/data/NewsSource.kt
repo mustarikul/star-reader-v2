@@ -10,6 +10,9 @@ interface NewsSource {
     /** Chronological "latest" page, used for the merged All feed. */
     val latest: Section
 
+    /** Primary section shown when filtering the home feed to this source (and merged into All). */
+    val home: Section get() = top
+
     fun normalizeArticleUrl(raw: String): String?
 
     /** Larger version of a listing thumbnail, if the site offers one. */

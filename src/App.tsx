@@ -319,7 +319,7 @@ export default function App() {
     if (sourceId === 'all') setSection(ALL_SECTION);
     else {
       const src = sourceById(sourceId);
-      if (src) setSection(src.categories[0].root);
+      if (src) setSection(src.home);
     }
   };
 

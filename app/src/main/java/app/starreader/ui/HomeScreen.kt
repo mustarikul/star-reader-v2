@@ -5,8 +5,14 @@ package app.starreader.ui
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -14,7 +20,9 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -22,31 +30,30 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
-import androidx.compose.material3.Icon
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -54,7 +61,6 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshState
@@ -64,6 +70,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -72,25 +79,21 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import app.starreader.data.Article
 import app.starreader.data.Section
 import app.starreader.data.Sources
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
-import kotlin.math.roundToInt
 
 private const val STALE_MS = 15 * 60_000L
 
@@ -125,12 +128,15 @@ fun HomeScreen(
     onLoadMore: () -> Unit,
     onErrorShown: () -> Unit,
 ) {
-    val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val snackbar = remember { SnackbarHostState() }
-    val filterBar = remember { HideOnScrollState() }
     val view = LocalView.current
     val pullState = rememberPullToRefreshState()
     val refreshing by rememberUpdatedState(state.refreshing)
+    val listState = rememberLazyListState()
+
+    val scrolled by remember {
+        derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 18 }
+    }
 
     val now by produceState(System.currentTimeMillis()) {
         while (true) {
@@ -141,8 +147,8 @@ fun HomeScreen(
     val showStale = state.updatedAt > 0L && !state.refreshing && !state.loading &&
         now - state.updatedAt > STALE_MS
 
-    val refreshDone = remember { androidx.compose.runtime.mutableStateOf(false) }
-    val wasRefreshing = remember { androidx.compose.runtime.mutableStateOf(state.refreshing) }
+    val refreshDone = remember { mutableStateOf(false) }
+    val wasRefreshing = remember { mutableStateOf(state.refreshing) }
 
     LaunchedEffect(state.refreshing, state.error) {
         if (wasRefreshing.value && !state.refreshing && state.error == null) {
@@ -153,8 +159,6 @@ fun HomeScreen(
         }
         wasRefreshing.value = state.refreshing
     }
-
-    LaunchedEffect(state.section) { filterBar.reset() }
 
     LaunchedEffect(pullState) {
         snapshotFlow { pullState.distanceFraction >= 1f }.distinctUntilChanged().collect { reached ->
@@ -170,63 +174,93 @@ fun HomeScreen(
         }
     }
 
-    val headerColor = lerp(
-        MaterialTheme.colorScheme.surface,
-        MaterialTheme.colorScheme.surfaceContainer,
-        scroll.state.collapsedFraction.coerceIn(0f, 1f),
+    val headerBg by animateColorAsState(
+        targetValue = if (scrolled) MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.95f)
+        else MaterialTheme.colorScheme.surface,
+        animationSpec = ExpressiveMotion.effectsDefault(),
+        label = "homeHeaderBg",
+    )
+    val titleSize by animateDpAsState(
+        targetValue = if (scrolled) 22.dp else 32.dp,
+        animationSpec = ExpressiveMotion.dpSpatialFast,
+        label = "homeTitleSize",
     )
 
-    val restoreHeader: suspend () -> Unit = {
-        coroutineScope {
-            val spec = ExpressiveMotion.floatSpatial
-            launch { androidx.compose.animation.core.animate(filterBar.hiddenPx, 0f, animationSpec = spec) { v, _ -> filterBar.hiddenPx = v } }
-            launch { androidx.compose.animation.core.animate(scroll.state.heightOffset, 0f, animationSpec = spec) { v, _ -> scroll.state.heightOffset = v } }
-            launch { androidx.compose.animation.core.animate(scroll.state.contentOffset, 0f, animationSpec = spec) { v, _ -> scroll.state.contentOffset = v } }
-        }
-    }
-
     Scaffold(
-        modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
-        topBar = {
-            LargeTopAppBar(
-                title = {
-                    Text(
-                        "Star Reader",
-                        style = MaterialTheme.typography.displaySmall,
-                    )
-                },
-                actions = {
-                    IconButton(
-                        onClick = {
-                            ExpressiveHaptics.toggle(view, !isDark)
-                            onToggleTheme()
-                        },
-                    ) {
-                        ThemeToggleIcon(isDark)
-                    }
-                },
-                scrollBehavior = scroll,
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
-                ),
-            )
-        },
+        containerColor = MaterialTheme.colorScheme.surface,
         snackbarHost = { SnackbarHost(snackbar, modifier = Modifier.padding(bottom = 86.dp)) },
     ) { padding ->
-        Column(Modifier.padding(padding).fillMaxSize().nestedScroll(filterBar.connection)) {
-            Box(
-                Modifier
+        Column(Modifier.padding(bottom = padding.calculateBottomPadding()).fillMaxSize()) {
+            // Compact custom collapsing top header matching preview (Refresh + Moon/Sun + frosted divider)
+            Column(
+                modifier = Modifier
                     .fillMaxWidth()
-                    .background(headerColor)
-                    .clipToBounds()
-                    .layout { measurable, constraints ->
-                        val p = measurable.measure(constraints)
-                        filterBar.heightPx = p.height.toFloat()
-                        val hidden = filterBar.hiddenPx.roundToInt().coerceIn(0, p.height)
-                        layout(p.width, p.height - hidden) { p.placeRelative(0, -hidden) }
-                    },
+                    .background(headerBg)
+                    .statusBarsPadding(),
             ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 16.dp, end = 10.dp, top = 10.dp, bottom = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(
+                        "Star Reader",
+                        style = MaterialTheme.typography.headlineLarge.copy(
+                            fontSize = titleSize.value.sp,
+                            lineHeight = (titleSize.value + 4f).sp,
+                        ),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
+                        val spinInfinite = rememberInfiniteTransition(label = "refreshSpin")
+                        val spinAngle by spinInfinite.animateFloat(
+                            initialValue = 0f,
+                            targetValue = 360f,
+                            animationSpec = infiniteRepeatable(tween(850, easing = LinearEasing), RepeatMode.Restart),
+                            label = "spinDeg",
+                        )
+                        val refreshShape = if (state.refreshing) RoundedCornerShape(16.dp) else CircleShape
+                        IconButton(
+                            onClick = {
+                                ExpressiveHaptics.confirm(view)
+                                refreshDone.value = false
+                                onRefresh()
+                            },
+                            modifier = Modifier
+                                .size(44.dp)
+                                .clip(refreshShape)
+                                .background(
+                                    if (state.refreshing) MaterialTheme.colorScheme.primaryContainer
+                                    else Color.Transparent,
+                                ),
+                        ) {
+                            RefreshIcon(
+                                modifier = Modifier
+                                    .size(19.dp)
+                                    .graphicsLayer { rotationZ = if (state.refreshing) spinAngle else 0f },
+                                tint = if (state.refreshing) MaterialTheme.colorScheme.onPrimaryContainer
+                                else MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        IconButton(
+                            onClick = {
+                                ExpressiveHaptics.toggle(view, !isDark)
+                                onToggleTheme()
+                            },
+                            modifier = Modifier.size(44.dp).clip(CircleShape),
+                        ) {
+                            ThemeToggleIcon(
+                                isDark = isDark,
+                                modifier = Modifier.size(19.dp),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+
                 Filters(
                     state = state,
                     showStale = showStale,
@@ -246,6 +280,13 @@ fun HomeScreen(
                         onRefresh()
                     },
                 )
+
+                if (scrolled) {
+                    HorizontalDivider(
+                        thickness = 1.dp,
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.72f),
+                    )
+                }
             }
 
             PullToRefreshBox(
@@ -262,7 +303,19 @@ fun HomeScreen(
                     state.articles.isEmpty() && state.loading -> Box(
                         Modifier.fillMaxSize(),
                         contentAlignment = Alignment.Center,
-                    ) { ContainedLoadingIndicator() }
+                    ) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            ContainedLoadingIndicator(modifier = Modifier.size(56.dp))
+                            Text(
+                                "Fetching live stories…",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
 
                     state.articles.isEmpty() -> EmptyState(
                         message = state.error ?: "Nothing here yet.",
@@ -272,6 +325,7 @@ fun HomeScreen(
                     else -> key(state.section) {
                         StoryList(
                             state = state,
+                            listState = listState,
                             savedUrls = savedUrls,
                             onOpen = {
                                 ExpressiveHaptics.cardTap(view)
@@ -283,7 +337,6 @@ fun HomeScreen(
                                 onToggleBookmark(it)
                             },
                             onLoadMore = onLoadMore,
-                            restoreHeader = restoreHeader,
                         )
                     }
                 }
@@ -338,9 +391,10 @@ private fun Filters(
 ) {
     val sourceId = state.section.source
     val source = Sources.byId(sourceId)
+    val isCustomDesk = source != null && state.section.path != source.home.path
 
     Column {
-        // Connected M3 Expressive Segmented Source Selector: All / Daily Star / TBS
+        // Connected Segmented Source Selector (All / Daily Star / TBS)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -363,13 +417,18 @@ private fun Filters(
                     animationSpec = ExpressiveMotion.effectsDefault(),
                     label = "srcFg",
                 )
+                val corner by animateDpAsState(
+                    targetValue = if (selected) 24.dp else 14.dp,
+                    animationSpec = ExpressiveMotion.dpSpatialFast,
+                    label = "srcCorner",
+                )
                 Box(
                     modifier = Modifier
                         .weight(1f)
-                        .clip(CircleShape)
+                        .clip(RoundedCornerShape(corner))
                         .background(bg)
                         .clickable { onSelectSource(id) }
-                        .padding(vertical = 10.dp),
+                        .padding(vertical = 8.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(label, style = MaterialTheme.typography.labelLarge, color = fg, maxLines = 1)
@@ -377,27 +436,27 @@ private fun Filters(
             }
         }
 
-        // Quiet desk indicator only when viewing a section chosen from Discover
-        if (source != null && state.section.path != "/") {
+        // Quiet desk indicator only when viewing a sub-desk navigated from Discover
+        if (isCustomDesk && source != null) {
             Row(
-                modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, top = 2.dp, bottom = 4.dp),
+                modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, top = 2.dp, bottom = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 Text(
                     "${source.shortName} · ${state.section.label}",
-                    style = MaterialTheme.typography.labelMedium,
+                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )
                 TextButton(
-                    onClick = { onSelect(source.categories.first().root) },
+                    onClick = { onSelect(source.home) },
                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
-                    modifier = Modifier.height(30.dp),
+                    modifier = Modifier.height(28.dp),
                 ) {
-                    Text("Clear", style = MaterialTheme.typography.labelLarge)
+                    Text("Clear", style = MaterialTheme.typography.labelMedium)
                 }
             }
         }
@@ -421,7 +480,7 @@ private fun Filters(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text("Update $updateBannerTag available", style = MaterialTheme.typography.labelLarge)
-                        Text("Install", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                        Text("View", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                     }
                 }
             }
@@ -440,7 +499,7 @@ private fun Filters(
 @Composable
 private fun StaleBanner(updatedAgo: String, onReload: () -> Unit) {
     Surface(
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(22.dp),
         color = MaterialTheme.colorScheme.tertiaryContainer,
         contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
         modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
@@ -449,16 +508,17 @@ private fun StaleBanner(updatedAgo: String, onReload: () -> Unit) {
             Modifier.padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("Updated $updatedAgo", style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
+            Text("Updated $updatedAgo", style = MaterialTheme.typography.labelMedium, modifier = Modifier.weight(1f))
             Button(
                 onClick = onReload,
-                contentPadding = PaddingValues(horizontal = 18.dp),
+                shape = CircleShape,
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = MaterialTheme.colorScheme.tertiary,
                     contentColor = MaterialTheme.colorScheme.onTertiary,
                 ),
-                modifier = Modifier.height(34.dp),
-            ) { Text("Reload") }
+                modifier = Modifier.height(30.dp),
+            ) { Text("Reload", style = MaterialTheme.typography.labelMedium) }
         }
     }
 }
@@ -469,32 +529,31 @@ private fun Modifier.popIn(key: String, index: Int, seen: MutableSet<String>): M
     val progress = remember(key) { Animatable(if (first) 0f else 1f) }
     LaunchedEffect(key) {
         if (first) {
-            delay((index % 7) * 40L)
+            delay((index % 6) * 34L)
             progress.animateTo(1f, ExpressiveMotion.spatialDefault())
         }
     }
     return this.graphicsLayer {
         val p = progress.value
         alpha = p.coerceIn(0f, 1f)
-        val s = 0.90f + 0.10f * p
+        val s = 0.92f + 0.08f * p
         scaleX = s
         scaleY = s
-        translationY = (1f - p) * 42.dp.toPx()
+        translationY = (1f - p) * 22.dp.toPx()
     }
 }
 
 @Composable
 private fun StoryList(
     state: HomeUiState,
+    listState: androidx.compose.foundation.lazy.LazyListState,
     savedUrls: Set<String>,
     onOpen: (Article) -> Unit,
     onToggleBookmark: (Article) -> Unit,
     onLoadMore: () -> Unit,
-    restoreHeader: suspend () -> Unit,
 ) {
     val articles = state.articles
     val showSource = state.section.source == Sources.ALL.source
-    val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
     val seen = remember { HashSet<String>() }
 
@@ -509,7 +568,6 @@ private fun StoryList(
 
     val showToTop by remember { derivedStateOf { listState.firstVisibleItemIndex >= 5 } }
 
-    // Group non-feature stories into connected expressive clusters
     val lead = articles.firstOrNull()
     val rest = if (articles.size > 1) articles.drop(1) else emptyList()
 
@@ -517,7 +575,7 @@ private fun StoryList(
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 120.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 112.dp),
             verticalArrangement = Arrangement.spacedBy(3.dp),
         ) {
             if (lead != null) {
@@ -562,17 +620,28 @@ private fun StoryList(
 
             item(key = "footer") {
                 Box(
-                    Modifier.fillMaxWidth().padding(vertical = 18.dp),
+                    Modifier.fillMaxWidth().padding(vertical = 20.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     when {
-                        state.loadingMore -> ContainedLoadingIndicator()
+                        state.loadingMore -> ContainedLoadingIndicator(Modifier.size(44.dp))
                         state.endReached -> Text(
                             "You\u2019re all caught up",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        else -> TextButton(onClick = onLoadMore) { Text("Show more stories") }
+                        else -> Surface(
+                            onClick = onLoadMore,
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.secondaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                        ) {
+                            Text(
+                                "Show more stories",
+                                style = MaterialTheme.typography.labelLarge,
+                                modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp),
+                            )
+                        }
                     }
                 }
             }
@@ -581,31 +650,26 @@ private fun StoryList(
         val fabInteraction = remember { MutableInteractionSource() }
         val fabPressed by fabInteraction.collectIsPressedAsState()
         val fabCorner by animateDpAsState(
-            targetValue = if (fabPressed) 28.dp else 18.dp,
+            targetValue = if (fabPressed) 30.dp else 20.dp,
             animationSpec = ExpressiveMotion.dpSpatialFast,
             label = "fabCorner",
         )
         AnimatedVisibility(
             visible = showToTop,
-            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 96.dp),
+            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 82.dp),
             enter = scaleIn(ExpressiveMotion.bouncy()) +
                 slideInVertically(ExpressiveMotion.spatialDefault()) { it / 2 } + fadeIn(),
             exit = scaleOut() + fadeOut(),
         ) {
             FloatingActionButton(
-                onClick = {
-                    scope.launch {
-                        launch { restoreHeader() }
-                        listState.animateScrollToItem(0)
-                    }
-                },
-                modifier = Modifier.size(58.dp),
+                onClick = { scope.launch { listState.animateScrollToItem(0) } },
+                modifier = Modifier.size(56.dp),
                 shape = RoundedCornerShape(fabCorner),
                 containerColor = MaterialTheme.colorScheme.primaryContainer,
                 contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                 interactionSource = fabInteraction,
             ) {
-                Icon(Icons.Default.KeyboardArrowUp, contentDescription = "Back to top", modifier = Modifier.size(28.dp))
+                ArrowUpIcon(modifier = Modifier.size(22.dp))
             }
         }
     }
@@ -623,9 +687,9 @@ private fun FeatureSpotlightCard(
 ) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
-    val scale by animateFloatAsState(if (pressed) 0.975f else 1f, ExpressiveMotion.floatSpatial, label = "fScale")
+    val scale by animateFloatAsState(if (pressed) 0.97f else 1f, ExpressiveMotion.floatSpatial, label = "fScale")
     val corner by animateDpAsState(
-        targetValue = if (pressed) 42.dp else (if (lead) 34.dp else 28.dp),
+        targetValue = if (pressed) (if (lead) 44.dp else 38.dp) else (if (lead) 34.dp else 30.dp),
         animationSpec = ExpressiveMotion.dpSpatialFast,
         label = "fCorner",
     )
@@ -643,63 +707,72 @@ private fun FeatureSpotlightCard(
                     url = article.imageUrl,
                     source = article.source,
                     hq = true,
-                    modifier = Modifier.fillMaxWidth().aspectRatio(if (lead) 4f / 4.1f else 16f / 10f),
+                    modifier = Modifier.fillMaxWidth().aspectRatio(if (lead) 4f / 4.05f else 16f / 10f),
                 )
                 Box(
                     Modifier.matchParentSize().background(
-                        Brush.verticalGradient(0.32f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.86f)),
+                        Brush.verticalGradient(0.30f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.88f)),
                     ),
                 )
+                val bmShape = if (saved) RoundedCornerShape(16.dp) else CircleShape
                 IconButton(
                     onClick = onToggleBookmark,
                     modifier = Modifier
                         .align(Alignment.TopEnd)
-                        .padding(12.dp)
-                        .size(48.dp)
-                        .clip(if (saved) RoundedCornerShape(16.dp) else CircleShape)
-                        .background(Color.Black.copy(alpha = 0.46f)),
+                        .padding(if (lead) 14.dp else 12.dp)
+                        .size(44.dp)
+                        .clip(bmShape)
+                        .background(if (saved) MaterialTheme.colorScheme.primary else Color.Black.copy(alpha = 0.45f))
+                        .then(
+                            if (saved) Modifier.border(BorderStroke(1.5.dp, Color.White.copy(alpha = 0.65f)), bmShape)
+                            else Modifier,
+                        ),
                 ) {
-                    AnimatedBookmarkIcon(filled = saved, tint = Color.White, modifier = Modifier.size(21.dp))
+                    AnimatedBookmarkIcon(filled = saved, tint = Color.White, modifier = Modifier.size(19.dp))
                 }
                 Column(
-                    Modifier.align(Alignment.BottomStart).padding(20.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    Modifier.align(Alignment.BottomStart).padding(if (lead) 20.dp else 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(if (lead) 6.dp else 4.dp),
                 ) {
                     Text(
                         article.tag(showSource),
-                        style = MaterialTheme.typography.labelMedium,
+                        style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
                         color = Color.White.copy(alpha = 0.88f),
                     )
                     Text(
                         article.title,
-                        style = if (lead) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.titleLarge,
+                        style = if (lead) MaterialTheme.typography.headlineMedium
+                        else MaterialTheme.typography.titleLarge.copy(fontSize = 20.sp, lineHeight = 24.sp),
                         color = Color.White,
-                        maxLines = 4,
+                        maxLines = if (lead) 4 else 3,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
         } else {
-            Row(
-                Modifier.padding(22.dp),
-                verticalAlignment = Alignment.Top,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            Column(
+                Modifier.padding(24.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
                     Text(
                         article.tag(showSource),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.primary,
+                        style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
+                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f),
                     )
-                    Text(
-                        article.title,
-                        style = MaterialTheme.typography.headlineSmall,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                    )
+                    IconButton(onClick = onToggleBookmark, modifier = Modifier.size(44.dp)) {
+                        AnimatedBookmarkIcon(filled = saved, tint = MaterialTheme.colorScheme.onPrimaryContainer)
+                    }
                 }
-                IconButton(onClick = onToggleBookmark) {
-                    BookmarkIcon(filled = saved, tint = MaterialTheme.colorScheme.onPrimaryContainer)
-                }
+                Text(
+                    article.title,
+                    style = MaterialTheme.typography.headlineMedium.copy(fontSize = 23.sp, lineHeight = 27.sp),
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                )
             }
         }
     }
@@ -717,7 +790,7 @@ private fun GroupedStoryRow(
 ) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
-    val scale by animateFloatAsState(if (pressed) 0.985f else 1f, ExpressiveMotion.floatSpatial, label = "rScale")
+    val scale by animateFloatAsState(if (pressed) 0.98f else 1f, ExpressiveMotion.floatSpatial, label = "rScale")
 
     Card(
         onClick = onClick,
@@ -727,11 +800,16 @@ private fun GroupedStoryRow(
         modifier = modifier.fillMaxWidth().graphicsLayer { scaleX = scale; scaleY = scale },
     ) {
         Row(
-            Modifier.padding(start = 16.dp, end = 10.dp, top = 12.dp, bottom = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
+            Modifier
+                .fillMaxWidth()
+                .height(IntrinsicSize.Min)
+                .padding(start = 16.dp, end = 10.dp, top = 12.dp, bottom = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(
+                Modifier.weight(1f).fillMaxHeight().padding(vertical = 2.dp),
+                verticalArrangement = Arrangement.Top,
+            ) {
                 Text(
                     article.tag(showSource),
                     style = MaterialTheme.typography.labelMedium,
@@ -742,30 +820,34 @@ private fun GroupedStoryRow(
                 Text(
                     article.title,
                     style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 4,
                     overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = 4.dp),
                 )
             }
             Column(
+                modifier = Modifier.fillMaxHeight(),
                 horizontalAlignment = Alignment.End,
-                verticalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.SpaceBetween,
             ) {
                 if (article.imageUrl != null) {
                     NewsImage(
                         url = article.imageUrl,
                         source = article.source,
                         hq = false,
-                        modifier = Modifier.size(84.dp).clip(RoundedCornerShape(18.dp)),
+                        modifier = Modifier.size(82.dp).clip(RoundedCornerShape(20.dp)),
                     )
                 }
                 val bmCorner by animateDpAsState(
-                    targetValue = if (saved) 14.dp else 24.dp,
+                    targetValue = if (saved) 14.dp else 22.dp,
                     animationSpec = ExpressiveMotion.dpSpatialFast,
                     label = "bmCorner",
                 )
                 Box(
                     modifier = Modifier
-                        .size(48.dp)
+                        .padding(top = 6.dp)
+                        .size(44.dp)
                         .clip(RoundedCornerShape(bmCorner))
                         .background(
                             if (saved) MaterialTheme.colorScheme.primaryContainer
@@ -776,7 +858,7 @@ private fun GroupedStoryRow(
                 ) {
                     AnimatedBookmarkIcon(
                         filled = saved,
-                        modifier = Modifier.size(20.dp),
+                        modifier = Modifier.size(19.dp),
                         tint = if (saved) MaterialTheme.colorScheme.primary
                         else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.78f),
                     )
@@ -794,21 +876,19 @@ private fun EmptyState(message: String, onRetry: () -> Unit) {
         verticalArrangement = Arrangement.Center,
     ) {
         Box(
-            Modifier.size(104.dp).clip(RoundedCornerShape(36.dp)).background(MaterialTheme.colorScheme.primaryContainer),
+            Modifier.size(96.dp).clip(RoundedCornerShape(34.dp)).background(MaterialTheme.colorScheme.primaryContainer),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(
-                Icons.Default.Refresh,
-                contentDescription = null,
+            RefreshIcon(
                 tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                modifier = Modifier.size(40.dp),
+                modifier = Modifier.size(36.dp),
             )
         }
         Text(
             message,
-            style = MaterialTheme.typography.titleMedium,
+            style = MaterialTheme.typography.bodyMedium,
             textAlign = TextAlign.Center,
-            modifier = Modifier.padding(top = 24.dp, bottom = 16.dp),
+            modifier = Modifier.padding(top = 20.dp, bottom = 16.dp),
         )
         Button(onClick = onRetry, shape = CircleShape) { Text("Try again") }
     }

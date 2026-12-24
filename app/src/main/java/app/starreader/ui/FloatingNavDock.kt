@@ -2,6 +2,7 @@ package app.starreader.ui
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -12,7 +13,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -22,10 +22,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 
-/** Material 3 Expressive floating navigation toolbar pill at the bottom of the screen. */
+/** Floating frosted navigation dock matching preview geometry, border hairline, and icon weights. */
 @Composable
 fun FloatingNavDock(
     activeTab: MainTab,
@@ -41,9 +42,10 @@ fun FloatingNavDock(
             .navigationBarsPadding()
             .padding(bottom = 14.dp),
         shape = CircleShape,
-        color = MaterialTheme.colorScheme.surfaceContainerHighest,
-        shadowElevation = 10.dp,
-        tonalElevation = 6.dp,
+        color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.95f),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.42f)),
+        shadowElevation = 14.dp,
+        tonalElevation = 4.dp,
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
@@ -80,7 +82,7 @@ fun FloatingNavDock(
 
             Box(
                 modifier = Modifier
-                    .size(48.dp)
+                    .size(44.dp)
                     .clip(CircleShape)
                     .clickable {
                         ExpressiveHaptics.cardTap(view)
@@ -93,8 +95,8 @@ fun FloatingNavDock(
                     Box(
                         Modifier
                             .align(Alignment.TopEnd)
-                            .padding(top = 10.dp, end = 10.dp)
-                            .size(9.dp)
+                            .padding(top = 9.dp, end = 9.dp)
+                            .size(8.dp)
                             .clip(CircleShape)
                             .background(MaterialTheme.colorScheme.primary),
                     )
@@ -110,10 +112,10 @@ private fun DockItem(
     selected: Boolean,
     badgeDot: Boolean = false,
     onClick: () -> Unit,
-    icon: @Composable (tint: androidx.compose.ui.graphics.Color) -> Unit,
+    icon: @Composable (tint: Color) -> Unit,
 ) {
     val bg by animateColorAsState(
-        targetValue = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHighest,
+        targetValue = if (selected) MaterialTheme.colorScheme.primary else Color.Transparent,
         animationSpec = ExpressiveMotion.effectsDefault(),
         label = "dockBg",
     )
@@ -123,7 +125,7 @@ private fun DockItem(
         label = "dockFg",
     )
     val horizPad by animateDpAsState(
-        targetValue = if (selected) 18.dp else 13.dp,
+        targetValue = if (selected) 16.dp else 12.dp,
         animationSpec = ExpressiveMotion.dpSpatialFast,
         label = "dockPad",
     )
@@ -131,15 +133,15 @@ private fun DockItem(
 
     Box(
         modifier = Modifier
-            .clip(RoundedCornerShape(24.dp))
+            .clip(CircleShape)
             .background(bg)
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
-            .padding(horizontal = horizPad, vertical = 12.dp)
+            .padding(horizontal = horizPad, vertical = 10.dp)
             .bounceOnSelect(selected),
         contentAlignment = Alignment.Center,
     ) {
         Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(7.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box {

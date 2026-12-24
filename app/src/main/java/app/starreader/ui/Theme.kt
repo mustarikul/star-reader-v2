@@ -14,12 +14,33 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.starreader.R
 
-// Editorial Crimson palette tuned for Material 3 Expressive tonal contrast.
+// Bundled fonts matching the design preview verbatim.
+val BricolageFamily: FontFamily = FontFamily(
+    Font(R.font.bricolage_regular, FontWeight.Normal),
+    Font(R.font.bricolage_medium, FontWeight.Medium),
+    Font(R.font.bricolage_semibold, FontWeight.SemiBold),
+    Font(R.font.bricolage_bold, FontWeight.Bold),
+    Font(R.font.bricolage_extrabold, FontWeight.ExtraBold),
+)
+
+val FrauncesFamily: FontFamily = FontFamily(
+    Font(R.font.fraunces_regular, FontWeight.Normal),
+    Font(R.font.fraunces_medium, FontWeight.Medium),
+    Font(R.font.fraunces_medium_italic, FontWeight.Medium, FontStyle.Italic),
+    Font(R.font.fraunces_semibold, FontWeight.SemiBold),
+    Font(R.font.fraunces_bold, FontWeight.Bold),
+    Font(R.font.fraunces_extrabold, FontWeight.ExtraBold),
+)
+
+// Default Editorial Crimson palette matching src/index.css token-for-token.
 private val LightColors = lightColorScheme(
     primary = Color(0xFF9E1B32),
     onPrimary = Color.White,
@@ -40,12 +61,13 @@ private val LightColors = lightColorScheme(
     surfaceVariant = Color(0xFFF4DDDD),
     onSurfaceVariant = Color(0xFF544343),
     outline = Color(0xFF867373),
-    outlineVariant = Color(0xFFD8C1C1),
+    outlineVariant = Color(0xFFE5CECE),
     surfaceContainerLowest = Color.White,
     surfaceContainerLow = Color(0xFFFFF0EF),
     surfaceContainer = Color(0xFFFCEAEA),
     surfaceContainerHigh = Color(0xFFF6E3E3),
     surfaceContainerHighest = Color(0xFFF0DCDC),
+    error = Color(0xFFBA1A1A),
 )
 
 private val DarkColors = darkColorScheme(
@@ -61,127 +83,127 @@ private val DarkColors = darkColorScheme(
     onTertiary = Color(0xFF432C00),
     tertiaryContainer = Color(0xFF5F4109),
     onTertiaryContainer = Color(0xFFFFDDB0),
-    background = Color(0xFF191111),
+    background = Color(0xFF171010),
     onBackground = Color(0xFFF2DEDD),
-    surface = Color(0xFF191111),
+    surface = Color(0xFF171010),
     onSurface = Color(0xFFF2DEDD),
     surfaceVariant = Color(0xFF544343),
     onSurfaceVariant = Color(0xFFD8C1C1),
     outline = Color(0xFFA08C8C),
-    outlineVariant = Color(0xFF544343),
-    surfaceContainerLowest = Color(0xFF130B0B),
-    surfaceContainerLow = Color(0xFF221919),
-    surfaceContainer = Color(0xFF261D1D),
-    surfaceContainerHigh = Color(0xFF312727),
-    surfaceContainerHighest = Color(0xFF3C3232),
+    outlineVariant = Color(0xFF413232),
+    surfaceContainerLowest = Color(0xFF110A0A),
+    surfaceContainerLow = Color(0xFF201717),
+    surfaceContainer = Color(0xFF251C1C),
+    surfaceContainerHigh = Color(0xFF302626),
+    surfaceContainerHighest = Color(0xFF3B3131),
+    error = Color(0xFFFFB4AB),
 )
 
-// Expressive editorial typography scale: high-contrast serif display & headlines with tight tracking.
+// Expressive editorial typography scale using bundled Fraunces + Bricolage Grotesque.
 private val StarTypography = Typography(
     displaySmall = TextStyle(
-        fontFamily = FontFamily.Serif,
-        fontWeight = FontWeight.Black,
-        fontSize = 38.sp,
-        lineHeight = 41.sp,
-        letterSpacing = (-1.1).sp,
+        fontFamily = FrauncesFamily,
+        fontWeight = FontWeight.ExtraBold,
+        fontSize = 36.sp,
+        lineHeight = 38.sp,
+        letterSpacing = (-1.0).sp,
     ),
     headlineLarge = TextStyle(
-        fontFamily = FontFamily.Serif,
+        fontFamily = FrauncesFamily,
         fontWeight = FontWeight.ExtraBold,
-        fontSize = 31.sp,
+        fontSize = 32.sp,
         lineHeight = 35.sp,
-        letterSpacing = (-0.7).sp,
+        letterSpacing = (-0.9).sp,
     ),
     headlineMedium = TextStyle(
-        fontFamily = FontFamily.Serif,
-        fontWeight = FontWeight.ExtraBold,
+        fontFamily = FrauncesFamily,
+        fontWeight = FontWeight.Bold,
         fontSize = 25.sp,
-        lineHeight = 29.sp,
-        letterSpacing = (-0.45).sp,
+        lineHeight = 28.5.sp,
+        letterSpacing = (-0.65).sp,
     ),
     headlineSmall = TextStyle(
-        fontFamily = FontFamily.Serif,
+        fontFamily = FrauncesFamily,
         fontWeight = FontWeight.Bold,
-        fontSize = 21.5.sp,
-        lineHeight = 26.sp,
-        letterSpacing = (-0.3).sp,
+        fontSize = 22.sp,
+        lineHeight = 26.5.sp,
+        letterSpacing = (-0.4).sp,
     ),
     titleLarge = TextStyle(
-        fontFamily = FontFamily.Serif,
+        fontFamily = FrauncesFamily,
         fontWeight = FontWeight.Bold,
-        fontSize = 19.5.sp,
+        fontSize = 20.sp,
         lineHeight = 24.sp,
-        letterSpacing = (-0.2).sp,
+        letterSpacing = (-0.3).sp,
     ),
     titleMedium = TextStyle(
-        fontFamily = FontFamily.Serif,
+        fontFamily = FrauncesFamily,
         fontWeight = FontWeight.SemiBold,
-        fontSize = 16.5.sp,
-        lineHeight = 21.5.sp,
-        letterSpacing = (-0.1).sp,
+        fontSize = 15.5.sp,
+        lineHeight = 20.2.sp,
+        letterSpacing = (-0.15).sp,
     ),
     titleSmall = TextStyle(
-        fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 14.sp,
-        lineHeight = 20.sp,
+        fontFamily = BricolageFamily,
+        fontWeight = FontWeight.Bold,
+        fontSize = 13.5.sp,
+        lineHeight = 18.sp,
     ),
     bodyLarge = TextStyle(
-        fontFamily = FontFamily.SansSerif,
+        fontFamily = BricolageFamily,
         fontWeight = FontWeight.Normal,
-        fontSize = 16.sp,
-        lineHeight = 24.sp,
+        fontSize = 15.5.sp,
+        lineHeight = 23.sp,
     ),
     bodyMedium = TextStyle(
-        fontFamily = FontFamily.SansSerif,
+        fontFamily = BricolageFamily,
         fontWeight = FontWeight.Normal,
         fontSize = 14.sp,
         lineHeight = 20.sp,
     ),
     bodySmall = TextStyle(
-        fontFamily = FontFamily.SansSerif,
+        fontFamily = BricolageFamily,
         fontWeight = FontWeight.Normal,
         fontSize = 12.sp,
-        lineHeight = 16.sp,
+        lineHeight = 16.5.sp,
     ),
     labelLarge = TextStyle(
-        fontFamily = FontFamily.SansSerif,
+        fontFamily = BricolageFamily,
         fontWeight = FontWeight.Bold,
-        fontSize = 13.5.sp,
-        lineHeight = 18.sp,
+        fontSize = 13.sp,
+        lineHeight = 17.sp,
         fontFeatureSettings = "tnum",
     ),
     labelMedium = TextStyle(
-        fontFamily = FontFamily.SansSerif,
+        fontFamily = BricolageFamily,
         fontWeight = FontWeight.Bold,
-        fontSize = 11.5.sp,
-        lineHeight = 16.sp,
-        letterSpacing = 0.2.sp,
+        fontSize = 11.sp,
+        lineHeight = 15.sp,
+        letterSpacing = 0.1.sp,
         fontFeatureSettings = "tnum",
     ),
     labelSmall = TextStyle(
-        fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.Bold,
+        fontFamily = BricolageFamily,
+        fontWeight = FontWeight.SemiBold,
         fontSize = 10.5.sp,
         lineHeight = 14.sp,
-        letterSpacing = 0.35.sp,
+        letterSpacing = 0.15.sp,
         fontFeatureSettings = "tnum",
     ),
 )
 
-// Expressive shape hierarchy: larger generous curves balanced by tight inner grouping corners.
 private val AppShapes = Shapes(
-    extraSmall = RoundedCornerShape(8.dp),
+    extraSmall = RoundedCornerShape(10.dp),
     small = RoundedCornerShape(14.dp),
-    medium = RoundedCornerShape(22.dp),
+    medium = RoundedCornerShape(20.dp),
     large = RoundedCornerShape(28.dp),
     extraLarge = RoundedCornerShape(36.dp),
 )
 
-/** M3 Expressive connected-list geometry: outer corners large (26.dp), inner corners tight (8.dp). */
+/** Connected-list geometry matching preview: outer corners 28.dp, inner corners 10.dp. */
 fun groupedCardShape(index: Int, count: Int): RoundedCornerShape {
-    val outer = 26.dp
-    val inner = 8.dp
+    val outer = 28.dp
+    val inner = 10.dp
     return when {
         count <= 1 -> RoundedCornerShape(outer)
         index == 0 -> RoundedCornerShape(topStart = outer, topEnd = outer, bottomStart = inner, bottomEnd = inner)
@@ -194,11 +216,12 @@ fun groupedCardShape(index: Int, count: Int): RoundedCornerShape {
 fun StarReaderTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     amoled: Boolean = false,
+    useWallpaperColor: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     val context = LocalContext.current
     val base = when {
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
+        useWallpaperColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
             if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
         darkTheme -> DarkColors
         else -> LightColors
@@ -208,10 +231,10 @@ fun StarReaderTheme(
             background = Color.Black,
             surface = Color.Black,
             surfaceContainerLowest = Color.Black,
-            surfaceContainerLow = Color(0xFF0E0B0B),
-            surfaceContainer = Color(0xFF161111),
-            surfaceContainerHigh = Color(0xFF1F1919),
-            surfaceContainerHighest = Color(0xFF282121),
+            surfaceContainerLow = Color(0xFF0C0909),
+            surfaceContainer = Color(0xFF141010),
+            surfaceContainerHigh = Color(0xFF1D1717),
+            surfaceContainerHighest = Color(0xFF272020),
         )
     } else {
         base

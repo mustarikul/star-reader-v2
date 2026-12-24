@@ -21,10 +21,11 @@ object TbsSource : NewsSource {
     override val name = "The Business Standard"
     override val shortName = "TBS"
     override val latest = Section("Latest", "/latest", "tbs")
+    override val home = latest
 
     override val categories: List<Category> = listOf(
-        cat("tbs", "Top", "/"),
         Category("Latest", latest),
+        cat("tbs", "Top", "/"),
         cat(
             "tbs", "Economy", "/economy",
             "Banking" to "/economy/banking",
