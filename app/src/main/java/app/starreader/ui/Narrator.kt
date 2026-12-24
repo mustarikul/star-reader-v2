@@ -15,7 +15,9 @@ import android.speech.tts.UtteranceProgressListener
 import android.speech.tts.Voice
 import app.starreader.data.ArticleDetail
 import app.starreader.data.GeminiTts
+import java.io.ByteArrayOutputStream
 import java.net.HttpURLConnection
+import java.util.LinkedHashMap
 import java.util.Locale
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicInteger
@@ -39,13 +41,24 @@ data class NarrationState(
 )
 
 /**
- * Dual-engine news narrator:
- * - Primary: Gemini 3.8 Flash TTS streaming (streamGenerateContent) using the saved summary API key,
- *   reading in a calm, neutral news broadcast tone with official prebuilt voices.
- * - Fallback: On-device Android TextToSpeech if no Gemini API key is configured or streaming fails.
+ * News narrator:
+ * - When a Gemini API key is configured, streams strictly from `gemini-3.8-flash-lite-tts`
+ *   using batched multi-paragraph requests and in-memory PCM caching to avoid rate limits.
+ *   Does not fall back to another model or to on-device speech when Gemini is configured.
+ * - When no Gemini API key is configured, uses on-device Android TextToSpeech.
  */
 class Narrator(context: Context, private val prefs: SharedPreferences) {
+    private companion object {
+        const val MAX_BATCH_CHARS = 2_000
+        const val MAX_CACHE_BYTES = 18 * 1024 * 1024
+        const val BYTES_PER_CHAR_ESTIMATE = 3_200L
+        const val REQUEST_DEBOUNCE_MS = 160L
+    }
+
     private data class Item(val text: String, val block: Int, val pauseMs: Long)
+    private data class BatchSegment(val itemIndex: Int, val block: Int, val startChar: Int, val endChar: Int)
+    private data class Batch(val index: Int, val text: String, val segments: List<BatchSegment>)
+    private data class CachedBatch(val pcm: ByteArray, val sampleRate: Int)
 
     private val app = context.applicationContext
     private val main = Handler(Looper.getMainLooper())
@@ -73,6 +86,10 @@ class Narrator(context: Context, private val prefs: SharedPreferences) {
     @Volatile private var pausedForGemini = false
 
     private var items: List<Item> = emptyList()
+    private var batches: List<Batch> = emptyList()
+    private val cacheLock = Any()
+    private var cachedBytes = 0
+    private val pcmCache = LinkedHashMap<String, CachedBatch>(24, 0.75f, true)
     private var loadedUrl: String? = null
     private var focus: AudioFocusRequest? = null
 
@@ -228,7 +245,53 @@ class Narrator(context: Context, private val prefs: SharedPreferences) {
             }
         }
         items = out
+        batches = buildBatches(out)
         refreshEngineBadge()
+    }
+
+    private fun buildBatches(all: List<Item>): List<Batch> {
+        if (all.isEmpty()) return emptyList()
+        val result = ArrayList<Batch>()
+        var currentText = StringBuilder()
+        var currentSegs = ArrayList<BatchSegment>()
+
+        fun flush() {
+            if (currentSegs.isEmpty()) return
+            result += Batch(result.size, currentText.toString(), currentSegs)
+            currentText = StringBuilder()
+            currentSegs = ArrayList()
+        }
+
+        all.forEachIndexed { idx, item ->
+            val sep = if (currentText.isNotEmpty()) 2 else 0
+            if (currentSegs.isNotEmpty() && currentText.length + sep + item.text.length > MAX_BATCH_CHARS) {
+                flush()
+            }
+            if (currentText.isNotEmpty()) currentText.append("\n\n")
+            val startChar = currentText.length
+            currentText.append(item.text)
+            val endChar = currentText.length
+            currentSegs += BatchSegment(idx, item.block, startChar, endChar)
+        }
+        flush()
+        return result
+    }
+
+    private fun cacheGet(key: String): CachedBatch? = synchronized(cacheLock) { pcmCache[key] }
+
+    private fun cachePut(key: String, value: CachedBatch) {
+        if (value.pcm.isEmpty() || value.pcm.size > MAX_CACHE_BYTES) return
+        synchronized(cacheLock) {
+            val prev = pcmCache.put(key, value)
+            if (prev != null) cachedBytes -= prev.pcm.size
+            cachedBytes += value.pcm.size
+            val iter = pcmCache.entries.iterator()
+            while (cachedBytes > MAX_CACHE_BYTES && iter.hasNext()) {
+                val eldest = iter.next()
+                cachedBytes -= eldest.value.pcm.size
+                iter.remove()
+            }
+        }
     }
 
     private fun speakable(raw: String): String {
@@ -341,7 +404,7 @@ class Narrator(context: Context, private val prefs: SharedPreferences) {
         val next = if (i < 0) steps.first() else steps[i]
         prefs.edit().putFloat("tts_rate", next).apply()
         _state.update { it.copy(rate = next) }
-        if (_state.value.usingGemini) {
+        if (hasGeminiKey()) {
             activeTrack?.let { applyRateToTrack(it, next) }
         } else if (_state.value.status == NarrationStatus.Playing) {
             speakLocalFrom(cursor)
@@ -402,7 +465,12 @@ class Narrator(context: Context, private val prefs: SharedPreferences) {
         }
         val mySeq = sessionSeq.incrementAndGet()
         val voiceName = geminiVoice.name
-        val snapshot = items.toList()
+        val urlKey = loadedUrl.orEmpty()
+        val batchSnapshot = batches.toList()
+        if (batchSnapshot.isEmpty()) return
+        val startBatchIdx = batchSnapshot.indexOfFirst { b ->
+            b.segments.any { it.itemIndex >= start }
+        }.coerceAtLeast(0)
         pausedForGemini = false
 
         _state.update {
@@ -417,27 +485,26 @@ class Narrator(context: Context, private val prefs: SharedPreferences) {
         }
 
         streamExecutor.execute {
+            var trackRef: AudioTrack? = null
             try {
-                for (i in start until snapshot.size) {
+                for (bIdx in startBatchIdx until batchSnapshot.size) {
                     if (sessionSeq.get() != mySeq) return@execute
-                    val item = snapshot[i]
-                    cursor = i
-                    main.post {
-                        if (sessionSeq.get() == mySeq) {
-                            _state.update { it.copy(index = item.block, buffering = true) }
-                        }
-                    }
+                    val fullBatch = batchSnapshot[bIdx]
+                    val targetItemIdx = if (bIdx == startBatchIdx) start else fullBatch.segments.first().itemIndex
+                    val firstSeg = fullBatch.segments.firstOrNull { it.itemIndex >= targetItemIdx }
+                        ?: fullBatch.segments.first()
+                    val fullCacheKey = "$urlKey|$voiceName|b$bIdx"
+                    val cachedFull = cacheGet(fullCacheKey)
 
-                    var firstChunk = true
-                    var trackRef: AudioTrack? = null
-                    GeminiTts.streamSpeech(
-                        apiKey = key,
-                        text = item.text,
-                        voiceName = voiceName,
-                        isCancelled = { sessionSeq.get() != mySeq },
-                        onConnectionReady = { conn -> activeConn = conn },
-                    ) { pcm, sampleRate ->
-                        if (sessionSeq.get() != mySeq) return@streamSpeech
+                    if (cachedFull != null) {
+                        val playStartChar = firstSeg.startChar
+                        val ratio = if (fullBatch.text.isNotEmpty()) {
+                            playStartChar.toFloat() / fullBatch.text.length.toFloat()
+                        } else 0f
+                        val startByte = ((ratio * cachedFull.pcm.size).toInt() and 1.inv())
+                            .coerceIn(0, cachedFull.pcm.size)
+                        val sampleRate = cachedFull.sampleRate
+
                         if (trackRef == null || sampleRate != trackSampleRate) {
                             releaseTrack(trackRef)
                             trackSampleRate = sampleRate
@@ -446,35 +513,190 @@ class Narrator(context: Context, private val prefs: SharedPreferences) {
                             applyRateToTrack(trackRef, _state.value.rate)
                             trackRef?.play()
                         }
-                        if (firstChunk) {
-                            firstChunk = false
-                            main.post {
-                                if (sessionSeq.get() == mySeq) {
-                                    _state.update { it.copy(buffering = false) }
+                        cursor = firstSeg.itemIndex
+                        var lastBlock = firstSeg.block
+                        main.post {
+                            if (sessionSeq.get() == mySeq) {
+                                _state.update { it.copy(index = lastBlock, buffering = false) }
+                            }
+                        }
+
+                        var offset = startByte
+                        val step = 8192
+                        while (offset < cachedFull.pcm.size && sessionSeq.get() == mySeq) {
+                            waitWhilePaused(mySeq)
+                            if (sessionSeq.get() != mySeq) return@execute
+                            val len = minOf(step, cachedFull.pcm.size - offset)
+                            val t = trackRef ?: break
+                            val written = t.write(cachedFull.pcm, offset, len, AudioTrack.WRITE_BLOCKING)
+                            if (written <= 0) break
+                            offset += written
+
+                            val seg = segmentAtByte(fullBatch, offset.toLong(), cachedFull.pcm.size.toLong())
+                            cursor = seg.itemIndex
+                            if (seg.block != lastBlock) {
+                                lastBlock = seg.block
+                                main.post {
+                                    if (sessionSeq.get() == mySeq) {
+                                        _state.update { it.copy(index = lastBlock) }
+                                    }
                                 }
                             }
                         }
-                        waitWhilePaused(mySeq)
-                        if (sessionSeq.get() != mySeq) return@streamSpeech
-                        var offset = 0
-                        while (offset < pcm.size && sessionSeq.get() == mySeq) {
-                            waitWhilePaused(mySeq)
-                            if (sessionSeq.get() != mySeq) return@streamSpeech
-                            val t = trackRef ?: break
-                            val written = t.write(pcm, offset, pcm.size - offset, AudioTrack.WRITE_BLOCKING)
-                            if (written <= 0) break
-                            offset += written
+                    } else {
+                        val subSegs = if (firstSeg.itemIndex == fullBatch.segments.first().itemIndex) {
+                            fullBatch.segments
+                        } else {
+                            val shift = firstSeg.startChar
+                            fullBatch.segments
+                                .filter { it.itemIndex >= firstSeg.itemIndex }
+                                .map { it.copy(startChar = (it.startChar - shift).coerceAtLeast(0), endChar = (it.endChar - shift).coerceAtLeast(0)) }
+                        }
+                        val subText = if (firstSeg.itemIndex == fullBatch.segments.first().itemIndex) {
+                            fullBatch.text
+                        } else {
+                            fullBatch.text.substring(firstSeg.startChar.coerceIn(0, fullBatch.text.length))
+                        }
+                        val subBatch = Batch(bIdx, subText, subSegs)
+                        val cacheKey = if (firstSeg.itemIndex == fullBatch.segments.first().itemIndex) {
+                            fullCacheKey
+                        } else {
+                            "$urlKey|$voiceName|b$bIdx:i${firstSeg.itemIndex}"
+                        }
+                        val cachedSub = if (cacheKey != fullCacheKey) cacheGet(cacheKey) else null
+
+                        if (cachedSub != null) {
+                            val sampleRate = cachedSub.sampleRate
+                            if (trackRef == null || sampleRate != trackSampleRate) {
+                                releaseTrack(trackRef)
+                                trackSampleRate = sampleRate
+                                trackRef = createTrack(sampleRate)
+                                activeTrack = trackRef
+                                applyRateToTrack(trackRef, _state.value.rate)
+                                trackRef?.play()
+                            }
+                            cursor = subSegs.first().itemIndex
+                            var lastBlock = subSegs.first().block
+                            main.post {
+                                if (sessionSeq.get() == mySeq) {
+                                    _state.update { it.copy(index = lastBlock, buffering = false) }
+                                }
+                            }
+                            var offset = 0
+                            val step = 8192
+                            while (offset < cachedSub.pcm.size && sessionSeq.get() == mySeq) {
+                                waitWhilePaused(mySeq)
+                                if (sessionSeq.get() != mySeq) return@execute
+                                val len = minOf(step, cachedSub.pcm.size - offset)
+                                val t = trackRef ?: break
+                                val written = t.write(cachedSub.pcm, offset, len, AudioTrack.WRITE_BLOCKING)
+                                if (written <= 0) break
+                                offset += written
+                                val seg = segmentAtByte(subBatch, offset.toLong(), cachedSub.pcm.size.toLong())
+                                cursor = seg.itemIndex
+                                if (seg.block != lastBlock) {
+                                    lastBlock = seg.block
+                                    main.post {
+                                        if (sessionSeq.get() == mySeq) {
+                                            _state.update { it.copy(index = lastBlock) }
+                                        }
+                                    }
+                                }
+                            }
+                        } else {
+                            cursor = subSegs.first().itemIndex
+                            var lastBlock = subSegs.first().block
+                            main.post {
+                                if (sessionSeq.get() == mySeq) {
+                                    _state.update { it.copy(index = lastBlock, buffering = true) }
+                                }
+                            }
+
+                            // Brief debounce on rapid skip presses before making an API request
+                            try {
+                                Thread.sleep(REQUEST_DEBOUNCE_MS)
+                            } catch (_: InterruptedException) {
+                                return@execute
+                            }
+                            if (sessionSeq.get() != mySeq) return@execute
+
+                            var firstChunk = true
+                            var bytesWritten = 0L
+                            var streamRate = trackSampleRate
+                            val estTotalBytes = (subBatch.text.length.toLong() * BYTES_PER_CHAR_ESTIMATE).coerceAtLeast(16_384L)
+                            val recorder = ByteArrayOutputStream()
+                            var canCache = true
+
+                            GeminiTts.streamSpeech(
+                                apiKey = key,
+                                text = subBatch.text,
+                                voiceName = voiceName,
+                                isCancelled = { sessionSeq.get() != mySeq },
+                                onConnectionReady = { conn -> activeConn = conn },
+                            ) { pcm, sampleRate ->
+                                if (sessionSeq.get() != mySeq) return@streamSpeech
+                                streamRate = sampleRate
+                                if (canCache) {
+                                    if (recorder.size() + pcm.size <= MAX_CACHE_BYTES) {
+                                        recorder.write(pcm)
+                                    } else {
+                                        canCache = false
+                                    }
+                                }
+                                if (trackRef == null || sampleRate != trackSampleRate) {
+                                    releaseTrack(trackRef)
+                                    trackSampleRate = sampleRate
+                                    trackRef = createTrack(sampleRate)
+                                    activeTrack = trackRef
+                                    applyRateToTrack(trackRef, _state.value.rate)
+                                    trackRef?.play()
+                                }
+                                if (firstChunk) {
+                                    firstChunk = false
+                                    main.post {
+                                        if (sessionSeq.get() == mySeq) {
+                                            _state.update { it.copy(buffering = false) }
+                                        }
+                                    }
+                                }
+                                var offset = 0
+                                while (offset < pcm.size && sessionSeq.get() == mySeq) {
+                                    waitWhilePaused(mySeq)
+                                    if (sessionSeq.get() != mySeq) return@streamSpeech
+                                    val t = trackRef ?: break
+                                    val written = t.write(pcm, offset, pcm.size - offset, AudioTrack.WRITE_BLOCKING)
+                                    if (written <= 0) break
+                                    offset += written
+                                    bytesWritten += written
+                                    val denom = maxOf(estTotalBytes, bytesWritten)
+                                    val seg = segmentAtByte(subBatch, bytesWritten, denom)
+                                    cursor = seg.itemIndex
+                                    if (seg.block != lastBlock) {
+                                        lastBlock = seg.block
+                                        main.post {
+                                            if (sessionSeq.get() == mySeq) {
+                                                _state.update { it.copy(index = lastBlock) }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            activeConn = null
+                            if (sessionSeq.get() != mySeq) return@execute
+                            if (canCache && recorder.size() > 0) {
+                                cachePut(cacheKey, CachedBatch(recorder.toByteArray(), streamRate))
+                            }
                         }
                     }
-                    activeConn = null
-                    if (sessionSeq.get() != mySeq) return@execute
 
-                    // Short natural breath between paragraphs
-                    if (item.pauseMs > 0L) {
-                        val silenceBytes = ByteArray(((trackSampleRate * item.pauseMs / 1000L) * 2L).toInt().coerceAtLeast(0))
+                    // Natural breath between batched sections
+                    if (bIdx < batchSnapshot.lastIndex) {
+                        val silenceBytes = ByteArray(((trackSampleRate * 360L / 1000L) * 2L).toInt().coerceAtLeast(0))
                         if (silenceBytes.isNotEmpty()) {
                             waitWhilePaused(mySeq)
-                            trackRef?.write(silenceBytes, 0, silenceBytes.size, AudioTrack.WRITE_BLOCKING)
+                            if (sessionSeq.get() == mySeq) {
+                                trackRef?.write(silenceBytes, 0, silenceBytes.size, AudioTrack.WRITE_BLOCKING)
+                            }
                         }
                     }
                 }
@@ -485,38 +707,35 @@ class Narrator(context: Context, private val prefs: SharedPreferences) {
                 }
             } catch (e: Exception) {
                 if (sessionSeq.get() != mySeq) return@execute
-                val msg = e.message ?: "Gemini speech unavailable"
+                val msg = e.message ?: "Gemini speech unavailable."
                 main.post {
                     if (sessionSeq.get() != mySeq) return@post
                     cancelGeminiStream()
-                    if (localReady) {
-                        _state.update {
-                            it.copy(
-                                usingGemini = false,
-                                buffering = false,
-                                engineLabel = "On-device fallback",
-                                notice = "$msg — switched to device voice.",
-                            )
-                        }
-                        speakLocalFrom(cursor.coerceIn(0, items.lastIndex))
-                    } else {
-                        _state.update {
-                            it.copy(
-                                status = NarrationStatus.Idle,
-                                buffering = false,
-                                notice = msg,
-                            )
-                        }
+                    _state.update {
+                        it.copy(
+                            status = NarrationStatus.Idle,
+                            usingGemini = true,
+                            buffering = false,
+                            engineLabel = "Gemini · $voiceName",
+                            notice = msg,
+                        )
                     }
                 }
             } finally {
                 if (sessionSeq.get() == mySeq) {
-                    releaseTrack(activeTrack)
+                    releaseTrack(trackRef)
                     activeTrack = null
                     activeConn = null
                 }
             }
         }
+    }
+
+    private fun segmentAtByte(batch: Batch, bytePos: Long, totalBytes: Long): BatchSegment {
+        val len = batch.text.length
+        if (len <= 0 || totalBytes <= 0L) return batch.segments.first()
+        val charPos = ((bytePos.toFloat() / totalBytes.toFloat()) * len).toInt().coerceIn(0, len)
+        return batch.segments.lastOrNull { charPos >= it.startChar } ?: batch.segments.first()
     }
 
     private fun waitWhilePaused(mySeq: Int) {

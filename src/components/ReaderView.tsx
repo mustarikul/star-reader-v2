@@ -135,6 +135,7 @@ export function ReaderView({
   const activeSourcesRef = useRef<Set<AudioBufferSourceNode>>(new Set());
   const nextStartTimeRef = useRef(0);
   const rateRef = useRef(RATES[1]);
+  const ttsCacheRef = useRef<Map<string, { pcm: Uint8Array; sampleRate: number }>>(new Map());
 
   useEffect(() => {
     rateRef.current = RATES[rateIdx] ?? 1;
@@ -211,6 +212,36 @@ export function ReaderView({
     ];
   }, [detail]);
 
+  const ttsBatches = useMemo(() => {
+    if (!segments.length) return [];
+    const maxChars = 2200;
+    const out: Array<{
+      index: number;
+      text: string;
+      segs: Array<{ pos: number; idx: number; startChar: number; endChar: number }>;
+    }> = [];
+    let text = '';
+    let curSegs: Array<{ pos: number; idx: number; startChar: number; endChar: number }> = [];
+    const flush = () => {
+      if (!curSegs.length) return;
+      out.push({ index: out.length, text, segs: curSegs });
+      text = '';
+      curSegs = [];
+    };
+    segments.forEach((seg, pos) => {
+      const sep = text.length ? 2 : 0;
+      if (curSegs.length && text.length + sep + seg.text.length > maxChars) {
+        flush();
+      }
+      if (text.length) text += '\n\n';
+      const startChar = text.length;
+      text += seg.text;
+      curSegs.push({ pos, idx: seg.idx, startChar, endChar: text.length });
+    });
+    flush();
+    return out;
+  }, [segments]);
+
   const readMinutes = useMemo(() => {
     if (!detail) return 1;
     const words = detail.blocks.reduce((sum, b) => sum + b.text.split(/\s+/).filter(Boolean).length, 0);
@@ -254,8 +285,8 @@ export function ReaderView({
   );
 
   const speakFrom = useCallback(
-    async (pos: number, customRateIdx = rateIdx, customGeminiIdx = geminiVoiceIdx) => {
-      if (!segments.length) return;
+    async (pos: number, _customRateIdx = rateIdx, customGeminiIdx = geminiVoiceIdx) => {
+      if (!segments.length || !ttsBatches.length) return;
       if (pos < 0) pos = 0;
       if (pos >= segments.length) {
         stopNarration();
@@ -271,7 +302,9 @@ export function ReaderView({
 
       const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
       if (!AudioCtx) {
-        speakLocalFrom(pos, mySession, customRateIdx, voiceIdx);
+        setNarrationStatus('idle');
+        setBuffering(false);
+        showToast('Audio playback is not supported in this browser.');
         return;
       }
 
@@ -279,73 +312,193 @@ export function ReaderView({
       audioCtxRef.current = ctx;
       nextStartTimeRef.current = ctx.currentTime + 0.04;
 
+      const schedulePcm = (bytes: Uint8Array, sampleRate: number) => {
+        const evenLen = bytes.byteLength - (bytes.byteLength % 2);
+        if (evenLen <= 0) return 0;
+        const samples = evenLen / 2;
+        const buffer = ctx.createBuffer(1, samples, sampleRate);
+        const out = buffer.getChannelData(0);
+        const view = new DataView(bytes.buffer, bytes.byteOffset, evenLen);
+        for (let s = 0; s < samples; s++) {
+          out[s] = view.getInt16(s * 2, true) / 32768;
+        }
+        const node = ctx.createBufferSource();
+        node.buffer = buffer;
+        node.playbackRate.value = rateRef.current;
+        node.connect(ctx.destination);
+        const startAt = Math.max(ctx.currentTime + 0.02, nextStartTimeRef.current);
+        node.start(startAt);
+        nextStartTimeRef.current = startAt + buffer.duration / Math.max(0.5, rateRef.current);
+        activeSourcesRef.current.add(node);
+        node.onended = () => {
+          activeSourcesRef.current.delete(node);
+        };
+        return evenLen;
+      };
+
+      const startBatchIdx = Math.max(
+        0,
+        ttsBatches.findIndex((b) => b.segs.some((s) => s.pos >= pos)),
+      );
+
+      const updateHighlight = (
+        batch: (typeof ttsBatches)[number],
+        bytePos: number,
+        totalBytes: number,
+        lastIdx: number,
+      ) => {
+        if (totalBytes <= 0 || !batch.text.length) return lastIdx;
+        const charPos = Math.min(batch.text.length, Math.max(0, (bytePos / totalBytes) * batch.text.length));
+        let active = batch.segs[0];
+        for (const s of batch.segs) {
+          if (charPos >= s.startChar) active = s;
+        }
+        if (active && active.idx !== lastIdx) {
+          setNarratedIndex(active.idx);
+          setNarratedPos(active.pos);
+          blockRefs.current.get(active.idx)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          return active.idx;
+        }
+        return lastIdx;
+      };
+
       try {
-        for (let i = pos; i < segments.length; i++) {
+        for (let bIdx = startBatchIdx; bIdx < ttsBatches.length; bIdx++) {
           if (sessionRef.current !== mySession) return;
-          const seg = segments[i];
-          setNarratedIndex(seg.idx);
-          setNarratedPos(i);
-          setBuffering(true);
-          blockRefs.current.get(seg.idx)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          const fullBatch = ttsBatches[bIdx];
+          const targetPos = bIdx === startBatchIdx ? pos : fullBatch.segs[0].pos;
+          const firstSeg = fullBatch.segs.find((s) => s.pos >= targetPos) ?? fullBatch.segs[0];
+          const fullKey = `${article.url}|${voiceName}|b${bIdx}`;
+          const cachedFull = ttsCacheRef.current.get(fullKey);
 
-          const controller = new AbortController();
-          abortRef.current = controller;
-          const res = await fetch('/api/tts', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ text: seg.text, voice: voiceName }),
-            signal: controller.signal,
-          });
-          if (!res.ok || !res.body) {
-            throw new Error(`HTTP ${res.status}`);
-          }
+          setNarratedIndex(firstSeg.idx);
+          setNarratedPos(firstSeg.pos);
+          blockRefs.current.get(firstSeg.idx)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          let lastIdx = firstSeg.idx;
 
-          const sampleRate = Number(res.headers.get('X-Audio-Sample-Rate')) || 24000;
-          const reader = res.body.getReader();
-          let leftover = new Uint8Array(0);
-          let sawFirst = false;
+          if (cachedFull) {
+            setBuffering(false);
+            const ratio = fullBatch.text.length ? firstSeg.startChar / fullBatch.text.length : 0;
+            let offset = Math.floor(ratio * cachedFull.pcm.byteLength);
+            offset -= offset % 2;
+            const totalLen = cachedFull.pcm.byteLength;
+            const chunkSize = 24000 * 2 * 2; // 2s chunks for smooth progress tracking
+            while (offset < totalLen && sessionRef.current === mySession) {
+              while (sessionRef.current === mySession && nextStartTimeRef.current > ctx.currentTime + 2.2) {
+                await new Promise((r) => setTimeout(r, 80));
+              }
+              if (sessionRef.current !== mySession) return;
+              const slice = cachedFull.pcm.subarray(offset, Math.min(totalLen, offset + chunkSize));
+              offset += schedulePcm(slice, cachedFull.sampleRate);
+              lastIdx = updateHighlight(fullBatch, offset, totalLen, lastIdx);
+            }
+          } else {
+            const isFull = firstSeg.pos === fullBatch.segs[0].pos;
+            const shift = isFull ? 0 : firstSeg.startChar;
+            const subBatch = isFull
+              ? fullBatch
+              : {
+                  index: bIdx,
+                  text: fullBatch.text.slice(shift),
+                  segs: fullBatch.segs
+                    .filter((s) => s.pos >= firstSeg.pos)
+                    .map((s) => ({
+                      ...s,
+                      startChar: Math.max(0, s.startChar - shift),
+                      endChar: Math.max(0, s.endChar - shift),
+                    })),
+                };
+            const cacheKey = isFull ? fullKey : `${article.url}|${voiceName}|b${bIdx}:p${firstSeg.pos}`;
+            const cachedSub = isFull ? undefined : ttsCacheRef.current.get(cacheKey);
 
-          while (sessionRef.current === mySession) {
-            const { value, done } = await reader.read();
-            if (done) break;
-            if (!value || value.byteLength === 0) continue;
-
-            if (!sawFirst) {
-              sawFirst = true;
+            if (cachedSub) {
               setBuffering(false);
+              let offset = 0;
+              const totalLen = cachedSub.pcm.byteLength;
+              const chunkSize = 24000 * 2 * 2;
+              while (offset < totalLen && sessionRef.current === mySession) {
+                while (sessionRef.current === mySession && nextStartTimeRef.current > ctx.currentTime + 2.2) {
+                  await new Promise((r) => setTimeout(r, 80));
+                }
+                if (sessionRef.current !== mySession) return;
+                const slice = cachedSub.pcm.subarray(offset, Math.min(totalLen, offset + chunkSize));
+                offset += schedulePcm(slice, cachedSub.sampleRate);
+                lastIdx = updateHighlight(subBatch, offset, totalLen, lastIdx);
+              }
+            } else {
+              setBuffering(true);
+              await new Promise((r) => setTimeout(r, 160));
+              if (sessionRef.current !== mySession) return;
+
+              const controller = new AbortController();
+              abortRef.current = controller;
+              const res = await fetch('/api/tts', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ text: subBatch.text, voice: voiceName }),
+                signal: controller.signal,
+              });
+              if (!res.ok || !res.body) {
+                const errJson = await res.json().catch(() => null);
+                const msg =
+                  errJson?.error ||
+                  (res.status === 429
+                    ? 'Gemini speech rate limit reached. Wait a moment and try again.'
+                    : `Gemini speech error (HTTP ${res.status}).`);
+                throw new Error(msg);
+              }
+
+              const sampleRate = Number(res.headers.get('X-Audio-Sample-Rate')) || 24000;
+              const reader = res.body.getReader();
+              let leftover = new Uint8Array(0);
+              let sawFirst = false;
+              let bytesScheduled = 0;
+              const estTotalBytes = Math.max(16384, subBatch.text.length * 3200);
+              const parts: Uint8Array[] = [];
+              let recordedBytes = 0;
+
+              while (sessionRef.current === mySession) {
+                const { value, done } = await reader.read();
+                if (done) break;
+                if (!value || value.byteLength === 0) continue;
+
+                if (!sawFirst) {
+                  sawFirst = true;
+                  setBuffering(false);
+                }
+
+                const combined = new Uint8Array(leftover.byteLength + value.byteLength);
+                combined.set(leftover, 0);
+                combined.set(value, leftover.byteLength);
+                const evenLen = combined.byteLength - (combined.byteLength % 2);
+                leftover = combined.slice(evenLen);
+                if (evenLen === 0) continue;
+
+                const frameBytes = combined.slice(0, evenLen);
+                parts.push(frameBytes);
+                recordedBytes += evenLen;
+                bytesScheduled += schedulePcm(frameBytes, sampleRate);
+                lastIdx = updateHighlight(subBatch, bytesScheduled, Math.max(estTotalBytes, bytesScheduled), lastIdx);
+              }
+
+              if (sessionRef.current !== mySession) return;
+              if (recordedBytes > 0) {
+                const fullPcm = new Uint8Array(recordedBytes);
+                let writeOffset = 0;
+                for (const p of parts) {
+                  fullPcm.set(p, writeOffset);
+                  writeOffset += p.byteLength;
+                }
+                if (ttsCacheRef.current.size >= 16) {
+                  const oldest = ttsCacheRef.current.keys().next().value;
+                  if (oldest) ttsCacheRef.current.delete(oldest);
+                }
+                ttsCacheRef.current.set(cacheKey, { pcm: fullPcm, sampleRate });
+              }
             }
-
-            const combined = new Uint8Array(leftover.byteLength + value.byteLength);
-            combined.set(leftover, 0);
-            combined.set(value, leftover.byteLength);
-            const evenLen = combined.byteLength - (combined.byteLength % 2);
-            leftover = combined.slice(evenLen);
-            if (evenLen === 0) continue;
-
-            const samples = evenLen / 2;
-            const buffer = ctx.createBuffer(1, samples, sampleRate);
-            const out = buffer.getChannelData(0);
-            const view = new DataView(combined.buffer, combined.byteOffset, evenLen);
-            for (let s = 0; s < samples; s++) {
-              out[s] = view.getInt16(s * 2, true) / 32768;
-            }
-
-            const node = ctx.createBufferSource();
-            node.buffer = buffer;
-            node.playbackRate.value = rateRef.current;
-            node.connect(ctx.destination);
-            const startAt = Math.max(ctx.currentTime + 0.02, nextStartTimeRef.current);
-            node.start(startAt);
-            nextStartTimeRef.current = startAt + buffer.duration / Math.max(0.5, rateRef.current);
-            activeSourcesRef.current.add(node);
-            node.onended = () => {
-              activeSourcesRef.current.delete(node);
-            };
           }
 
-          if (sessionRef.current !== mySession) return;
           setBuffering(false);
-          // Wait for scheduled audio of this paragraph to finish before moving to the next
           while (sessionRef.current === mySession && nextStartTimeRef.current > ctx.currentTime + 0.08) {
             await new Promise((r) => setTimeout(r, 80));
           }
@@ -354,11 +507,12 @@ export function ReaderView({
       } catch (err: any) {
         if (sessionRef.current !== mySession || err?.name === 'AbortError') return;
         teardownAudio();
-        showToast('Gemini speech unavailable — using browser voice');
-        speakLocalFrom(pos, mySession, customRateIdx, voiceIdx);
+        setNarrationStatus('idle');
+        setBuffering(false);
+        showToast(err?.message || 'Gemini speech unavailable.');
       }
     },
-    [geminiVoiceIdx, rateIdx, segments, showToast, speakLocalFrom, stopNarration, teardownAudio, voiceIdx],
+    [article.url, geminiVoiceIdx, rateIdx, segments, showToast, stopNarration, teardownAudio, ttsBatches],
   );
 
   const handleTogglePlay = () => {
@@ -576,7 +730,7 @@ export function ReaderView({
         </div>
 
         {/* Live Wavy Reading Progress Bar anchored beneath the morphed top bar */}
-        {detail && (collapsed || readProgress > 0.02) && (
+        {detail && collapsed && (
           <div className="px-3 pb-1.5">
             <WavyProgressBar progress={readProgress} />
           </div>

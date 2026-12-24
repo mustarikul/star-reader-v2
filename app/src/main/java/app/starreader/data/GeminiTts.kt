@@ -15,22 +15,18 @@ data class GeminiVoice(
 )
 
 /**
- * Streaming Gemini 3.8 Flash TTS client using the v1beta Interactions API (SSE)
+ * Streaming Gemini 3.8 Flash Lite TTS client using the v1beta Interactions API (SSE)
  * with structured `speech_metadata` annotations so the delivery tone is strictly
- * treated as metadata and never spoken aloud. Falls back cleanly to
- * `streamGenerateContent?alt=sse` (with only the article text in `contents`,
- * never prefixing the style prompt) if the interactions endpoint is unavailable.
+ * treated as metadata and never spoken aloud. Uses no fallback model or endpoint.
  */
 object GeminiTts {
-    const val MODEL = "gemini-3.8-flash-tts"
+    const val MODEL = "gemini-3.8-flash-lite-tts"
     const val DEFAULT_VOICE = "Charon"
     const val STYLE_INSTRUCTION = "Read in a calm, neutral news broadcast tone"
     const val DEFAULT_SAMPLE_RATE = 24_000
 
     private const val INTERACTIONS_ENDPOINT =
         "https://generativelanguage.googleapis.com/v1beta/interactions"
-    private const val STREAM_GENERATE_ENDPOINT =
-        "https://generativelanguage.googleapis.com/v1beta/models/$MODEL:streamGenerateContent?alt=sse"
     private val RATE_RE = Regex("rate=(\\d{4,6})", RegexOption.IGNORE_CASE)
 
     /** Curated Gemini TTS prebuilt voices suited for news narration. */
@@ -68,23 +64,7 @@ object GeminiTts {
         val cleanText = text.trim()
         if (cleanText.isEmpty()) return
 
-        try {
-            streamViaInteractions(
-                apiKey = apiKey,
-                cleanText = cleanText,
-                voiceName = voiceName,
-                isCancelled = isCancelled,
-                onConnectionReady = onConnectionReady,
-                onPcmChunk = onPcmChunk,
-            )
-            return
-        } catch (e: HttpEndpointException) {
-            // Only fall back to streamGenerateContent when the endpoint/schema itself isn't accepted.
-            if (e.code != 404 && e.code != 400) throw e
-        }
-
-        if (isCancelled()) return
-        streamViaGenerateContent(
+        streamViaInteractions(
             apiKey = apiKey,
             cleanText = cleanText,
             voiceName = voiceName,
@@ -146,54 +126,6 @@ object GeminiTts {
         )
     }
 
-    private fun streamViaGenerateContent(
-        apiKey: String,
-        cleanText: String,
-        voiceName: String,
-        isCancelled: () -> Boolean,
-        onConnectionReady: (HttpURLConnection) -> Unit,
-        onPcmChunk: (pcm: ByteArray, sampleRate: Int) -> Unit,
-    ) {
-        // Strictly send only the article text inside contents so instructions are never spoken aloud.
-        val payload = JSONObject()
-            .put(
-                "contents",
-                JSONArray().put(
-                    JSONObject()
-                        .put("role", "user")
-                        .put(
-                            "parts",
-                            JSONArray().put(JSONObject().put("text", cleanText)),
-                        ),
-                ),
-            )
-            .put(
-                "generationConfig",
-                JSONObject()
-                    .put("responseModalities", JSONArray().put("AUDIO"))
-                    .put(
-                        "speechConfig",
-                        JSONObject().put(
-                            "voiceConfig",
-                            JSONObject().put(
-                                "prebuiltVoiceConfig",
-                                JSONObject().put("voiceName", voiceName),
-                            ),
-                        ),
-                    ),
-            )
-
-        streamSse(
-            endpoint = STREAM_GENERATE_ENDPOINT,
-            apiKey = apiKey,
-            payload = payload,
-            isCancelled = isCancelled,
-            onConnectionReady = onConnectionReady,
-            extract = ::extractCandidatePcm,
-            onPcmChunk = onPcmChunk,
-        )
-    }
-
     private fun streamSse(
         endpoint: String,
         apiKey: String,
@@ -206,7 +138,7 @@ object GeminiTts {
         val conn = (URL(endpoint).openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"
             connectTimeout = 10_000
-            readTimeout = 45_000
+            readTimeout = 60_000
             doOutput = true
             setRequestProperty("Content-Type", "application/json")
             setRequestProperty("Accept", "text/event-stream")
@@ -294,40 +226,6 @@ object GeminiTts {
         return if (decoded.isNotEmpty()) decoded to rate else null
     }
 
-    private fun extractCandidatePcm(jsonStr: String): Pair<ByteArray, Int>? {
-        val root = runCatching { JSONObject(jsonStr) }.getOrNull() ?: return null
-        val parts = root.optJSONArray("candidates")
-            ?.optJSONObject(0)
-            ?.optJSONObject("content")
-            ?.optJSONArray("parts")
-            ?: return null
-
-        var rate = 0
-        val chunks = ArrayList<ByteArray>()
-        var totalLen = 0
-        for (i in 0 until parts.length()) {
-            val inline = parts.optJSONObject(i)?.optJSONObject("inlineData") ?: continue
-            val b64 = inline.optString("data")
-            if (b64.isBlank()) continue
-            val mime = inline.optString("mimeType")
-            RATE_RE.find(mime)?.groupValues?.getOrNull(1)?.toIntOrNull()?.let { rate = it }
-            val decoded = runCatching { Base64.decode(b64, Base64.DEFAULT) }.getOrNull() ?: continue
-            if (decoded.isNotEmpty()) {
-                chunks.add(decoded)
-                totalLen += decoded.size
-            }
-        }
-        if (totalLen == 0) return null
-        if (chunks.size == 1) return chunks[0] to rate
-        val merged = ByteArray(totalLen)
-        var offset = 0
-        for (c in chunks) {
-            System.arraycopy(c, 0, merged, offset, c.size)
-            offset += c.size
-        }
-        return merged to rate
-    }
-
     private fun stripWavHeaderIfPresent(bytes: ByteArray): ByteArray {
         if (bytes.size > 44 &&
             bytes[0] == 'R'.code.toByte() &&
@@ -352,7 +250,7 @@ object GeminiTts {
             code == 400 && detail?.contains("API key", ignoreCase = true) == true ->
                 "Gemini rejected the API key."
             code == 401 || code == 403 -> "Gemini key isn't authorized for speech (error $code)."
-            code == 429 -> "Gemini speech rate limit reached."
+            code == 429 -> "Gemini speech rate limit reached. Wait a moment and try again."
             else -> detail ?: "Gemini speech returned error $code."
         }
     }

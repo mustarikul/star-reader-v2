@@ -665,14 +665,20 @@ app.post('/api/summarize', async (req: Request, res: Response) => {
   }
 });
 
-// POST /api/tts — streams headerless raw PCM (24kHz mono 16-bit LE) from gemini-3.8-flash-tts
+// POST /api/tts — streams headerless raw PCM (24kHz mono 16-bit LE) from gemini-3.8-flash-lite-tts
 app.post('/api/tts', async (req: Request, res: Response) => {
   try {
     if (!process.env.GEMINI_API_KEY) {
       res.status(503).json({ error: 'GEMINI_API_KEY is not configured.' });
       return;
     }
-    const text = cleanText(String(req.body?.text ?? '')).slice(0, 1200);
+    const text = String(req.body?.text ?? '')
+      .replace(INVISIBLE_RE, '')
+      .split(/\n{2,}/)
+      .map((part) => part.replace(SPACES_RE, ' ').trim())
+      .filter(Boolean)
+      .join('\n\n')
+      .slice(0, 3500);
     if (!text) {
       res.status(400).json({ error: 'Missing narration text.' });
       return;
@@ -681,7 +687,7 @@ app.post('/api/tts', async (req: Request, res: Response) => {
     const voice = GEMINI_TTS_VOICES.has(requestedVoice) ? requestedVoice : 'Charon';
 
     const stream = await audioAi.interactions.create({
-      model: 'gemini-3.8-flash-tts',
+      model: 'gemini-3.8-flash-lite-tts',
       input: [
         {
           type: 'text',
@@ -728,7 +734,12 @@ app.post('/api/tts', async (req: Request, res: Response) => {
       return;
     }
     const status = typeof err?.status === 'number' ? err.status : 502;
-    const message = err instanceof Error ? err.message : 'Could not stream Gemini TTS audio.';
+    const message =
+      status === 429
+        ? 'Gemini speech rate limit reached. Wait a moment and try again.'
+        : err instanceof Error
+          ? err.message
+          : 'Could not stream Gemini TTS audio.';
     res.status(status >= 400 && status < 600 ? status : 502).json({ error: message });
   }
 });

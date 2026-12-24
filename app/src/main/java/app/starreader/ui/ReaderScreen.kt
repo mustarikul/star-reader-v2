@@ -2,6 +2,7 @@ package app.starreader.ui
 
 import android.widget.Toast
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
@@ -167,11 +168,18 @@ fun ReaderScreen(
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
 
+    val density = LocalDensity.current
+    val collapseThresholdPx = remember(density) { with(density) { 160.dp.toPx() }.roundToInt() }
+    val hideThresholdPx = remember(density) { with(density) { 110.dp.toPx() }.roundToInt() }
+    val showThresholdPx = remember(density) { with(density) { 60.dp.toPx() }.roundToInt() }
+    val heroFallbackPx = remember(density) { with(density) { 420.dp.toPx() } }
+    val bodyFallbackPx = remember(density) { with(density) { 96.dp.toPx() } }
+
     // Springy capsule hide/show + smooth overscroll bounce while reading
     var capsuleHidden by remember(url) { mutableStateOf(false) }
     val overscrollY = remember { Animatable(0f) }
-    val maxBouncePx = with(LocalDensity.current) { 54.dp.toPx() }
-    val readConnection = remember(url, narration.state.status) {
+    val maxBouncePx = with(density) { 54.dp.toPx() }
+    val readConnection = remember(url, narration.state.status, hideThresholdPx, showThresholdPx) {
         object : NestedScrollConnection {
             override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
                 val dy = available.y
@@ -189,9 +197,9 @@ fun ReaderScreen(
                     }
                 }
                 if (narration.state.status == NarrationStatus.Idle) {
-                    if (dy < -14f && (listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 110)) {
+                    if (dy < -14f && (listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > hideThresholdPx)) {
                         capsuleHidden = true
-                    } else if (dy > 6f || (listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset < 60)) {
+                    } else if (dy > 6f || (listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset < showThresholdPx)) {
                         capsuleHidden = false
                     }
                 } else {
@@ -220,21 +228,40 @@ fun ReaderScreen(
     }
 
     val hasHero = !heroUrl.isNullOrBlank() && state !is ReaderState.Error
-    val collapsed by remember(hasHero) {
+    val collapsed by remember(hasHero, collapseThresholdPx) {
         derivedStateOf {
             if (!hasHero) true
-            else listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 160
+            else listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > collapseThresholdPx
         }
     }
-    val readProgress by remember {
+    val readProgress by remember(hasHero, heroFallbackPx, bodyFallbackPx) {
         derivedStateOf {
+            val firstIdx = listState.firstVisibleItemIndex
+            val firstOffset = listState.firstVisibleItemScrollOffset
+            if (firstIdx == 0 && firstOffset == 0) return@derivedStateOf 0f
+
             val info = listState.layoutInfo
             val total = info.totalItemsCount
-            if (total <= 1) 0f
-            else {
-                val last = info.visibleItemsInfo.lastOrNull()?.index ?: 0
-                (last.toFloat() / (total - 1).toFloat()).coerceIn(0f, 1f)
+            if (total <= 0) return@derivedStateOf 0f
+            if (!listState.canScrollForward) return@derivedStateOf 1f
+
+            val visible = info.visibleItemsInfo
+            val bodyVisible = visible.filter { it.index > 0 }
+            val avgBodyPx = if (bodyVisible.isNotEmpty()) {
+                bodyVisible.sumOf { it.size }.toFloat() / bodyVisible.size.toFloat()
+            } else {
+                bodyFallbackPx
             }
+            val heroPx = visible.firstOrNull { it.index == 0 }?.size?.toFloat()
+                ?: if (hasHero) heroFallbackPx else avgBodyPx
+            val totalHeightPx = heroPx + (total - 1).coerceAtLeast(0) * avgBodyPx
+            val maxScrollPx = (totalHeightPx - info.viewportSize.height.toFloat()).coerceAtLeast(1f)
+            val scrolledPx = if (firstIdx == 0) {
+                firstOffset.toFloat()
+            } else {
+                heroPx + (firstIdx - 1) * avgBodyPx + firstOffset.toFloat()
+            }
+            (scrolledPx / maxScrollPx).coerceIn(0f, 1f)
         }
     }
     val readMinutes = remember(ready?.detail) {
@@ -454,18 +481,22 @@ fun ReaderScreen(
                             ShareIcon(tint = btnFg, modifier = Modifier.size(18.dp))
                         }
                     }
-                    if (ready != null && (collapsed || readProgress > 0.02f)) {
-                        WavyProgressBar(
-                            progress = readProgress,
-                            animateWave = readProgress > 0f && readProgress < 1f,
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 5.dp),
-                        )
-                    }
-                    if (collapsed) {
-                        HorizontalDivider(
-                            thickness = 1.dp,
-                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f),
-                        )
+                    AnimatedVisibility(
+                        visible = ready != null && collapsed,
+                        enter = fadeIn(ExpressiveMotion.effectsDefault()),
+                        exit = fadeOut(ExpressiveMotion.effectsDefault()),
+                    ) {
+                        Column {
+                            WavyProgressBar(
+                                progress = readProgress,
+                                animateWave = readProgress > 0f && readProgress < 1f,
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 5.dp),
+                            )
+                            HorizontalDivider(
+                                thickness = 1.dp,
+                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f),
+                            )
+                        }
                     }
                 }
             }
