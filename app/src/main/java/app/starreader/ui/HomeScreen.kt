@@ -431,7 +431,14 @@ private fun Filters(
                         .padding(vertical = 8.dp),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text(label, style = MaterialTheme.typography.labelLarge, color = fg, maxLines = 1)
+                    Text(
+                        label,
+                        style = MaterialTheme.typography.labelLarge.copy(fontSize = 12.sp),
+                        color = fg,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
             }
         }

@@ -46,6 +46,14 @@
                 <data android:host="www.tbsnews.net" />
                 <data android:pathPattern="/.*/.*" />
             </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" />
+                <data android:host="www.newagebd.net" />
+                <data android:pathPattern="/post/.*" />
+            </intent-filter>
         </activity>
 
         <!-- Scoped FileProvider strictly for installing downloaded GitHub Release APKs. -->

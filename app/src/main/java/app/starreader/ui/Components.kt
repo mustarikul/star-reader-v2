@@ -379,10 +379,42 @@ fun CheckIcon(modifier: Modifier = Modifier.size(16.dp), tint: Color = LocalCont
 }
 
 @Composable
-fun ExternalLinkIcon(modifier: Modifier = Modifier.size(14.dp), tint: Color = LocalContentColor.current) {
+fun ExternalLinkIcon(modifier: Modifier = Modifier.size(14.5.dp), tint: Color = LocalContentColor.current) {
     Canvas(modifier) {
-        // Lucide ExternalLink
-        drawSvgPath("M15 3h6v6M10 14L21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6", tint, strokeWidth = 2f)
+        val s = size.minDimension / 24f
+        val stroke = 2.15f * s
+        // Square box open on top-right
+        val boxPath = Path().apply {
+            moveTo(11f * s, 5f * s)
+            lineTo(5f * s, 5f * s)
+            lineTo(5f * s, 19f * s)
+            lineTo(19f * s, 19f * s)
+            lineTo(19f * s, 13f * s)
+        }
+        drawPath(
+            path = boxPath,
+            color = tint,
+            style = Stroke(width = stroke, cap = StrokeCap.Round, join = StrokeJoin.Round),
+        )
+        // Diagonal arrow shaft
+        drawLine(
+            color = tint,
+            start = Offset(10f * s, 14f * s),
+            end = Offset(20f * s, 4f * s),
+            strokeWidth = stroke,
+            cap = StrokeCap.Round,
+        )
+        // Arrowhead corner
+        val headPath = Path().apply {
+            moveTo(14.5f * s, 4f * s)
+            lineTo(20f * s, 4f * s)
+            lineTo(20f * s, 9.5f * s)
+        }
+        drawPath(
+            path = headPath,
+            color = tint,
+            style = Stroke(width = stroke, cap = StrokeCap.Round, join = StrokeJoin.Round),
+        )
     }
 }
 

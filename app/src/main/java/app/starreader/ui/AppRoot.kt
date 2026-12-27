@@ -14,6 +14,8 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -66,7 +68,11 @@ fun AppRoot(vm: NewsViewModel, isDark: Boolean) {
     BackHandler(enabled = !settingsOpen && readerOpen) { vm.closeArticle() }
     BackHandler(enabled = !settingsOpen && !readerOpen && tab != MainTab.Feed) { vm.setTab(MainTab.Feed) }
 
-    Box(Modifier.fillMaxSize()) {
+    Surface(
+        modifier = Modifier.fillMaxSize(),
+        color = MaterialTheme.colorScheme.background,
+        contentColor = MaterialTheme.colorScheme.onBackground,
+    ) {
         // Entire app canvas blurs smoothly behind the Settings sheet
         Box(
             Modifier

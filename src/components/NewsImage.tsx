@@ -4,7 +4,7 @@ import { highResImage } from '../data/sources';
 
 interface NewsImageProps {
   url: string | null;
-  source: 'ds' | 'tbs';
+  source: 'ds' | 'tbs' | 'na';
   alt: string;
   hq?: boolean;
   className?: string;

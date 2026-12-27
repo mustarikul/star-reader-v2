@@ -11,6 +11,10 @@ import java.io.IOException
 class NewsRepository(private val context: Context) {
     private val articles = ArticleCache(context)
 
+    init {
+        CloudflareWebFetcher.init(context)
+    }
+
     fun cached(section: Section): Cached? = NewsCache.load(context, section.key)
 
     /** Fetches the newest page of a section and saves it. Only called when the user asks. */

@@ -193,9 +193,9 @@ export function HomeFeedView({
           </div>
         </div>
 
-        {/* Connected Segmented Source Selector (All / Daily Star / TBS) */}
+        {/* Connected Segmented Source Selector (All / Daily Star / TBS / New Age) */}
         <div className="px-4 py-1.5">
-          <div className="grid grid-cols-3 gap-1 rounded-full bg-[var(--sr-surface-highest)] p-1">
+          <div className="flex items-center gap-1 rounded-full bg-[var(--sr-surface-highest)] p-1">
             {SOURCE_ITEMS.map((s) => {
               const selected = section.source === s.id;
               return (
@@ -206,7 +206,7 @@ export function HomeFeedView({
                     haptics.segmentTick();
                     onSelectSource(s.id);
                   }}
-                  className={`spring-morph py-2 text-[13px] font-bold whitespace-nowrap active:scale-95 ${
+                  className={`spring-morph min-w-0 flex-1 truncate px-1.5 py-2 text-[12px] font-bold whitespace-nowrap active:scale-95 ${
                     selected
                       ? 'rounded-full bg-[var(--sr-primary)] text-[var(--sr-on-primary)] shadow-sm'
                       : 'rounded-[14px] text-[var(--sr-on-surface-variant)] hover:bg-[var(--sr-surface-high)]'
@@ -219,8 +219,8 @@ export function HomeFeedView({
           </div>
         </div>
 
-        {/* Quiet desk indicator only when navigated from Discover */}
-        {activeSource && section.path !== '/' && (
+        {/* Quiet desk indicator only when navigated from Discover to a sub-desk */}
+        {activeSource && section.path !== activeSource.home.path && (
           <div className="flex items-center justify-between px-5 pt-1 pb-2 text-xs">
             <span className="truncate font-semibold text-[var(--sr-on-surface-variant)]">
               {activeSource.shortName} · <strong className="text-[var(--sr-on-surface)]">{section.label}</strong>

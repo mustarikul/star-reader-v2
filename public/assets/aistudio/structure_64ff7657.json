@@ -1,0 +1,582 @@
+{
+  "base_url": "https://www.newagebd.net",
+  "latest_url": "https://www.newagebd.net/latest",
+  "rss_or_json_api": null,
+  "pagination": {
+    "method": "none (single static listing page; no pagination controls, load-more button, or XHR/JSON endpoint)",
+    "example_page_2_url": null,
+    "api_request_details": "The rendered /latest page contains all 87 story cards at once and has no pagination UI. Query parameters are ignored: https://www.newagebd.net/latest?page=2 (also tested ?p=2, ?offset=30, ?limit=10, ?page=999, ?page=2&cb=<timestamp>) returns HTTP 200 with the same 87 stories in the same order. Path variants https://www.newagebd.net/latest/2 and https://www.newagebd.net/latest/page/2 return HTTP 404. No pagination XHR/fetch requests were observed on /latest. For comparison, category pages are paginated server-side, e.g. https://www.newagebd.net/articlelist/41/bangladesh?page=2 (and /articlelist/41/bangladesh/2) show Prev/Next links. No RSS/Atom feed or public JSON API was found either (probes to /rss, /rss.xml, /feed, /feed.xml, /atom, /rssfeed, /rss/news, /feeds/latest, /api/v1, /api/articles, /json/latest returned 404 or HTML); the only machine-readable index is the XML sitemap at https://www.newagebd.net/sitemap.xml (page-sitemap.xml, news-sitemap/1.xml-3.xml, category-sitemap.xml, tag-sitemap.xml)."
+  },
+  "article_url_patterns": {
+    "examples": [
+      "https://www.newagebd.net/post/world/328811/cuban-president-vows-resistance-amid-fears-of-us-military-action",
+      "https://www.newagebd.net/post/africa/328810/9-women-killed-in-crowd-crush-before-french-rappers-concert-in-cameroon",
+      "https://www.newagebd.net/post/law-order/328809/3-pubali-bank-staff-hurt-in-ashuganj-attack-over-branch-relocation",
+      "https://www.newagebd.net/post/country/328804/memories-of-bangladesh-diplomats-launched-in-dhaka",
+      "https://www.newagebd.net/post/politics/328797/nahid-accuses-india-bjp-al-of-conspiring-against-bangladesh",
+      "https://www.newagebd.net/post/football/328772/hype-meets-humiliation-in-bangladesh-football"
+    ],
+    "regex": "^https?://(?:www\\.)?newagebd\\.net/post/[^/]+/\\d+/[^/?#]+/?$",
+    "excluded_prefixes": [
+      "/articlelist/",
+      "/print/",
+      "/video",
+      "/photo",
+      "/shorts",
+      "/tags/",
+      "/page/",
+      "/interview",
+      "/todays-paper",
+      "/cartoon",
+      "/archive",
+      "/latest",
+      "/contact-us",
+      "/sitemap.xml",
+      "/parliamentary-elections-2026",
+      "/assets/"
+    ]
+  },
+  "categories": [
+    {
+      "label": "Home",
+      "url": "https://www.newagebd.net/",
+      "children": []
+    },
+    {
+      "label": "Latest",
+      "url": "https://www.newagebd.net/latest",
+      "children": []
+    },
+    {
+      "label": "Today's paper",
+      "url": "https://www.newagebd.net/todays-paper",
+      "children": []
+    },
+    {
+      "label": "Bangladesh",
+      "url": "https://www.newagebd.net/articlelist/41/bangladesh",
+      "children": [
+        {
+          "label": "Country",
+          "url": "https://www.newagebd.net/articlelist/49/country",
+          "children": []
+        },
+        {
+          "label": "Politics",
+          "url": "https://www.newagebd.net/articlelist/42/politics",
+          "children": []
+        },
+        {
+          "label": "Foreign affairs",
+          "url": "https://www.newagebd.net/articlelist/47/foreign-affairs",
+          "children": []
+        },
+        {
+          "label": "Elections",
+          "url": "https://www.newagebd.net/articlelist/44/elections",
+          "children": []
+        },
+        {
+          "label": "Education",
+          "url": "https://www.newagebd.net/articlelist/46/education",
+          "children": []
+        },
+        {
+          "label": "Environment & Climate Change",
+          "url": "https://www.newagebd.net/articlelist/45/environment-climate-change",
+          "children": []
+        },
+        {
+          "label": "Human Rights",
+          "url": "https://www.newagebd.net/articlelist/43/human-rights",
+          "children": []
+        },
+        {
+          "label": "Diaspora",
+          "url": "https://www.newagebd.net/articlelist/48/diaspora",
+          "children": []
+        },
+        {
+          "label": "Law & Order",
+          "url": "https://www.newagebd.net/articlelist/151/law-order",
+          "children": []
+        }
+      ]
+    },
+    {
+      "label": "Business",
+      "url": "https://www.newagebd.net/articlelist/29/business-economy",
+      "children": [
+        {
+          "label": "Apparel",
+          "url": "https://www.newagebd.net/articlelist/93/apparel",
+          "children": []
+        },
+        {
+          "label": "Banking",
+          "url": "https://www.newagebd.net/articlelist/90/banking",
+          "children": []
+        },
+        {
+          "label": "Commodities",
+          "url": "https://www.newagebd.net/articlelist/97/commodities",
+          "children": []
+        },
+        {
+          "label": "Power & Energy",
+          "url": "https://www.newagebd.net/articlelist/96/power-energy",
+          "children": []
+        },
+        {
+          "label": "Stocks",
+          "url": "https://www.newagebd.net/articlelist/92/stocks",
+          "children": []
+        },
+        {
+          "label": "Tax",
+          "url": "https://www.newagebd.net/articlelist/91/tax",
+          "children": []
+        },
+        {
+          "label": "Telecom",
+          "url": "https://www.newagebd.net/articlelist/94/telecom",
+          "children": []
+        },
+        {
+          "label": "Trade & Commerce",
+          "url": "https://www.newagebd.net/articlelist/95/trade-commerce",
+          "children": []
+        },
+        {
+          "label": "Sponsored",
+          "url": "https://www.newagebd.net/articlelist/120/sponsored",
+          "children": []
+        },
+        {
+          "label": "Corporate",
+          "url": "https://www.newagebd.net/articlelist/119/corporate",
+          "children": []
+        }
+      ]
+    },
+    {
+      "label": "World",
+      "url": "https://www.newagebd.net/articlelist/31/world",
+      "children": [
+        {
+          "label": "Asia",
+          "url": "https://www.newagebd.net/articlelist/36/asia",
+          "children": []
+        },
+        {
+          "label": "South Asia",
+          "url": "https://www.newagebd.net/articlelist/73/south-asia",
+          "children": []
+        },
+        {
+          "label": "Africa",
+          "url": "https://www.newagebd.net/articlelist/75/africa",
+          "children": []
+        },
+        {
+          "label": "Eupore",
+          "url": "https://www.newagebd.net/articlelist/37/europe",
+          "children": []
+        },
+        {
+          "label": "Middle East",
+          "url": "https://www.newagebd.net/articlelist/39/middle-east",
+          "children": []
+        },
+        {
+          "label": "Latin America",
+          "url": "https://www.newagebd.net/articlelist/74/latin-america",
+          "children": []
+        },
+        {
+          "label": "North America",
+          "url": "https://www.newagebd.net/articlelist/38/north-america",
+          "children": []
+        },
+        {
+          "label": "Oceania",
+          "url": "https://www.newagebd.net//articlelist/76/oceania",
+          "children": []
+        }
+      ]
+    },
+    {
+      "label": "Sports",
+      "url": "https://www.newagebd.net/articlelist/22/sports",
+      "children": [
+        {
+          "label": "Cricket",
+          "url": "https://www.newagebd.net/articlelist/85/cricket",
+          "children": []
+        },
+        {
+          "label": "Football",
+          "url": "https://www.newagebd.net/articlelist/86/football",
+          "children": []
+        },
+        {
+          "label": "Tennis",
+          "url": "https://www.newagebd.net/articlelist/87/tennis",
+          "children": []
+        },
+        {
+          "label": "Chess",
+          "url": "https://www.newagebd.net/articlelist/89/chess",
+          "children": []
+        },
+        {
+          "label": "Golf",
+          "url": "https://www.newagebd.net/articlelist/88/golf",
+          "children": []
+        },
+        {
+          "label": "Hockey",
+          "url": "https://www.newagebd.net/articlelist/84/hockey",
+          "children": []
+        },
+        {
+          "label": "FIFA World Cup 2026",
+          "url": "https://www.newagebd.net/articlelist/117/fifa-world-cup-2026",
+          "children": []
+        }
+      ]
+    },
+    {
+      "label": "Editorial",
+      "url": "https://www.newagebd.net/articlelist/25/editorial",
+      "children": []
+    },
+    {
+      "label": "Timeout",
+      "url": "https://www.newagebd.net/articlelist/27/entertainment",
+      "children": [
+        {
+          "label": "Exhibition",
+          "url": "https://www.newagebd.net/articlelist/83/exhibition",
+          "children": []
+        },
+        {
+          "label": "Film",
+          "url": "https://www.newagebd.net/articlelist/78/film",
+          "children": []
+        },
+        {
+          "label": "Literature",
+          "url": "https://www.newagebd.net/articlelist/82/literature",
+          "children": []
+        },
+        {
+          "label": "Music",
+          "url": "https://www.newagebd.net/articlelist/81/music",
+          "children": []
+        },
+        {
+          "label": "Television",
+          "url": "https://www.newagebd.net/articlelist/80/television",
+          "children": []
+        },
+        {
+          "label": "Theatre",
+          "url": "https://www.newagebd.net/articlelist/79/theatre",
+          "children": []
+        },
+        {
+          "label": "OTT",
+          "url": "https://www.newagebd.net/articlelist/77/ott",
+          "children": []
+        }
+      ]
+    },
+    {
+      "label": "Other",
+      "url": "https://www.newagebd.net/#",
+      "children": [
+        {
+          "label": "Business Magazine",
+          "url": "https://www.newagebd.net/articlelist/112/new-age-business-magazine",
+          "children": []
+        },
+        {
+          "label": "Campus Bites",
+          "url": "https://www.newagebd.net/articlelist/107/campus-bites",
+          "children": []
+        },
+        {
+          "label": "New Age Specials",
+          "url": "https://www.newagebd.net/articlelist/7/new-age-specials",
+          "children": []
+        },
+        {
+          "label": "Health",
+          "url": "https://www.newagebd.net/articlelist/10/health",
+          "children": []
+        },
+        {
+          "label": "Science & Technology",
+          "url": "https://www.newagebd.net/articlelist/12/science-n-technology",
+          "children": []
+        },
+        {
+          "label": "Parliamentary Elections 2026",
+          "url": "https://www.newagebd.net/parliamentary-elections-2026",
+          "children": []
+        }
+      ]
+    },
+    {
+      "label": "Magazine",
+      "url": "https://www.newagebd.net/articlelist/135/magazine",
+      "children": [
+        {
+          "label": "July Journey",
+          "url": "https://www.newagebd.net/articlelist/137/write-catagory-name",
+          "children": []
+        },
+        {
+          "label": "People's July",
+          "url": "https://www.newagebd.net/articlelist/138/peoples-july",
+          "children": []
+        },
+        {
+          "label": "Rising with Palestine",
+          "url": "https://www.newagebd.net/articlelist/157/rising-with-palestine",
+          "children": []
+        }
+      ]
+    },
+    {
+      "label": "Supplement",
+      "url": "https://www.newagebd.net/articlelist/136/supplementary",
+      "children": [
+        {
+          "label": "4TH BEC",
+          "url": "https://www.newagebd.net/articlelist/156",
+          "children": []
+        },
+        {
+          "label": "Powering Futures",
+          "url": "https://www.newagebd.net/articlelist/155/Powering%20Futures",
+          "children": []
+        },
+        {
+          "label": "BEYOND CASH",
+          "url": "https://www.newagebd.net/articlelist/154/beyond-cash",
+          "children": []
+        },
+        {
+          "label": "23rd Anniversary Special (Part One)",
+          "url": "https://www.newagebd.net/articlelist/149/23rd-anniversary-special-part-one",
+          "children": []
+        },
+        {
+          "label": "Independence Day Special 2026",
+          "url": "https://www.newagebd.net/articlelist/140/independence-day-special-2026",
+          "children": []
+        },
+        {
+          "label": "May Day 2026",
+          "url": "https://www.newagebd.net/articlelist/141/may-day-2026",
+          "children": []
+        },
+        {
+          "label": "Women's Day 2026 (Special Suppl.)",
+          "url": "https://www.newagebd.net/articlelist/139/womens-day-2026-special-suppl",
+          "children": []
+        },
+        {
+          "label": "World Press Freedom Day 2026",
+          "url": "https://www.newagebd.net/articlelist/142/world-press-freedom-day-2026",
+          "children": []
+        },
+        {
+          "label": "Nakba Day",
+          "url": "https://www.newagebd.net/articlelist/143/nakba-day",
+          "children": []
+        },
+        {
+          "label": "Power & Energy",
+          "url": "https://www.newagebd.net/articlelist/152/Power%20and%20Energy",
+          "children": []
+        }
+      ]
+    },
+    {
+      "label": "Multimedia",
+      "url": "https://www.newagebd.net/video",
+      "children": []
+    },
+    {
+      "label": "E-paper",
+      "url": "https://epaper.newagebd.net",
+      "children": []
+    }
+  ],
+  "listing_card_selectors": {
+    "card": ".block-area .card-hover (87 cards on /latest; each is inside .block-area > .row > div.col-12.col-xl-6.d-flex.align-items-stretch)",
+    "link": ".card-hover h4 > a (absolute href; all 130 unique /post/ links across home.html and latest.html match article_url_patterns.regex)",
+    "title": ".card-hover h4 > a (textContent; also duplicated in the same a[title] attribute; trim trailing normal spaces/NBSP)",
+    "image": ".card-hover img.img-fluid.lazy (use data-src; src may be the lazy placeholder https://www.newagebd.net/assets/img/assets/lazy-empty.png until loaded; 87/87 cards have data-src)",
+    "high_res_image_rule": "Listing thumbnails: data-src normally ends in _medium.jpg (70/87); remove _medium before the extension to get the full-size image, e.g. https://outspoken.newagebd.com/files/img/202612/3da48adb62d08491ee5ea6a899ef1d71_medium.jpg -> https://outspoken.newagebd.com/files/img/202612/3da48adb62d08491ee5ea6a899ef1d71.jpg. The other 17/87 use https://outspoken.newagebd.com/files/img/default-md.jpg -> https://outspoken.newagebd.com/files/img/default.jpg (same 15,544-byte placeholder). Article images: og:image / JSON-LD use a 700x315 _og variant; the hero <img src> is already the full-size file. Strip _og to map one to the other. Generic rule: strip the trailing _(medium|og) suffix before the extension: /_(medium|og)\\.(jpe?g|png|webp)$/ -> '.$1' (preserve any ?query). Verified: ..._medium.jpg is 31,249 bytes vs full .jpg 62,048 bytes; second image ..._medium.jpg is 40,385 bytes vs full .jpg 374,877 bytes; full-size URLs return HTTP 200 image/jpeg. _large.jpg and _big.jpg are NOT valid variants (they return an HTML page with HTTP 200), so do not use them.",
+    "category": ".card-hover span.badge.bg-primary-subtle.text-primary.fw-normal.px-2.py-1.rounded-pill (visible badge text, e.g. World, Africa, Football, Country, Business Miscellany; fallback: second path segment of the article URL)",
+    "time": ".card-hover time[datetime] (datetime attribute is date-only YYYY-MM-DD, e.g. 2026-12-27; visible text is e.g. 'Dec 27, 2026 10:02 AM')"
+  },
+  "article_page_selectors": {
+    "title": "h1.entry-title.display-4.display-2-lg.fw-bold.mt-2 (inside .post-title.mb-4). Use h1 textContent trimmed of surrounding template whitespace; og:title/twitter:title carry the same bare headline (130/130), while .post-title[data-post-title] and <title> carry the 'New Age | ' prefix. JSON-LD headline sometimes adds a trailing NBSP.",
+    "standfirst": "Optional only (15/130 sampled articles): .post-title > p.m-0.pt-1.pb-3.text-black-50 (deck/subtitle AFTER h1; 12/130) or .post-title > p.m-0.pt-4.text-black-60 (kicker/overline BEFORE h1; 3/130, e.g. 'LOOKING BACK 2026'). No standfirst/summary element on the other 115 articles; meta description is the generic site description.",
+    "hero_image": "figure.image-wrapper.ratio_single_bk.post-image > img (figure lives at .container.mt-3 > .row > .col-12.col-md-10.offset-md-1, before the article container). img[src] is already the full-size URL; optional figcaption holds caption/credit. Present on 129/130 sampled articles. Fallback: meta[property='og:image'] (700x315 _og.jpg) or JSON-LD image.",
+    "author": ".post-atribute .my-3.text-muted.small > span.d-block.d-sm-inline (first span; 130/130 articles). Visible text combines agency/author and place with ' . ', e.g. 'Agence France-Presse . Havana, Cuba' or 'Wahid Ullah Bakul . Dhaka'. There is NO meta[name=author] / meta[property=author]; JSON-LD block index 3 author.name matches the visible author, while block index 1 author.name is always 'newagebd'.",
+    "published_time": ".post-atribute .my-3.text-muted.small > time[datetime] (first time element; class 'ms-0 ms-sm-2 ms-md-3'; 130/130). datetime is ISO 8601 with +06:00, e.g. 2026-12-27T10:02:00+06:00; visible text e.g. 'Published: 27 December, 2026, 10:02'. When present (74/130), the updated time is the second time element: .post-atribute time.text-muted[datetime] (visible 'Updated: ...').",
+    "body_container": "div.post-content (inside .row.justify-content-center.align-items-start > .col-12.col-lg-7 > .row, after .post-title.mb-4 and before .entry-footer.mt-4)",
+    "body_blocks": [
+      {
+        "type": "paragraph",
+        "selector": ".post-content > p",
+        "notes": "Main body text; 2,131 direct-child paragraphs across 130 sampled articles."
+      },
+      {
+        "type": "subheading",
+        "selector": ".post-content > h3",
+        "notes": "Unclassed h3, e.g. Public Guide explainer headings; 10 occurrences in 130 sampled articles. No h2 or h4 body subheadings observed."
+      },
+      {
+        "type": "blockquote",
+        "selector": ".post-content > blockquote",
+        "notes": "Contains p/strong/span markup; 3 occurrences in 130 sampled articles."
+      },
+      {
+        "type": "figure",
+        "selector": ".post-content > figure.image, .post-content > figure.image.align-left",
+        "notes": "Inline body image, optionally aligned left; 2 occurrences in 130 sampled articles."
+      },
+      {
+        "type": "figure_image",
+        "selector": ".post-content > figure.image > img",
+        "notes": "src is the full-size URL on files.newagebd.com."
+      },
+      {
+        "type": "figure_caption",
+        "selector": ".post-content > figure.image > figcaption",
+        "notes": "Caption and photo credit."
+      },
+      {
+        "type": "inline_image",
+        "selector": ".post-content > p > img",
+        "notes": "Images embedded directly inside a paragraph, sometimes with float:left; 4 occurrences in 130 sampled articles (e.g. article_2.html first paragraph)."
+      },
+      {
+        "type": "inline_emphasis",
+        "selector": ".post-content strong, .post-content em",
+        "notes": "Inline bold/italic; 78 strong and 12 em elements in sample."
+      },
+      {
+        "type": "link",
+        "selector": ".post-content a",
+        "notes": "Inline links; 52 in sample. Exclude anchors inside aside.na-inline-related-box via the noise selectors."
+      },
+      {
+        "type": "line_break",
+        "selector": ".post-content br",
+        "notes": "Occasional hard line break (3 in sample)."
+      }
+    ],
+    "noise_and_promo_selectors": [
+      "header.site-hd",
+      "nav.main-nav",
+      ".ticker",
+      ".top-strip",
+      ".mob-bar",
+      "#mobSearch",
+      ".mob-search-bar",
+      "#mobMenu",
+      ".mob-offcanvas",
+      ".header-ad",
+      ".sharethis-inline-share-buttons",
+      ".post-atribute .d-flex.flex-row.bd-highlight",
+      ".post-content > div.my-2",
+      ".post-content .mobile-ad-top-right",
+      ".post-content [id^='div-gpt-ad-']",
+      ".post-content > aside.na-inline-related-box",
+      "aside.na-inline-related-box",
+      ".na-inline-related-header",
+      ".na-related-item",
+      ".na-related-thumb-wrap",
+      ".na-related-title",
+      ".entry-footer",
+      ".tags-area",
+      ".tags-links.tagcloud",
+      ".hide-for-print.mb-20.text-center",
+      ".related-post",
+      ".row > .col-12 > .mt-3.pb-2",
+      "ins.adsbygoogle",
+      "#right-sidebar-column",
+      ".right-sidebar-column",
+      ".na-desktop-sticky-sidebar",
+      ".widget",
+      ".desktop-ad-top-right",
+      ".mobile-ad-top-right",
+      ".ads",
+      "#desktop-flexible-300",
+      "[id^='div-gpt-ad-']",
+      "#sticky-ad",
+      ".sticky-ad",
+      ".sticky-bottom-ad",
+      ".sticky-ad-space",
+      "#infinite-news-stream",
+      "#infinite-scroll-sentinel",
+      "#infinite-spinner",
+      "#infinite-end",
+      "nav[aria-label='breadcrumb']",
+      ".breadcrumb.u-breadcrumb",
+      ".category-title",
+      "#btt",
+      "#myModal",
+      "#myModalM",
+      ".modal",
+      ".offcanvas",
+      "footer.site-foot",
+      ".ft-social",
+      ".ft-links",
+      "body > iframe"
+    ],
+    "title_suffix": "'New Age | ' is a PREFIX, not a suffix: <title> and .post-title[data-post-title] = 'New Age | ' + h1 text (e.g. 'New Age | Cuban president vows resistance amid fears of US military action'); there is no trailing site suffix. og:title, twitter:title, and JSON-LD headline contain the bare headline (JSON-LD may add a trailing NBSP)."
+  },
+  "sample_article_json_ld": {
+    "@context": "https://schema.org",
+    "@type": "NewsArticle",
+    "mainEntityOfPage": {
+      "@type": "WebPage",
+      "@id": "https://www.newagebd.net/post/world/328811/cuban-president-vows-resistance-amid-fears-of-us-military-action"
+    },
+    "headline": "Cuban president vows resistance amid fears of US military action ",
+    "datePublished": "2026-12-27T10:02:00+06:00",
+    "dateModified": "2026-12-27T10:02:00+06:00",
+    "articleSection": "World",
+    "publisher": {
+      "@type": "Organization",
+      "name": "New Age",
+      "logo": {
+        "@type": "ImageObject",
+        "url": "https://www.newagebd.net/files/gnews.png"
+      }
+    },
+    "image": [
+      "https://outspoken.newagebd.com/files/img/202612/3da48adb62d08491ee5ea6a899ef1d71.jpg"
+    ],
+    "author": {
+      "@type": "Organization",
+      "name": "Agence France-Presse . Havana, Cuba"
+    }
+  },
+  "meta_tags_sample": {
+    "og:title": "Cuban president vows resistance amid fears of US military action ",
+    "og:image": "https://outspoken.newagebd.com/files/img/202612/3da48adb62d08491ee5ea6a899ef1d71_og.jpg",
+    "og:description": "New Age, a Dhaka-based leading English language daily newspaper, is a major source of news of Bangladesh and international affairs",
+    "article:published_time": null,
+    "author": null
+  }
+}

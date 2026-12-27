@@ -6,7 +6,7 @@ interface DiscoverViewProps {
 }
 
 export function DiscoverView({ onSelectSection }: DiscoverViewProps) {
-  const [sourceId, setSourceId] = useState<'ds' | 'tbs'>('ds');
+  const [sourceId, setSourceId] = useState<'ds' | 'tbs' | 'na'>('ds');
   const source = ALL_SOURCES.find((s) => s.id === sourceId) ?? ALL_SOURCES[0];
 
   const handleOpen = (section: Section) => {
@@ -28,7 +28,7 @@ export function DiscoverView({ onSelectSection }: DiscoverViewProps) {
       </div>
 
       {/* Source toggle */}
-      <div className="mb-5 flex gap-2">
+      <div className="no-scrollbar mb-5 flex gap-2 overflow-x-auto pb-1">
         {ALL_SOURCES.map((s) => {
           const selected = s.id === sourceId;
           return (

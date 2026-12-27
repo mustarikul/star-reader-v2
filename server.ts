@@ -7,6 +7,7 @@ import { GoogleGenAI } from '@google/genai';
 import {
   ALL_SOURCES,
   DAILY_STAR_SOURCE,
+  NEW_AGE_SOURCE,
   TBS_SOURCE,
   type Article,
   type ArticleBlock,
@@ -33,9 +34,111 @@ const JUNK_PREFIX = [
   'read more',
   'also read',
   'related:',
+  'related news',
+  'related stories',
+  "editor's pick",
+  "editors' pick",
+  'follow us on',
+  'click here to',
   'while most comments will be posted',
   'published comments are readers',
 ];
+const JUNK_HEADINGS = new Set([
+  "editor's pick",
+  "editors' pick",
+  'editor pick',
+  'related news',
+  'related stories',
+  'related articles',
+  'related posts',
+  'most read',
+  'most viewed',
+  'most popular',
+  'popular',
+  'popular news',
+  'trending',
+  'trending now',
+  'more news',
+  'more stories',
+  'more on this',
+  'more on this topic',
+  'also read',
+  'read more',
+  'recommended',
+  'you may also like',
+  'latest news',
+  'top news',
+  'advertisement',
+  'sponsored',
+  'main navigation',
+  'footer',
+  'comments',
+  'follow us',
+  'subscribe',
+  'newsletter',
+  'share this',
+  'print this',
+]);
+const JUNK_HEADING_PREFIXES = [
+  'more from ',
+  'read more',
+  'also read',
+  'related:',
+  "editor's pick",
+  "editors' pick",
+];
+const NOISE_SELECTORS = [
+  'script',
+  'style',
+  'noscript',
+  'nav',
+  'footer',
+  'form',
+  'iframe',
+  'figure',
+  'aside',
+  '[role="complementary"]',
+  '[role="navigation"]',
+  '[class*="sidebar"]',
+  '[class*="block-rsi-popular"]',
+  '[class*="most-viewed"]',
+  '[class*="most-read"]',
+  '[class*="editors-pick"]',
+  '[class*="editor-pick"]',
+  '[class*="related-news"]',
+  '[class*="related-stories"]',
+  '[class*="related-post"]',
+  '[class*="na-inline-related"]',
+  '[class*="hide-for-print"]',
+  '[class*="double-line-title"]',
+  '[class*="newsletter"]',
+  '[class*="share-bar"]',
+  '[class*="social-share"]',
+  '[class*="advertisement"]',
+  '[class*="ad-slot"]',
+  '[class*="visually-hidden"]',
+  '[class*="sr-only"]',
+  '[id*="sidebar"]',
+  '[id*="editors-pick"]',
+  '[id*="most-read"]',
+  '[id*="related-news"]',
+  '[id^="div-gpt-ad-"]',
+  '#infinite-news-stream',
+  '#right-sidebar-column',
+].join(',');
+const PLACEHOLDER_IMG_RE = /(?:lazy-empty|placeholder|spacer|blank\.(?:png|gif)|default(?:-md)?\.(?:jpe?g|png|webp))/i;
+const NEW_AGE_ARTICLE_RE = /^\/post\/[^/]+\/\d+\/[^/?#]+\/?$/;
+const NEW_AGE_HIGH_RES_RE = /_(?:medium|og)(\.(?:jpe?g|png|webp))(?=\?|$)/i;
+const NEW_AGE_DEFAULT_IMG_RE = /\/files\/img\/default(?:-md)?\.(?:jpe?g|png|webp)/i;
+const NEW_AGE_TITLE_PREFIX = 'New Age | ';
+const NEW_AGE_GENERIC_DESC_PREFIX = 'new age, a dhaka-based leading english';
+const NEW_AGE_JUNK_BODY_PREFIX = [
+  'for all latest news, follow newage',
+  'advertisement',
+  'read more',
+  'also read',
+];
+const GENERIC_AUTHORS = new Set(['newagebd', 'new age', 'new age bd']);
 const INVISIBLE_RE = /[\u200B\u200C\u200D\u2060\uFEFF\u00AD]/g;
 const SPACES_RE = /[\s\u00A0]+/g;
 const TBS_BLOCKED = new Set([
@@ -173,23 +276,58 @@ function normalizeTbsUrl(raw: string): string | null {
   return `${TBS_SOURCE.baseUrl}${parsed.pathname}`;
 }
 
+function normalizeNewAgeUrl(raw: string): string | null {
+  if (!raw) return null;
+  const clean = raw.split('#')[0].split('?')[0].replace(/\/+$/, '');
+  let parsed: URL;
+  try {
+    parsed = new URL(clean);
+  } catch {
+    return null;
+  }
+  if (parsed.hostname !== 'www.newagebd.net' && parsed.hostname !== 'newagebd.net') return null;
+  if (!NEW_AGE_ARTICLE_RE.test(parsed.pathname)) return null;
+  return `${NEW_AGE_SOURCE.baseUrl}${parsed.pathname}`;
+}
+
+function cleanNewAgeImage(raw: string | null | undefined, base = NEW_AGE_SOURCE.baseUrl): string | null {
+  const u = resolveUrl((raw ?? '').trim(), base);
+  if (!u.startsWith('http')) return null;
+  if (u.toLowerCase().includes('lazy-empty') || NEW_AGE_DEFAULT_IMG_RE.test(u)) return null;
+  return u;
+}
+
+function highResNewAge(url: string): string {
+  if (NEW_AGE_DEFAULT_IMG_RE.test(url)) return url;
+  return url.replace(NEW_AGE_HIGH_RES_RE, '$1');
+}
+
 function normalizeArticleUrl(raw: string): { url: string; source: NewsSourceMeta } | null {
   const ds = normalizeDailyStarUrl(raw);
   if (ds) return { url: ds, source: DAILY_STAR_SOURCE };
   const tbs = normalizeTbsUrl(raw);
   if (tbs) return { url: tbs, source: TBS_SOURCE };
+  const na = normalizeNewAgeUrl(raw);
+  if (na) return { url: na, source: NEW_AGE_SOURCE };
   return null;
 }
 
-function categoryOfUrl(sourceId: 'ds' | 'tbs', url: string): string {
+function categoryOfUrl(sourceId: 'ds' | 'tbs' | 'na', url: string): string {
   try {
-    const segs = new URL(url).pathname.replace(/^\/+|\/+$/g, '').split('/').slice(0, -1);
+    const segs = new URL(url).pathname.replace(/^\/+|\/+$/g, '').split('/').filter(Boolean);
+    if (sourceId === 'na') {
+      if (segs.length >= 3 && segs[0] === 'post') {
+        return humanize(segs[1]);
+      }
+      return 'News';
+    }
+    const dirSegs = segs.slice(0, -1);
     if (sourceId === 'ds') {
-      const filtered = segs.filter((s) => s !== 'news');
+      const filtered = dirSegs.filter((s) => s !== 'news');
       const pick = filtered.length >= 2 ? filtered[1] : filtered[0] ?? 'news';
       return humanize(pick);
     }
-    return humanize(segs[segs.length - 1] ?? 'news');
+    return humanize(dirSegs[dirSegs.length - 1] ?? 'news');
   } catch {
     return 'News';
   }
@@ -215,11 +353,15 @@ function imageOf($: cheerio.CheerioAPI, el: cheerio.Cheerio<any>, base: string):
   let src = '';
   const img = el.find('img').first();
   if (img.length) {
-    for (const attr of ['src', 'data-src', 'data-original', 'data-lazy-src']) {
+    // Prefer real lazy-loaded URLs over placeholder src values (e.g. lazy-empty.png).
+    for (const attr of ['data-src', 'data-original', 'data-lazy-src', 'src']) {
       const v = img.attr(attr)?.trim() ?? '';
       if (v && !v.startsWith('data:')) {
-        src = resolveUrl(v, base);
-        break;
+        const resolved = resolveUrl(v, base);
+        if (resolved && !PLACEHOLDER_IMG_RE.test(resolved)) {
+          src = resolved;
+          break;
+        }
       }
     }
     if (!src) {
@@ -274,10 +416,56 @@ async function loadSourceSection(source: NewsSourceMeta, sectionPath: string, pa
     throw new Error('Invalid section path');
   }
   const safePath = sectionPath.split('?')[0].split('#')[0];
-  const url = `${source.baseUrl}${safePath}${page > 0 ? `?page=${page}` : ''}`;
+  let url: string;
+  if (source.id === 'na') {
+    // /latest renders all 87 stories statically with no pagination; only /articlelist/* paginates (?page=2, 3...).
+    const isPaginated = safePath.startsWith('/articlelist/');
+    if (!isPaginated && page > 0) return [];
+    url = `${source.baseUrl}${safePath}${isPaginated && page > 0 ? `?page=${page + 1}` : ''}`;
+  } else {
+    url = `${source.baseUrl}${safePath}${page > 0 ? `?page=${page}` : ''}`;
+  }
+
   const html = await fetchHtml(url);
   const $ = cheerio.load(html);
-  const normalize = source.id === 'ds' ? normalizeDailyStarUrl : normalizeTbsUrl;
+
+  if (source.id === 'na') {
+    const cards = $('.block-area .card-hover');
+    if (cards.length > 0) {
+      const out: Article[] = [];
+      cards.each((_, cardNode) => {
+        const card = $(cardNode);
+        const a = card.find('h4 > a[href]').first();
+        if (!a.length) return;
+        const norm = normalizeNewAgeUrl(resolveUrl(a.attr('href') ?? '', source.baseUrl));
+        if (!norm) return;
+        const title = cleanText(a.text()) || cleanText(a.attr('title') ?? '');
+        if (!title) return;
+        const img = card.find('img').first();
+        const rawImg = img.attr('data-src')?.trim() || img.attr('src')?.trim() || '';
+        const imageUrl = cleanNewAgeImage(rawImg, source.baseUrl);
+        const badge = cleanText(card.find('span.badge').first().text());
+        const timeText = cleanText(card.find('time').first().text());
+        const parsedTime = timeText ? Date.parse(timeText) : Number.NaN;
+        out.push({
+          url: norm,
+          title,
+          imageUrl,
+          category: badge || categoryOfUrl('na', norm),
+          source: 'na',
+          publishedAt: Number.isFinite(parsedTime) ? parsedTime : 0,
+        });
+      });
+      return dedupeArticles(out).slice(0, 90);
+    }
+  }
+
+  const normalize =
+    source.id === 'ds'
+      ? normalizeDailyStarUrl
+      : source.id === 'na'
+        ? normalizeNewAgeUrl
+        : normalizeTbsUrl;
 
   const drafts = new Map<string, { heading: string; plain: string; image: string | null }>();
   $('a[href]').each((_, node) => {
@@ -319,14 +507,14 @@ async function loadSourceSection(source: NewsSourceMeta, sectionPath: string, pa
     articles.push({
       url: articleUrl,
       title,
-      imageUrl: d.image,
+      imageUrl: source.id === 'na' ? cleanNewAgeImage(d.image, source.baseUrl) : d.image,
       category: categoryOfUrl(source.id, articleUrl),
       source: source.id,
       publishedAt: 0,
     });
   }
 
-  return dedupeArticles(articles).slice(0, 60);
+  return dedupeArticles(articles).slice(0, source.id === 'na' ? 90 : 60);
 }
 
 function isLinkOnly($: cheerio.CheerioAPI, el: cheerio.Cheerio<any>): boolean {
@@ -351,10 +539,92 @@ function prettyDate(raw: string | null): string | null {
   });
 }
 
+function normalizeApostrophes(s: string): string {
+  return s.replace(/[\u2018\u2019]/g, "'");
+}
+
+function isJunkPrefixText(text: string): boolean {
+  const norm = normalizeApostrophes(text).toLowerCase();
+  return JUNK_PREFIX.some((p) => norm.startsWith(p));
+}
+
+function isJunkHeadingText(text: string): boolean {
+  const norm = normalizeApostrophes(text).toLowerCase().replace(/[:\s]+$/, '');
+  if (JUNK_HEADINGS.has(norm)) return true;
+  return JUNK_HEADING_PREFIXES.some((p) => norm.startsWith(p));
+}
+
+function extractAuthorName(value: unknown): string | null {
+  if (typeof value === 'string') {
+    const cleaned = cleanText(value);
+    return cleaned && !GENERIC_AUTHORS.has(cleaned.toLowerCase()) ? cleaned : null;
+  }
+  if (Array.isArray(value)) {
+    for (const item of value) {
+      const found = extractAuthorName(item);
+      if (found) return found;
+    }
+    return null;
+  }
+  if (value && typeof value === 'object' && 'name' in value) {
+    const name = (value as { name?: unknown }).name;
+    if (typeof name === 'string') {
+      const cleaned = cleanText(name);
+      return cleaned && !GENERIC_AUTHORS.has(cleaned.toLowerCase()) ? cleaned : null;
+    }
+  }
+  return null;
+}
+
+function extractJsonLdMeta($: cheerio.CheerioAPI): { date: string | null; author: string | null } {
+  let foundDate: string | null = null;
+  let foundAuthor: string | null = null;
+
+  const inspect = (node: unknown, preferArticle: boolean) => {
+    if (!node) return;
+    if (Array.isArray(node)) {
+      for (const item of node) inspect(item, preferArticle);
+      return;
+    }
+    if (typeof node === 'object') {
+      const obj = node as Record<string, unknown>;
+      const typeStr = String(obj['@type'] ?? '');
+      const isArticle = /article|blogposting/i.test(typeStr);
+      if (isArticle || !preferArticle) {
+        if (typeof obj.datePublished === 'string' && obj.datePublished.trim() && (!foundDate || isArticle)) {
+          foundDate = cleanText(obj.datePublished);
+        }
+        const authorName = extractAuthorName(obj.author);
+        if (authorName && (!foundAuthor || isArticle)) {
+          foundAuthor = authorName;
+        }
+      }
+      if (obj['@graph']) inspect(obj['@graph'], true);
+    }
+  };
+
+  $('script[type="application/ld+json"]').each((_, el) => {
+    const raw = $(el).contents().text().trim();
+    if (!raw) return;
+    try {
+      const parsed = JSON.parse(raw);
+      inspect(parsed, true);
+      if (!foundDate) inspect(parsed, false);
+    } catch {
+      if (!foundDate) {
+        const m = /"datePublished"\s*:\s*"([^"]+)"/.exec(raw);
+        if (m?.[1]) foundDate = cleanText(m[1]);
+      }
+    }
+  });
+
+  return { date: foundDate, author: foundAuthor };
+}
+
 async function loadArticleDetail(rawUrl: string): Promise<ArticleDetail> {
   const matched = normalizeArticleUrl(rawUrl);
   if (!matched) {
-    throw new Error('Only The Daily Star and The Business Standard article URLs are supported.');
+    throw new Error('Only The Daily Star, The Business Standard, and New Age article URLs are supported.');
   }
   const { url, source } = matched;
   const cached = articleCache.get(url);
@@ -364,7 +634,14 @@ async function loadArticleDetail(rawUrl: string): Promise<ArticleDetail> {
 
   const html = await fetchHtml(url);
   const $ = cheerio.load(html);
-  const suffix = source.id === 'ds' ? ' | The Daily Star' : ' | The Business Standard';
+  const suffix =
+    source.id === 'ds'
+      ? ' | The Daily Star'
+      : source.id === 'na'
+        ? ' | New Age'
+        : ' | The Business Standard';
+
+  const jsonLd = extractJsonLdMeta($);
 
   const meta = (...selectors: string[]): string | null => {
     for (const s of selectors) {
@@ -377,26 +654,135 @@ async function loadArticleDetail(rawUrl: string): Promise<ArticleDetail> {
     return null;
   };
 
+  if (source.id === 'na') {
+    const rawTitle =
+      cleanText($('h1.entry-title').first().text()) ||
+      meta('meta[property="og:title"]') ||
+      cleanText($('h1').first().text());
+    const strippedTitle = rawTitle.startsWith(NEW_AGE_TITLE_PREFIX)
+      ? rawTitle.slice(NEW_AGE_TITLE_PREFIX.length)
+      : rawTitle;
+    const title = cleanText(strippedTitle);
+
+    // Prefer full-size hero figure img over the 700x315 _og.jpg meta image.
+    const heroSrc = cleanNewAgeImage($('figure.post-image img').first().attr('src'));
+    const ogImg = cleanNewAgeImage(meta('meta[property="og:image"]'));
+    const imageUrl = heroSrc ?? (ogImg ? highResNewAge(ogImg) : null);
+
+    // Ignore generic site boilerplate in og:description.
+    const deck = cleanText($('.post-title > p.text-black-50').first().text()) || null;
+    const rawMetaDesc = meta('meta[property="og:description"]', 'meta[name="description"]');
+    const metaDesc =
+      rawMetaDesc && !rawMetaDesc.toLowerCase().startsWith(NEW_AGE_GENERIC_DESC_PREFIX)
+        ? rawMetaDesc
+        : null;
+    const standfirst = deck ?? metaDesc;
+
+    const attrBox = $('.post-atribute').first();
+    const author =
+      cleanText(attrBox.find('span.d-block.d-sm-inline, .text-muted span').first().text()) ||
+      jsonLd.author ||
+      null;
+    const rawTime = attrBox.find('time[datetime]').first().attr('datetime')?.trim() || jsonLd.date || null;
+    const published = prettyDate(rawTime);
+    const category =
+      cleanText($('.post-title a.btn-na').first().text()) || categoryOfUrl('na', url);
+
+    const bodyRoot = $('div.post-content').first();
+    if (bodyRoot.length) {
+      bodyRoot
+        .find(
+          'script,style,noscript,iframe,figure,aside,.my-2,.mobile-ad-top-right,' +
+            '[id^="div-gpt-ad-"],.na-inline-related-box,ins.adsbygoogle,.entry-footer,.hide-for-print',
+        )
+        .remove();
+      const seen = new Set<string>();
+      const blocks: ArticleBlock[] = [];
+      bodyRoot.find('p, h2, h3, li, blockquote').each((_, node) => {
+        const el = $(node);
+        const tag = node.tagName.toLowerCase();
+        const text = cleanText(el.text());
+        if (text.length < 2 || seen.has(text)) return;
+        const lower = text.toLowerCase();
+        if (NEW_AGE_JUNK_BODY_PREFIX.some((p) => lower.startsWith(p))) return;
+        if (tag === 'h2' || tag === 'h3') {
+          if (text.length >= 3 && text.length <= 140) {
+            seen.add(text);
+            blocks.push({ text, heading: true });
+          }
+        } else if (tag === 'li') {
+          seen.add(text);
+          blocks.push({ text, bullet: true });
+        } else {
+          seen.add(text);
+          blocks.push({ text });
+        }
+      });
+      if (blocks.length > 0) {
+        const detail: ArticleDetail = {
+          url,
+          title: title || 'Untitled',
+          imageUrl,
+          category,
+          source: 'na',
+          standfirst,
+          published,
+          author,
+          blocks,
+        };
+        articleCache.set(url, { at: Date.now(), detail });
+        return detail;
+      }
+    }
+  }
+
   const rawTitle = meta('meta[property="og:title"]') ?? cleanText($('h1').first().text());
-  const title = cleanText(rawTitle.endsWith(suffix) ? rawTitle.slice(0, -suffix.length) : rawTitle);
-  const imageUrl = meta('meta[property="og:image"]');
-  const standfirst = meta('meta[property="og:description"]', 'meta[name="description"]');
+  const strippedNaPrefix =
+    source.id === 'na' && rawTitle.startsWith(NEW_AGE_TITLE_PREFIX)
+      ? rawTitle.slice(NEW_AGE_TITLE_PREFIX.length)
+      : rawTitle;
+  const title = cleanText(
+    strippedNaPrefix.endsWith(suffix) ? strippedNaPrefix.slice(0, -suffix.length) : strippedNaPrefix,
+  );
+  const rawImg = meta('meta[property="og:image"]');
+  const imageUrl = source.id === 'na' ? (cleanNewAgeImage(rawImg) ? highResNewAge(rawImg!) : null) : rawImg;
+  const rawStandfirst = meta('meta[property="og:description"]', 'meta[name="description"]');
+  const standfirst =
+    source.id === 'na' && rawStandfirst?.toLowerCase().startsWith(NEW_AGE_GENERIC_DESC_PREFIX)
+      ? null
+      : rawStandfirst;
   const published = prettyDate(
-    meta('meta[property="article:published_time"]') ?? $('time[datetime]').first().attr('datetime') ?? null,
+    meta(
+      'meta[property="article:published_time"]',
+      'meta[name="publish-date"]',
+      'meta[itemprop="datePublished"]',
+      'meta[property="og:article:published_time"]',
+    ) ??
+      jsonLd.date ??
+      $(
+        'article time[datetime], main time[datetime], [class*="node-content"] time[datetime], [class*="article-meta"] time[datetime], [class*="byline"] time[datetime]',
+      )
+        .first()
+        .attr('datetime') ??
+      null,
   );
   const author =
-    (meta('meta[name="author"]') ??
-      cleanText($('a[href*="/author/"]').first().text())) ||
+    (meta('meta[name="author"]', 'meta[property="article:author"]') ??
+      jsonLd.author ??
+      cleanText(
+        $('article a[href*="/author/"], [class*="node-content"] a[href*="/author/"], a[href*="/author/"]')
+          .first()
+          .text(),
+      )) ||
     null;
 
-  // Match Html.kt body extraction heuristic
-  $('script,style,noscript,nav,footer,form,iframe,figure').remove();
+  // Match Html.kt body extraction heuristic (strip sidebar/Editor's Pick/Related News first)
+  $(NOISE_SELECTORS).remove();
   const isBody = (node: any): boolean => {
     const el = $(node);
     const t = cleanText(el.text());
     if (t.length < 30) return false;
-    const lower = t.toLowerCase();
-    if (JUNK_PREFIX.some((p) => lower.startsWith(p))) return false;
+    if (isJunkPrefixText(t)) return false;
     if (isLinkOnly($, el)) return false;
     if (node.tagName === 'li' && hasNestedList(el)) return false;
     return true;
@@ -453,12 +839,11 @@ async function loadArticleDetail(rawUrl: string): Promise<ArticleDetail> {
     const tag = n.tagName.toLowerCase();
     if (tag === 'p' || tag === 'li') {
       if (t.length < 2) continue;
-      const lower = t.toLowerCase();
-      if (JUNK_PREFIX.some((p) => lower.startsWith(p))) continue;
+      if (isJunkPrefixText(t)) continue;
       if (isLinkOnly($, el) || (tag === 'li' && hasNestedList(el))) continue;
       seenText.add(t);
       blocks.push({ text: t, bullet: tag === 'li' });
-    } else if (t.length >= 3 && t.length <= 120) {
+    } else if (t.length >= 3 && t.length <= 120 && !isJunkHeadingText(t)) {
       seenText.add(t);
       blocks.push({ text: t, heading: true });
     }
@@ -595,7 +980,11 @@ app.get('/api/image-proxy', async (req: Request, res: Response) => {
       (host === 'thedailystar.net' ||
         host.endsWith('.thedailystar.net') ||
         host === 'tbsnews.net' ||
-        host.endsWith('.tbsnews.net'));
+        host.endsWith('.tbsnews.net') ||
+        host === 'newagebd.net' ||
+        host.endsWith('.newagebd.net') ||
+        host === 'newagebd.com' ||
+        host.endsWith('.newagebd.com'));
     if (!allowed) {
       res.status(403).end();
       return;

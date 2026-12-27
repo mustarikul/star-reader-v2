@@ -373,10 +373,10 @@ fun ReaderScreen(
     }
 
     DynamicArticleTheme(imageUrl = heroUrl, darkTheme = isDark, amoled = amoled) { _, seedColor ->
-        Box(
-            Modifier
-                .fillMaxSize()
-                .background(MaterialTheme.colorScheme.surface),
+        Surface(
+            modifier = Modifier.fillMaxSize(),
+            color = MaterialTheme.colorScheme.surface,
+            contentColor = MaterialTheme.colorScheme.onSurface,
         ) {
             // Content + chrome + floating capsule blur smoothly behind the AI Summary sheet
             Box(
@@ -442,6 +442,7 @@ fun ReaderScreen(
                             Text(
                                 state.article.title,
                                 style = MaterialTheme.typography.headlineSmall,
+                                color = MaterialTheme.colorScheme.onSurface,
                                 textAlign = TextAlign.Center,
                                 modifier = Modifier.padding(top = 22.dp),
                             )
@@ -459,7 +460,12 @@ fun ReaderScreen(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center,
                     ) {
-                        Text(state.message, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+                        Text(
+                            state.message,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            textAlign = TextAlign.Center,
+                        )
                         Row(Modifier.padding(top = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             Button(onClick = onRetry, shape = CircleShape) { Text("Retry") }
                             OutlinedButton(onClick = { openInBrowser(context, url) }, shape = CircleShape) {
@@ -831,6 +837,7 @@ private fun ExpressiveArticleBody(
                                     platformStyle = ReaderPlatformStyle,
                                     lineHeightStyle = ReaderLineHeightStyle,
                                 ),
+                                color = MaterialTheme.colorScheme.onSurface,
                                 modifier = Modifier.readerPopIn(0L).readAlong(narratedIndex == -1),
                             )
                             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f))
@@ -904,6 +911,7 @@ private fun ExpressiveArticleBody(
                 b.heading -> Text(
                     b.text,
                     style = MaterialTheme.typography.headlineSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 6.dp).readAlong(active),
                 )
                 b.bullet -> Row(
@@ -918,7 +926,12 @@ private fun ExpressiveArticleBody(
                             .clip(RoundedCornerShape(3.dp))
                             .background(MaterialTheme.colorScheme.primary),
                     )
-                    Text(b.text, style = bodyStyle, modifier = Modifier.weight(1f))
+                    Text(
+                        b.text,
+                        style = bodyStyle,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.weight(1f),
+                    )
                 }
                 i == firstBodyIdx && !active && b.text.isNotEmpty() -> {
                     val primary = MaterialTheme.colorScheme.primary
@@ -936,9 +949,19 @@ private fun ExpressiveArticleBody(
                         }
                         append(b.text.substring(firstLen))
                     }
-                    Text(dropText, style = bodyStyle, modifier = padMod)
+                    Text(
+                        dropText,
+                        style = bodyStyle,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = padMod,
+                    )
                 }
-                else -> Text(b.text, style = bodyStyle, modifier = padMod)
+                else -> Text(
+                    b.text,
+                    style = bodyStyle,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = padMod,
+                )
             }
         }
 
@@ -956,7 +979,11 @@ private fun ExpressiveArticleBody(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text("Finished reading", style = MaterialTheme.typography.titleLarge.copy(fontSize = 18.sp))
+                            Text(
+                                "Finished reading",
+                                style = MaterialTheme.typography.titleLarge.copy(fontSize = 18.sp),
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
                             Text(
                                 "Story published by $siteName",
                                 style = MaterialTheme.typography.bodySmall,
@@ -992,23 +1019,26 @@ private fun ExpressiveArticleBody(
                             Spacer(Modifier.width(6.dp))
                             Text("Summarize story", style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.sp))
                         }
-                        Box(
-                            modifier = Modifier
-                                .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.surface)
-                                .clickable(onClick = onOpenSite)
-                                .padding(horizontal = 16.dp, vertical = 10.dp),
+                        Surface(
+                            onClick = onOpenSite,
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.surface,
+                            contentColor = MaterialTheme.colorScheme.onSurface,
                         ) {
                             Row(
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                horizontalArrangement = Arrangement.spacedBy(7.dp),
                             ) {
                                 Text(
                                     "Read on $siteName",
                                     style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.sp, lineHeight = 16.sp),
                                     color = MaterialTheme.colorScheme.onSurface,
                                 )
-                                ExternalLinkIcon(Modifier.size(13.dp), tint = MaterialTheme.colorScheme.onSurface)
+                                ExternalLinkIcon(
+                                    modifier = Modifier.size(14.5.dp),
+                                    tint = MaterialTheme.colorScheme.onSurface,
+                                )
                             }
                         }
                     }

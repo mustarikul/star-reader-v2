@@ -12,6 +12,7 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.starreader.data.CloudflareWebFetcher
 import app.starreader.ui.AppRoot
 import app.starreader.ui.NewsViewModel
 import app.starreader.ui.StarReaderTheme
@@ -22,6 +23,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        CloudflareWebFetcher.init(applicationContext)
         enableEdgeToEdge()
         RefreshWorker.schedule(this)
         if (savedInstanceState == null) handle(intent)
@@ -31,10 +33,15 @@ class MainActivity : ComponentActivity() {
             val useWallpaperColor by vm.useWallpaperColor.collectAsStateWithLifecycle()
             val dark = override ?: isSystemInDarkTheme()
 
-            DisposableEffect(dark) {
+            DisposableEffect(dark, useWallpaperColor, amoled) {
+                val style = if (dark) {
+                    SystemBarStyle.dark(Color.TRANSPARENT)
+                } else {
+                    SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+                }
                 enableEdgeToEdge(
-                    statusBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { dark },
-                    navigationBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { dark },
+                    statusBarStyle = style,
+                    navigationBarStyle = style,
                 )
                 onDispose {}
             }

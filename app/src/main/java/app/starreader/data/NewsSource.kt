@@ -42,7 +42,7 @@ object Sources {
     /** Virtual section: both sites merged. */
     val ALL = Section("All", "/", "all")
 
-    val all: List<NewsSource> by lazy { listOf(DailyStarSource, TbsSource) }
+    val all: List<NewsSource> by lazy { listOf(DailyStarSource, TbsSource, NewAgeSource) }
 
     fun byId(id: String): NewsSource? = all.firstOrNull { it.id == id }
 

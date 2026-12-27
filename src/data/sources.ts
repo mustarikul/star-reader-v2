@@ -12,7 +12,7 @@ export interface Category {
 }
 
 export interface NewsSourceMeta {
-  id: 'ds' | 'tbs';
+  id: 'ds' | 'tbs' | 'na';
   name: string;
   shortName: string;
   baseUrl: string;
@@ -26,7 +26,7 @@ export interface Article {
   title: string;
   imageUrl: string | null;
   category: string;
-  source: 'ds' | 'tbs';
+  source: 'ds' | 'tbs' | 'na';
   publishedAt: number;
 }
 
@@ -41,7 +41,7 @@ export interface ArticleDetail {
   title: string;
   imageUrl: string | null;
   category: string;
-  source: 'ds' | 'tbs';
+  source: 'ds' | 'tbs' | 'na';
   standfirst: string | null;
   published: string | null;
   author: string | null;
@@ -225,7 +225,85 @@ export const TBS_SOURCE: NewsSourceMeta = {
   ],
 };
 
-export const ALL_SOURCES: NewsSourceMeta[] = [DAILY_STAR_SOURCE, TBS_SOURCE];
+export const NEW_AGE_SOURCE: NewsSourceMeta = {
+  id: 'na',
+  name: 'New Age',
+  shortName: 'New Age',
+  baseUrl: 'https://www.newagebd.net',
+  latest: { label: 'Latest', path: '/latest', source: 'na' },
+  home: { label: 'Latest', path: '/latest', source: 'na' },
+  categories: [
+    cat('na', 'Latest', '/latest'),
+    cat('na', 'Front Page', '/'),
+    cat('na', 'Bangladesh', '/articlelist/41/bangladesh', [
+      ['Country', '/articlelist/49/country'],
+      ['Politics', '/articlelist/42/politics'],
+      ['Foreign Affairs', '/articlelist/47/foreign-affairs'],
+      ['Elections', '/articlelist/44/elections'],
+      ['Education', '/articlelist/46/education'],
+      ['Environment', '/articlelist/45/environment-climate-change'],
+      ['Human Rights', '/articlelist/43/human-rights'],
+      ['Diaspora', '/articlelist/48/diaspora'],
+      ['Law & Order', '/articlelist/151/law-order'],
+    ]),
+    cat('na', 'Business', '/articlelist/29/business-economy', [
+      ['Apparel', '/articlelist/93/apparel'],
+      ['Banking', '/articlelist/90/banking'],
+      ['Commodities', '/articlelist/97/commodities'],
+      ['Power & Energy', '/articlelist/96/power-energy'],
+      ['Stocks', '/articlelist/92/stocks'],
+      ['Tax', '/articlelist/91/tax'],
+      ['Telecom', '/articlelist/94/telecom'],
+      ['Trade & Commerce', '/articlelist/95/trade-commerce'],
+      ['Corporate', '/articlelist/119/corporate'],
+    ]),
+    cat('na', 'World', '/articlelist/31/world', [
+      ['Asia', '/articlelist/36/asia'],
+      ['South Asia', '/articlelist/73/south-asia'],
+      ['Africa', '/articlelist/75/africa'],
+      ['Europe', '/articlelist/37/europe'],
+      ['Middle East', '/articlelist/39/middle-east'],
+      ['Latin America', '/articlelist/74/latin-america'],
+      ['North America', '/articlelist/38/north-america'],
+      ['Oceania', '/articlelist/76/oceania'],
+    ]),
+    cat('na', 'Sports', '/articlelist/22/sports', [
+      ['Cricket', '/articlelist/85/cricket'],
+      ['Football', '/articlelist/86/football'],
+      ['Tennis', '/articlelist/87/tennis'],
+      ['Chess', '/articlelist/89/chess'],
+      ['Golf', '/articlelist/88/golf'],
+      ['Hockey', '/articlelist/84/hockey'],
+      ['FIFA World Cup 2026', '/articlelist/117/fifa-world-cup-2026'],
+    ]),
+    cat('na', 'Editorial', '/articlelist/25/editorial'),
+    cat('na', 'Timeout', '/articlelist/27/entertainment', [
+      ['Exhibition', '/articlelist/83/exhibition'],
+      ['Film', '/articlelist/78/film'],
+      ['Literature', '/articlelist/82/literature'],
+      ['Music', '/articlelist/81/music'],
+      ['Television', '/articlelist/80/television'],
+      ['Theatre', '/articlelist/79/theatre'],
+      ['OTT', '/articlelist/77/ott'],
+    ]),
+    cat(
+      'na',
+      'More',
+      '/articlelist/12/science-n-technology',
+      [
+        ['Health', '/articlelist/10/health'],
+        ['Campus Bites', '/articlelist/107/campus-bites'],
+        ['Specials', '/articlelist/7/new-age-specials'],
+        ['Business Magazine', '/articlelist/112/new-age-business-magazine'],
+        ['Magazine', '/articlelist/135/magazine'],
+        ['Supplement', '/articlelist/136/supplementary'],
+      ],
+      'Sci & Tech',
+    ),
+  ],
+};
+
+export const ALL_SOURCES: NewsSourceMeta[] = [DAILY_STAR_SOURCE, TBS_SOURCE, NEW_AGE_SOURCE];
 
 export function sourceById(id: string): NewsSourceMeta | undefined {
   return ALL_SOURCES.find((s) => s.id === id);
@@ -242,6 +320,10 @@ export function categoryOfSection(section: Section): Category | undefined {
 export function highResImage(sourceId: string, url: string): string {
   if (sourceId === 'ds') {
     return url.replace(/\/styles\/[^/]+\/public\//, '/styles/big_580_435/public/');
+  }
+  if (sourceId === 'na') {
+    if (/\/files\/img\/default(?:-md)?\.(?:jpe?g|png|webp)/i.test(url)) return url;
+    return url.replace(/_(?:medium|og)(\.(?:jpe?g|png|webp))(?=\?|$)/i, '$1');
   }
   return url;
 }
