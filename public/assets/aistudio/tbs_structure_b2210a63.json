@@ -1,0 +1,3657 @@
+{
+  "site": {
+    "name": "The Business Standard",
+    "base_url": "https://www.tbsnews.net",
+    "latest_url": "https://www.tbsnews.net/latest",
+    "generator_meta": "RSI LAB",
+    "platform_hints": "Drupal-style markup (body classes page-node/page-node-<nid>, node-type-news, section-<category>, view-* classes) behind Cloudflare",
+    "html_lang": "en",
+    "title_suffix": " | The Business Standard"
+  },
+  "generated_at_utc": "2026-12-27T05:25:16.735086+00:00",
+  "capture": {
+    "method": "Real Microsoft Edge browser (headed) controlled through the browse CDP-extension relay; not a synthetic HTML download for these three files. For each page: navigate, wait for load/'settle', wait for target selector visible, optionally scroll to bottom and back, then save document.documentElement.outerHTML.",
+    "headless": false,
+    "browser_label": "Microsoft Edge 156.0.0.0 (Chromium 156) on Windows, controlled through browser CDP extension relay",
+    "browser_user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36 Edg/156.0.0.0",
+    "platform": "Win32",
+    "viewports": {
+      "latest": {
+        "width": 1442,
+        "height": 754,
+        "scroll_height": 15474
+      },
+      "articles": {
+        "width": 1442,
+        "height": 707
+      }
+    },
+    "captures": [
+      {
+        "file": "tbs_latest.html",
+        "bytes": 332935,
+        "sha256": "3177f7f0c83ca935c5af18c8dfac309acf30c69168d67afe09409012baec434b",
+        "modified_at_utc": "2026-12-27T05:16:11.492834+00:00"
+      },
+      {
+        "file": "tbs_article_1.html",
+        "bytes": 112423,
+        "sha256": "5975f484086fb3461393d462b2669531d0ec07b1f917ecb044626a4b77067804",
+        "modified_at_utc": "2026-12-27T05:09:15.374450+00:00"
+      },
+      {
+        "file": "tbs_article_2.html",
+        "bytes": 112225,
+        "sha256": "697b03f5bc1902a20604ec1186815340c6d502438c48a93a742147d8eb17cff2",
+        "modified_at_utc": "2026-12-27T05:09:25.417242+00:00"
+      },
+      {
+        "file": "tbs_http_diagnostics.json",
+        "bytes": 57311,
+        "sha256": "4f72cc63cf5a50284f6c2bc3a580bafac8b18b23e5b128b218add1baedf3e117",
+        "modified_at_utc": "2026-12-27T05:19:43.395455+00:00"
+      }
+    ],
+    "notes": [
+      "tbs_latest.html was recaptured at 2026-12-27T05:16:11Z with 178 cards; /latest had 176 cards ~9 minutes earlier (05:07 UTC) and 181 cards at 05:24:51Z, so the page is continuously updated. The plain-HTTP diagnostic snapshot was also 178 cards and matched the saved rendered cards exactly (same SHA-256 of URL list).",
+      "tbs_article_1.html and tbs_article_2.html were each re-navigated fresh and captured with exactly one article.node, after an earlier capture attempt while scrolling had pulled in extra streamed article nodes; the saved files are the clean single-article captures.",
+      "tbs_article_1.html has 1 global <h1>; tbs_article_2.html has 2 global <h1> because its rich-text body contains an <h1>. The main headline selector is article.node > header > h1.",
+      "The rendered article HTML includes browser-injected ShareThis buttons, an ad-overlay GIF/script and Cloudflare beacon references; those are catalogued as noise in article_page.noise_and_promo_selectors."
+    ]
+  },
+  "http_diagnostics_table": [
+    {
+      "label": "latest",
+      "request_url": "https://www.tbsnews.net/latest",
+      "final_url": "https://www.tbsnews.net/latest",
+      "http_status": 200,
+      "elapsed_ms": 445.4,
+      "response_bytes": 312872,
+      "redirect_chain": [],
+      "redirect_count": 0,
+      "headers": {
+        "server": "cloudflare",
+        "content-type": "text/html; charset=utf-8",
+        "cf-ray": "a705df8dbac1f30b-DAC",
+        "cf-mitigated": null,
+        "location": null,
+        "set-cookie": null,
+        "retry-after": null
+      },
+      "error": null
+    },
+    {
+      "label": "article_1",
+      "request_url": "https://www.tbsnews.net/bangladesh/aa-shoes-workers-block-dhaka-ctg-highway-over-unpaid-wages-1643891",
+      "final_url": "https://www.tbsnews.net/bangladesh/aa-shoes-workers-block-dhaka-ctg-highway-over-unpaid-wages-1643891",
+      "http_status": 200,
+      "elapsed_ms": 349.3,
+      "response_bytes": 89147,
+      "redirect_chain": [],
+      "redirect_count": 0,
+      "headers": {
+        "server": "cloudflare",
+        "content-type": "text/html; charset=utf-8",
+        "cf-ray": "a705df913aef0eed-DAC",
+        "cf-mitigated": null,
+        "location": null,
+        "set-cookie": null,
+        "retry-after": null
+      },
+      "error": null
+    },
+    {
+      "label": "article_2",
+      "request_url": "https://www.tbsnews.net/bangladesh/political-uncertainty-ramadan-cast-shadow-over-tk400cr-flower-market-jashore-1643801",
+      "final_url": "https://www.tbsnews.net/bangladesh/political-uncertainty-ramadan-cast-shadow-over-tk400cr-flower-market-jashore-1643801",
+      "http_status": 200,
+      "elapsed_ms": 408.7,
+      "response_bytes": 94472,
+      "redirect_chain": [],
+      "redirect_count": 0,
+      "headers": {
+        "server": "cloudflare",
+        "content-type": "text/html; charset=utf-8",
+        "cf-ray": "a705df941ee8b60e-DAC",
+        "cf-mitigated": null,
+        "location": null,
+        "set-cookie": null,
+        "retry-after": null
+      },
+      "error": null
+    },
+    {
+      "label": "article_3",
+      "request_url": "https://www.tbsnews.net/supplement/proven-wash-models-need-wider-adoption-across-urban-bangladesh-1643886",
+      "final_url": "https://www.tbsnews.net/supplement/proven-wash-models-need-wider-adoption-across-urban-bangladesh-1643886",
+      "http_status": 200,
+      "elapsed_ms": 894.8,
+      "response_bytes": 99387,
+      "redirect_chain": [],
+      "redirect_count": 0,
+      "headers": {
+        "server": "cloudflare",
+        "content-type": "text/html; charset=utf-8",
+        "cf-ray": "a705df9a6a7ea9cf-DAC",
+        "cf-mitigated": null,
+        "location": null,
+        "set-cookie": null,
+        "retry-after": null
+      },
+      "error": null
+    },
+    {
+      "label": "article_4",
+      "request_url": "https://www.tbsnews.net/world/heat-hits-record-year-again-sao-paulo-1643876",
+      "final_url": "https://www.tbsnews.net/world/heat-hits-record-year-again-sao-paulo-1643876",
+      "http_status": 200,
+      "elapsed_ms": 894.8,
+      "response_bytes": 89255,
+      "redirect_chain": [],
+      "redirect_count": 0,
+      "headers": {
+        "server": "cloudflare",
+        "content-type": "text/html; charset=utf-8",
+        "cf-ray": "a705dfa0fcef7b77-DAC",
+        "cf-mitigated": null,
+        "location": null,
+        "set-cookie": null,
+        "retry-after": null
+      },
+      "error": null
+    },
+    {
+      "label": "article_5",
+      "request_url": "https://www.tbsnews.net/world/13-dead-bolivia-el-nino-linked-heat-wave-1643871",
+      "final_url": "https://www.tbsnews.net/world/13-dead-bolivia-el-nino-linked-heat-wave-1643871",
+      "http_status": 200,
+      "elapsed_ms": 754.0,
+      "response_bytes": 90525,
+      "redirect_chain": [],
+      "redirect_count": 0,
+      "headers": {
+        "server": "cloudflare",
+        "content-type": "text/html; charset=utf-8",
+        "cf-ray": "a705dfa64fa38d38-DAC",
+        "cf-mitigated": null,
+        "location": null,
+        "set-cookie": null,
+        "retry-after": null
+      },
+      "error": null
+    }
+  ],
+  "http_diagnostics": {
+    "generated_at_utc": "2026-12-27T05:19:19.935581+00:00",
+    "completed_at_utc": "2026-12-27T05:19:43.391349+00:00",
+    "client": {
+      "library": "requests",
+      "library_version": "2.34.2",
+      "user_agent": "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36",
+      "default_headers": {
+        "User-Agent": "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36",
+        "Accept-Language": "en"
+      },
+      "timeout_seconds": 20,
+      "allow_redirects": true,
+      "slow_threshold_ms": 1000.0,
+      "note": "requests adds its normal transport headers (e.g. Accept-Encoding and Connection) in addition to the two headers configured above."
+    },
+    "latest": {
+      "label": "latest",
+      "request_url": "https://www.tbsnews.net/latest",
+      "request_headers": {
+        "User-Agent": "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36",
+        "Accept-Encoding": "gzip, deflate",
+        "Accept": "*/*",
+        "Connection": "keep-alive",
+        "Accept-Language": "en"
+      },
+      "final_url": "https://www.tbsnews.net/latest",
+      "http_status": 200,
+      "elapsed_ms": 445.4,
+      "redirect_chain": [],
+      "redirect_count": 0,
+      "response_bytes": 312872,
+      "headers": {
+        "server": "cloudflare",
+        "content-type": "text/html; charset=utf-8",
+        "cf-ray": "a705df8dbac1f30b-DAC",
+        "cf-mitigated": null,
+        "location": null,
+        "set-cookie": null,
+        "retry-after": null
+      },
+      "all_response_headers": {
+        "Date": "Sun, 27 Dec 2026 05:19:57 GMT",
+        "Content-Type": "text/html; charset=utf-8",
+        "Transfer-Encoding": "chunked",
+        "Connection": "keep-alive",
+        "Server": "cloudflare",
+        "X-Drupal-Cache": "MISS",
+        "Content-Language": "en",
+        "X-Frame-Options": "SAMEORIGIN",
+        "X-Content-Type-Options": "nosniff",
+        "X-UA-Compatible": "IE=edge",
+        "X-Generator": "RSI LAB",
+        "Link": "<https://www.tbsnews.net/latest>; rel=\"canonical\",<https://www.tbsnews.net/latest>; rel=\"shortlink\"",
+        "Cache-Control": "public, max-age=300",
+        "Last-Modified": "Sun, 27 Dec 2026 05:10:08 GMT",
+        "expires": "Sun, 19 Nov 1978 05:00:00 GMT",
+        "Vary": "Cookie, accept-encoding",
+        "cf-cache-status": "HIT",
+        "X-RSI-Cache": "HIT",
+        "Age": "145",
+        "Content-Encoding": "gzip",
+        "CF-RAY": "a705df8dbac1f30b-DAC",
+        "alt-svc": "h3=\":443\"; ma=86400"
+      },
+      "error": null,
+      "cards_total": 178,
+      "unique_article_urls_total": 178,
+      "first_card_url": "https://www.tbsnews.net/bangladesh/aa-shoes-workers-block-dhaka-ctg-highway-over-unpaid-wages-1643891",
+      "last_card_url": "https://www.tbsnews.net/world/south-asia/8-killed-meghalaya-coal-mine-explosion-several-feared-trapped-1643006",
+      "all_card_urls_sha256": "2ee5da3b6dde7f1d0a8caf8ee34c42675edcbddd00cb73c0c6415ed358cb0f1b",
+      "pagination_controls_found": 0,
+      "extracted_article_urls": [
+        "https://www.tbsnews.net/bangladesh/aa-shoes-workers-block-dhaka-ctg-highway-over-unpaid-wages-1643891",
+        "https://www.tbsnews.net/bangladesh/political-uncertainty-ramadan-cast-shadow-over-tk400cr-flower-market-jashore-1643801",
+        "https://www.tbsnews.net/supplement/proven-wash-models-need-wider-adoption-across-urban-bangladesh-1643886",
+        "https://www.tbsnews.net/world/heat-hits-record-year-again-sao-paulo-1643876",
+        "https://www.tbsnews.net/world/13-dead-bolivia-el-nino-linked-heat-wave-1643871"
+      ],
+      "title_text": "Latest | The Business Standard",
+      "canonical": "https://www.tbsnews.net/latest"
+    },
+    "articles": [
+      {
+        "request_url": "https://www.tbsnews.net/bangladesh/aa-shoes-workers-block-dhaka-ctg-highway-over-unpaid-wages-1643891",
+        "request_headers": {
+          "User-Agent": "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36",
+          "Accept-Encoding": "gzip, deflate",
+          "Accept": "*/*",
+          "Connection": "keep-alive",
+          "Accept-Language": "en"
+        },
+        "final_url": "https://www.tbsnews.net/bangladesh/aa-shoes-workers-block-dhaka-ctg-highway-over-unpaid-wages-1643891",
+        "http_status": 200,
+        "elapsed_ms": 349.3,
+        "redirect_chain": [],
+        "redirect_count": 0,
+        "response_bytes": 89147,
+        "headers": {
+          "server": "cloudflare",
+          "content-type": "text/html; charset=utf-8",
+          "cf-ray": "a705df913aef0eed-DAC",
+          "cf-mitigated": null,
+          "location": null,
+          "set-cookie": null,
+          "retry-after": null
+        },
+        "all_response_headers": {
+          "Date": "Sun, 27 Dec 2026 05:19:57 GMT",
+          "Content-Type": "text/html; charset=utf-8",
+          "Transfer-Encoding": "chunked",
+          "Connection": "keep-alive",
+          "Server": "cloudflare",
+          "X-Drupal-Cache": "MISS",
+          "Content-Language": "en",
+          "X-Frame-Options": "SAMEORIGIN",
+          "X-Content-Type-Options": "nosniff",
+          "X-UA-Compatible": "IE=edge",
+          "X-Generator": "RSI LAB",
+          "Link": "<https://www.tbsnews.net/bangladesh/aa-shoes-workers-block-dhaka-ctg-highway-over-unpaid-wages-1643891>; rel=\"canonical\",<https://www.tbsnews.net/node/1643891>; rel=\"shortlink\"",
+          "Cache-Control": "public, max-age=300",
+          "Last-Modified": "Sun, 27 Dec 2026 05:10:02 GMT",
+          "Expires": "Sun, 19 Nov 1978 05:00:00 GMT",
+          "Vary": "Cookie, accept-encoding",
+          "cf-cache-status": "HIT",
+          "X-RSI-Cache": "HIT",
+          "Age": "279",
+          "Content-Encoding": "gzip",
+          "CF-RAY": "a705df913aef0eed-DAC",
+          "alt-svc": "h3=\":443\"; ma=86400"
+        },
+        "error": null,
+        "page_title": "A&A Shoes workers block Dhaka-Ctg highway over unpaid wages | The Business Standard",
+        "headline": "A&A Shoes workers block Dhaka-Ctg highway over unpaid wages",
+        "cloudflare_insights_beacon_present": false,
+        "canonical": "https://www.tbsnews.net/bangladesh/aa-shoes-workers-block-dhaka-ctg-highway-over-unpaid-wages-1643891",
+        "is_slow": false,
+        "failed": false
+      },
+      {
+        "request_url": "https://www.tbsnews.net/bangladesh/political-uncertainty-ramadan-cast-shadow-over-tk400cr-flower-market-jashore-1643801",
+        "request_headers": {
+          "User-Agent": "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36",
+          "Accept-Encoding": "gzip, deflate",
+          "Accept": "*/*",
+          "Connection": "keep-alive",
+          "Accept-Language": "en"
+        },
+        "final_url": "https://www.tbsnews.net/bangladesh/political-uncertainty-ramadan-cast-shadow-over-tk400cr-flower-market-jashore-1643801",
+        "http_status": 200,
+        "elapsed_ms": 408.7,
+        "redirect_chain": [],
+        "redirect_count": 0,
+        "response_bytes": 94472,
+        "headers": {
+          "server": "cloudflare",
+          "content-type": "text/html; charset=utf-8",
+          "cf-ray": "a705df941ee8b60e-DAC",
+          "cf-mitigated": null,
+          "location": null,
+          "set-cookie": null,
+          "retry-after": null
+        },
+        "all_response_headers": {
+          "Date": "Sun, 27 Dec 2026 05:19:58 GMT",
+          "Content-Type": "text/html; charset=utf-8",
+          "Transfer-Encoding": "chunked",
+          "Connection": "keep-alive",
+          "Server": "cloudflare",
+          "X-Drupal-Cache": "MISS",
+          "Content-Language": "en",
+          "X-Frame-Options": "SAMEORIGIN",
+          "X-Content-Type-Options": "nosniff",
+          "X-UA-Compatible": "IE=edge",
+          "X-Generator": "RSI LAB",
+          "Link": "<https://www.tbsnews.net/bangladesh/political-uncertainty-ramadan-cast-shadow-over-tk400cr-flower-market-jashore-1643801>; rel=\"canonical\",<https://www.tbsnews.net/node/1643801>; rel=\"shortlink\"",
+          "Cache-Control": "public, max-age=300",
+          "Last-Modified": "Sun, 27 Dec 2026 05:10:11 GMT",
+          "expires": "Sun, 19 Nov 1978 05:00:00 GMT",
+          "Vary": "Cookie, accept-encoding",
+          "cf-cache-status": "HIT",
+          "X-RSI-Cache": "HIT",
+          "Age": "145",
+          "Content-Encoding": "gzip",
+          "CF-RAY": "a705df941ee8b60e-DAC",
+          "alt-svc": "h3=\":443\"; ma=86400"
+        },
+        "error": null,
+        "page_title": "Political uncertainty, Ramadan cast shadow over Tk400cr flower market in Jashore | The Business Standard",
+        "headline": "Political uncertainty, Ramadan cast shadow over Tk400cr flower market in Jashore",
+        "cloudflare_insights_beacon_present": false,
+        "canonical": "https://www.tbsnews.net/bangladesh/political-uncertainty-ramadan-cast-shadow-over-tk400cr-flower-market-jashore-1643801",
+        "is_slow": false,
+        "failed": false
+      },
+      {
+        "request_url": "https://www.tbsnews.net/supplement/proven-wash-models-need-wider-adoption-across-urban-bangladesh-1643886",
+        "request_headers": {
+          "User-Agent": "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36",
+          "Accept-Encoding": "gzip, deflate",
+          "Accept": "*/*",
+          "Connection": "keep-alive",
+          "Accept-Language": "en"
+        },
+        "final_url": "https://www.tbsnews.net/supplement/proven-wash-models-need-wider-adoption-across-urban-bangladesh-1643886",
+        "http_status": 200,
+        "elapsed_ms": 894.8,
+        "redirect_chain": [],
+        "redirect_count": 0,
+        "response_bytes": 99387,
+        "headers": {
+          "server": "cloudflare",
+          "content-type": "text/html; charset=utf-8",
+          "cf-ray": "a705df9a6a7ea9cf-DAC",
+          "cf-mitigated": null,
+          "location": null,
+          "set-cookie": null,
+          "retry-after": null
+        },
+        "all_response_headers": {
+          "Date": "Sun, 27 Dec 2026 05:19:59 GMT",
+          "Content-Type": "text/html; charset=utf-8",
+          "Transfer-Encoding": "chunked",
+          "Connection": "keep-alive",
+          "Server": "cloudflare",
+          "X-Drupal-Cache": "MISS",
+          "Content-Language": "en",
+          "X-Frame-Options": "SAMEORIGIN",
+          "X-Content-Type-Options": "nosniff",
+          "X-UA-Compatible": "IE=edge",
+          "X-Generator": "RSI LAB",
+          "Link": "<https://www.tbsnews.net/supplement/proven-wash-models-need-wider-adoption-across-urban-bangladesh-1643886>; rel=\"canonical\",<https://www.tbsnews.net/node/1643886>; rel=\"shortlink\"",
+          "Cache-Control": "public, max-age=300",
+          "Last-Modified": "Sun, 27 Dec 2026 05:10:04 GMT",
+          "Expires": "Sun, 19 Nov 1978 05:00:00 GMT",
+          "Vary": "Cookie, accept-encoding",
+          "cf-cache-status": "HIT",
+          "X-RSI-Cache": "HIT",
+          "Age": "145",
+          "Content-Encoding": "gzip",
+          "CF-RAY": "a705df9a6a7ea9cf-DAC",
+          "alt-svc": "h3=\":443\"; ma=86400"
+        },
+        "error": null,
+        "page_title": "Proven WASH models need wider adoption across urban Bangladesh | The Business Standard",
+        "headline": "Proven WASH models need wider adoption across urban Bangladesh",
+        "cloudflare_insights_beacon_present": false,
+        "canonical": "https://www.tbsnews.net/supplement/proven-wash-models-need-wider-adoption-across-urban-bangladesh-1643886",
+        "is_slow": false,
+        "failed": false
+      },
+      {
+        "request_url": "https://www.tbsnews.net/world/heat-hits-record-year-again-sao-paulo-1643876",
+        "request_headers": {
+          "User-Agent": "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36",
+          "Accept-Encoding": "gzip, deflate",
+          "Accept": "*/*",
+          "Connection": "keep-alive",
+          "Accept-Language": "en"
+        },
+        "final_url": "https://www.tbsnews.net/world/heat-hits-record-year-again-sao-paulo-1643876",
+        "http_status": 200,
+        "elapsed_ms": 894.8,
+        "redirect_chain": [],
+        "redirect_count": 0,
+        "response_bytes": 89255,
+        "headers": {
+          "server": "cloudflare",
+          "content-type": "text/html; charset=utf-8",
+          "cf-ray": "a705dfa0fcef7b77-DAC",
+          "cf-mitigated": null,
+          "location": null,
+          "set-cookie": null,
+          "retry-after": null
+        },
+        "all_response_headers": {
+          "Date": "Sun, 27 Dec 2026 05:20:00 GMT",
+          "Content-Type": "text/html; charset=utf-8",
+          "Transfer-Encoding": "chunked",
+          "Connection": "keep-alive",
+          "Server": "cloudflare",
+          "X-Drupal-Cache": "MISS",
+          "Content-Language": "en",
+          "X-Frame-Options": "SAMEORIGIN",
+          "X-Content-Type-Options": "nosniff",
+          "X-UA-Compatible": "IE=edge",
+          "X-Generator": "RSI LAB",
+          "Link": "<https://www.tbsnews.net/world/heat-hits-record-year-again-sao-paulo-1643876>; rel=\"canonical\",<https://www.tbsnews.net/node/1643876>; rel=\"shortlink\"",
+          "Cache-Control": "public, max-age=300",
+          "Last-Modified": "Sun, 27 Dec 2026 05:06:26 GMT",
+          "Expires": "Sun, 19 Nov 1978 05:00:00 GMT",
+          "Vary": "Cookie, accept-encoding",
+          "cf-cache-status": "HIT",
+          "X-RSI-Cache": "HIT",
+          "Age": "274",
+          "Content-Encoding": "gzip",
+          "CF-RAY": "a705dfa0fcef7b77-DAC",
+          "alt-svc": "h3=\":443\"; ma=86400"
+        },
+        "error": null,
+        "page_title": "Heat hits record for year again in Sao Paulo | The Business Standard",
+        "headline": "Heat hits record for year again in Sao Paulo",
+        "cloudflare_insights_beacon_present": false,
+        "canonical": "https://www.tbsnews.net/world/heat-hits-record-year-again-sao-paulo-1643876",
+        "is_slow": false,
+        "failed": false
+      },
+      {
+        "request_url": "https://www.tbsnews.net/world/13-dead-bolivia-el-nino-linked-heat-wave-1643871",
+        "request_headers": {
+          "User-Agent": "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36",
+          "Accept-Encoding": "gzip, deflate",
+          "Accept": "*/*",
+          "Connection": "keep-alive",
+          "Accept-Language": "en"
+        },
+        "final_url": "https://www.tbsnews.net/world/13-dead-bolivia-el-nino-linked-heat-wave-1643871",
+        "http_status": 200,
+        "elapsed_ms": 754.0,
+        "redirect_chain": [],
+        "redirect_count": 0,
+        "response_bytes": 90525,
+        "headers": {
+          "server": "cloudflare",
+          "content-type": "text/html; charset=utf-8",
+          "cf-ray": "a705dfa64fa38d38-DAC",
+          "cf-mitigated": null,
+          "location": null,
+          "set-cookie": null,
+          "retry-after": null
+        },
+        "all_response_headers": {
+          "Date": "Sun, 27 Dec 2026 05:20:01 GMT",
+          "Content-Type": "text/html; charset=utf-8",
+          "Transfer-Encoding": "chunked",
+          "Connection": "keep-alive",
+          "Server": "cloudflare",
+          "X-Drupal-Cache": "MISS",
+          "Content-Language": "en",
+          "X-Frame-Options": "SAMEORIGIN",
+          "X-Content-Type-Options": "nosniff",
+          "X-UA-Compatible": "IE=edge",
+          "X-Generator": "RSI LAB",
+          "Link": "<https://www.tbsnews.net/world/13-dead-bolivia-el-nino-linked-heat-wave-1643871>; rel=\"canonical\",<https://www.tbsnews.net/node/1643871>; rel=\"shortlink\"",
+          "Cache-Control": "public, max-age=300",
+          "Last-Modified": "Sun, 27 Dec 2026 05:11:52 GMT",
+          "Expires": "Sun, 19 Nov 1978 05:00:00 GMT",
+          "Vary": "Cookie, accept-encoding",
+          "cf-cache-status": "HIT",
+          "X-RSI-Cache": "HIT",
+          "Age": "146",
+          "Content-Encoding": "gzip",
+          "CF-RAY": "a705dfa64fa38d38-DAC",
+          "alt-svc": "h3=\":443\"; ma=86400"
+        },
+        "error": null,
+        "page_title": "13 dead in Bolivia in El Nino-linked heat wave | The Business Standard",
+        "headline": "13 dead in Bolivia in El Nino-linked heat wave",
+        "cloudflare_insights_beacon_present": false,
+        "canonical": "https://www.tbsnews.net/world/13-dead-bolivia-el-nino-linked-heat-wave-1643871",
+        "is_slow": false,
+        "failed": false
+      }
+    ],
+    "retry_with_full_browser_headers": {
+      "headers": {
+        "User-Agent": "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36",
+        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7",
+        "Accept-Language": "en-US,en;q=0.9",
+        "Sec-Fetch-Dest": "document",
+        "Sec-Fetch-Mode": "navigate",
+        "Sec-Fetch-Site": "none",
+        "Sec-Fetch-User": "?1",
+        "Upgrade-Insecure-Requests": "1",
+        "sec-ch-ua": "\"Chromium\";v=\"124\", \"Google Chrome\";v=\"124\", \"Not-A.Brand\";v=\"99\"",
+        "sec-ch-ua-mobile": "?1",
+        "sec-ch-ua-platform": "\"Android\""
+      },
+      "failed_or_slow_urls_from_initial_pass": [],
+      "policy": "Retry every initial article request that failed or took >=1000 ms with full browser navigation headers.",
+      "policy_result": "No URL qualified (0 failed, 0 slow); all 5 URLs were nevertheless re-requested as a control.",
+      "behavioral_differences_note": "No article URL failed and none reached the >=1000 ms 'slow' threshold, so the conditional retry list was empty. As a control, all 5 URLs were re-requested with full browser navigation headers. HTTP-level behavior was identical for all 5 (same 200 status, final URL, redirect count, <title> and headline: True). However, exact response byte counts were NOT equal: browser-header responses were larger by [361] bytes for every URL. A direct diff of the simple-header vs browser-header response for the same article shows the full browser Accept header causes Cloudflare to inject an extra 360-character Cloudflare Insights <script type=\"module\" src=\"https://static.cloudflareinsights.com/beacon.min.js/...\" ...></script> line immediately before </body> (+361 bytes with newline). Cloudflare's __cf_email__ obfuscation tokens are also randomized per response, so raw HTML hash/byte equality is never stable even for identical content. Wall-clock timing and Cloudflare cache status varied, but there was no challenge, block, redirect, or content change. This indicates the extra browser headers did not turn a failing request into a success; simple requests already succeed.",
+      "results": [
+        {
+          "request_url": "https://www.tbsnews.net/bangladesh/aa-shoes-workers-block-dhaka-ctg-highway-over-unpaid-wages-1643891",
+          "request_headers": {
+            "User-Agent": "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36",
+            "Accept-Encoding": "gzip, deflate",
+            "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7",
+            "Connection": "keep-alive",
+            "Accept-Language": "en-US,en;q=0.9",
+            "Sec-Fetch-Dest": "document",
+            "Sec-Fetch-Mode": "navigate",
+            "Sec-Fetch-Site": "none",
+            "Sec-Fetch-User": "?1",
+            "Upgrade-Insecure-Requests": "1",
+            "sec-ch-ua": "\"Chromium\";v=\"124\", \"Google Chrome\";v=\"124\", \"Not-A.Brand\";v=\"99\"",
+            "sec-ch-ua-mobile": "?1",
+            "sec-ch-ua-platform": "\"Android\""
+          },
+          "final_url": "https://www.tbsnews.net/bangladesh/aa-shoes-workers-block-dhaka-ctg-highway-over-unpaid-wages-1643891",
+          "http_status": 200,
+          "elapsed_ms": 708.7,
+          "redirect_chain": [],
+          "redirect_count": 0,
+          "response_bytes": 89508,
+          "headers": {
+            "server": "cloudflare",
+            "content-type": "text/html; charset=utf-8",
+            "cf-ray": "a705dfab8b7ba9fd-DAC",
+            "cf-mitigated": null,
+            "location": null,
+            "set-cookie": null,
+            "retry-after": null
+          },
+          "all_response_headers": {
+            "Date": "Sun, 27 Dec 2026 05:20:01 GMT",
+            "Content-Type": "text/html; charset=utf-8",
+            "Transfer-Encoding": "chunked",
+            "Connection": "keep-alive",
+            "Server": "cloudflare",
+            "Server-Timing": "cfCacheStatus;desc=\"HIT\", cfEdge;dur=3,cfOrigin;dur=0",
+            "X-Drupal-Cache": "MISS",
+            "Content-Language": "en",
+            "X-Frame-Options": "SAMEORIGIN",
+            "X-Content-Type-Options": "nosniff",
+            "X-UA-Compatible": "IE=edge",
+            "X-Generator": "RSI LAB",
+            "Link": "<https://www.tbsnews.net/bangladesh/aa-shoes-workers-block-dhaka-ctg-highway-over-unpaid-wages-1643891>; rel=\"canonical\",<https://www.tbsnews.net/node/1643891>; rel=\"shortlink\"",
+            "Cache-Control": "public, max-age=300",
+            "Last-Modified": "Sun, 27 Dec 2026 05:10:02 GMT",
+            "Expires": "Sun, 19 Nov 1978 05:00:00 GMT",
+            "Vary": "Cookie, accept-encoding",
+            "X-RSI-Cache": "HIT",
+            "Age": "283",
+            "cf-cache-status": "HIT",
+            "Content-Encoding": "gzip",
+            "CF-RAY": "a705dfab8b7ba9fd-DAC",
+            "alt-svc": "h3=\":443\"; ma=86400"
+          },
+          "error": null,
+          "page_title": "A&A Shoes workers block Dhaka-Ctg highway over unpaid wages | The Business Standard",
+          "headline": "A&A Shoes workers block Dhaka-Ctg highway over unpaid wages",
+          "cloudflare_insights_beacon_present": true
+        },
+        {
+          "request_url": "https://www.tbsnews.net/bangladesh/political-uncertainty-ramadan-cast-shadow-over-tk400cr-flower-market-jashore-1643801",
+          "request_headers": {
+            "User-Agent": "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36",
+            "Accept-Encoding": "gzip, deflate",
+            "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7",
+            "Connection": "keep-alive",
+            "Accept-Language": "en-US,en;q=0.9",
+            "Sec-Fetch-Dest": "document",
+            "Sec-Fetch-Mode": "navigate",
+            "Sec-Fetch-Site": "none",
+            "Sec-Fetch-User": "?1",
+            "Upgrade-Insecure-Requests": "1",
+            "sec-ch-ua": "\"Chromium\";v=\"124\", \"Google Chrome\";v=\"124\", \"Not-A.Brand\";v=\"99\"",
+            "sec-ch-ua-mobile": "?1",
+            "sec-ch-ua-platform": "\"Android\""
+          },
+          "final_url": "https://www.tbsnews.net/bangladesh/political-uncertainty-ramadan-cast-shadow-over-tk400cr-flower-market-jashore-1643801",
+          "http_status": 200,
+          "elapsed_ms": 823.6,
+          "redirect_chain": [],
+          "redirect_count": 0,
+          "response_bytes": 94833,
+          "headers": {
+            "server": "cloudflare",
+            "content-type": "text/html; charset=utf-8",
+            "cf-ray": "a705dfb11d50a9cf-DAC",
+            "cf-mitigated": null,
+            "location": null,
+            "set-cookie": null,
+            "retry-after": null
+          },
+          "all_response_headers": {
+            "Date": "Sun, 27 Dec 2026 05:20:02 GMT",
+            "Content-Type": "text/html; charset=utf-8",
+            "Transfer-Encoding": "chunked",
+            "Connection": "keep-alive",
+            "Server": "cloudflare",
+            "Server-Timing": "cfCacheStatus;desc=\"HIT\", cfEdge;dur=3,cfOrigin;dur=0",
+            "X-Drupal-Cache": "MISS",
+            "Content-Language": "en",
+            "X-Frame-Options": "SAMEORIGIN",
+            "X-Content-Type-Options": "nosniff",
+            "X-UA-Compatible": "IE=edge",
+            "X-Generator": "RSI LAB",
+            "Link": "<https://www.tbsnews.net/bangladesh/political-uncertainty-ramadan-cast-shadow-over-tk400cr-flower-market-jashore-1643801>; rel=\"canonical\",<https://www.tbsnews.net/node/1643801>; rel=\"shortlink\"",
+            "Cache-Control": "public, max-age=300",
+            "Last-Modified": "Sun, 27 Dec 2026 05:10:11 GMT",
+            "expires": "Sun, 19 Nov 1978 05:00:00 GMT",
+            "Vary": "Cookie, accept-encoding",
+            "X-RSI-Cache": "HIT",
+            "Age": "150",
+            "cf-cache-status": "HIT",
+            "Content-Encoding": "gzip",
+            "CF-RAY": "a705dfb11d50a9cf-DAC",
+            "alt-svc": "h3=\":443\"; ma=86400"
+          },
+          "error": null,
+          "page_title": "Political uncertainty, Ramadan cast shadow over Tk400cr flower market in Jashore | The Business Standard",
+          "headline": "Political uncertainty, Ramadan cast shadow over Tk400cr flower market in Jashore",
+          "cloudflare_insights_beacon_present": true
+        },
+        {
+          "request_url": "https://www.tbsnews.net/supplement/proven-wash-models-need-wider-adoption-across-urban-bangladesh-1643886",
+          "request_headers": {
+            "User-Agent": "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36",
+            "Accept-Encoding": "gzip, deflate",
+            "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7",
+            "Connection": "keep-alive",
+            "Accept-Language": "en-US,en;q=0.9",
+            "Sec-Fetch-Dest": "document",
+            "Sec-Fetch-Mode": "navigate",
+            "Sec-Fetch-Site": "none",
+            "Sec-Fetch-User": "?1",
+            "Upgrade-Insecure-Requests": "1",
+            "sec-ch-ua": "\"Chromium\";v=\"124\", \"Google Chrome\";v=\"124\", \"Not-A.Brand\";v=\"99\"",
+            "sec-ch-ua-mobile": "?1",
+            "sec-ch-ua-platform": "\"Android\""
+          },
+          "final_url": "https://www.tbsnews.net/supplement/proven-wash-models-need-wider-adoption-across-urban-bangladesh-1643886",
+          "http_status": 200,
+          "elapsed_ms": 832.7,
+          "redirect_chain": [],
+          "redirect_count": 0,
+          "response_bytes": 99748,
+          "headers": {
+            "server": "cloudflare",
+            "content-type": "text/html; charset=utf-8",
+            "cf-ray": "a705dfb6d9f3931c-DAC",
+            "cf-mitigated": null,
+            "location": null,
+            "set-cookie": null,
+            "retry-after": null
+          },
+          "all_response_headers": {
+            "Date": "Sun, 27 Dec 2026 05:20:03 GMT",
+            "Content-Type": "text/html; charset=utf-8",
+            "Transfer-Encoding": "chunked",
+            "Connection": "keep-alive",
+            "Server": "cloudflare",
+            "Server-Timing": "cfCacheStatus;desc=\"HIT\", cfEdge;dur=3,cfOrigin;dur=0",
+            "X-Drupal-Cache": "MISS",
+            "Content-Language": "en",
+            "X-Frame-Options": "SAMEORIGIN",
+            "X-Content-Type-Options": "nosniff",
+            "X-UA-Compatible": "IE=edge",
+            "X-Generator": "RSI LAB",
+            "Link": "<https://www.tbsnews.net/supplement/proven-wash-models-need-wider-adoption-across-urban-bangladesh-1643886>; rel=\"canonical\",<https://www.tbsnews.net/node/1643886>; rel=\"shortlink\"",
+            "Cache-Control": "public, max-age=300",
+            "Last-Modified": "Sun, 27 Dec 2026 05:10:04 GMT",
+            "Expires": "Sun, 19 Nov 1978 05:00:00 GMT",
+            "Vary": "Cookie, accept-encoding",
+            "X-RSI-Cache": "HIT",
+            "Age": "150",
+            "cf-cache-status": "HIT",
+            "Content-Encoding": "gzip",
+            "CF-RAY": "a705dfb6d9f3931c-DAC",
+            "alt-svc": "h3=\":443\"; ma=86400"
+          },
+          "error": null,
+          "page_title": "Proven WASH models need wider adoption across urban Bangladesh | The Business Standard",
+          "headline": "Proven WASH models need wider adoption across urban Bangladesh",
+          "cloudflare_insights_beacon_present": true
+        },
+        {
+          "request_url": "https://www.tbsnews.net/world/heat-hits-record-year-again-sao-paulo-1643876",
+          "request_headers": {
+            "User-Agent": "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36",
+            "Accept-Encoding": "gzip, deflate",
+            "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7",
+            "Connection": "keep-alive",
+            "Accept-Language": "en-US,en;q=0.9",
+            "Sec-Fetch-Dest": "document",
+            "Sec-Fetch-Mode": "navigate",
+            "Sec-Fetch-Site": "none",
+            "Sec-Fetch-User": "?1",
+            "Upgrade-Insecure-Requests": "1",
+            "sec-ch-ua": "\"Chromium\";v=\"124\", \"Google Chrome\";v=\"124\", \"Not-A.Brand\";v=\"99\"",
+            "sec-ch-ua-mobile": "?1",
+            "sec-ch-ua-platform": "\"Android\""
+          },
+          "final_url": "https://www.tbsnews.net/world/heat-hits-record-year-again-sao-paulo-1643876",
+          "http_status": 200,
+          "elapsed_ms": 658.6,
+          "redirect_chain": [],
+          "redirect_count": 0,
+          "response_bytes": 89616,
+          "headers": {
+            "server": "cloudflare",
+            "content-type": "text/html; charset=utf-8",
+            "cf-ray": "a705dfbb8f7c763e-DAC",
+            "cf-mitigated": null,
+            "location": null,
+            "set-cookie": null,
+            "retry-after": null
+          },
+          "all_response_headers": {
+            "Date": "Sun, 27 Dec 2026 05:20:04 GMT",
+            "Content-Type": "text/html; charset=utf-8",
+            "Transfer-Encoding": "chunked",
+            "Connection": "keep-alive",
+            "Server": "cloudflare",
+            "Server-Timing": "cfCacheStatus;desc=\"HIT\", cfEdge;dur=3,cfOrigin;dur=0",
+            "X-Drupal-Cache": "MISS",
+            "Content-Language": "en",
+            "X-Frame-Options": "SAMEORIGIN",
+            "X-Content-Type-Options": "nosniff",
+            "X-UA-Compatible": "IE=edge",
+            "X-Generator": "RSI LAB",
+            "Link": "<https://www.tbsnews.net/world/heat-hits-record-year-again-sao-paulo-1643876>; rel=\"canonical\",<https://www.tbsnews.net/node/1643876>; rel=\"shortlink\"",
+            "Cache-Control": "public, max-age=300",
+            "Last-Modified": "Sun, 27 Dec 2026 05:06:26 GMT",
+            "Expires": "Sun, 19 Nov 1978 05:00:00 GMT",
+            "Vary": "Cookie, accept-encoding",
+            "X-RSI-Cache": "HIT",
+            "Age": "278",
+            "cf-cache-status": "HIT",
+            "Content-Encoding": "gzip",
+            "CF-RAY": "a705dfbb8f7c763e-DAC",
+            "alt-svc": "h3=\":443\"; ma=86400"
+          },
+          "error": null,
+          "page_title": "Heat hits record for year again in Sao Paulo | The Business Standard",
+          "headline": "Heat hits record for year again in Sao Paulo",
+          "cloudflare_insights_beacon_present": true
+        },
+        {
+          "request_url": "https://www.tbsnews.net/world/13-dead-bolivia-el-nino-linked-heat-wave-1643871",
+          "request_headers": {
+            "User-Agent": "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36",
+            "Accept-Encoding": "gzip, deflate",
+            "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7",
+            "Connection": "keep-alive",
+            "Accept-Language": "en-US,en;q=0.9",
+            "Sec-Fetch-Dest": "document",
+            "Sec-Fetch-Mode": "navigate",
+            "Sec-Fetch-Site": "none",
+            "Sec-Fetch-User": "?1",
+            "Upgrade-Insecure-Requests": "1",
+            "sec-ch-ua": "\"Chromium\";v=\"124\", \"Google Chrome\";v=\"124\", \"Not-A.Brand\";v=\"99\"",
+            "sec-ch-ua-mobile": "?1",
+            "sec-ch-ua-platform": "\"Android\""
+          },
+          "final_url": "https://www.tbsnews.net/world/13-dead-bolivia-el-nino-linked-heat-wave-1643871",
+          "http_status": 200,
+          "elapsed_ms": 519.3,
+          "redirect_chain": [],
+          "redirect_count": 0,
+          "response_bytes": 90886,
+          "headers": {
+            "server": "cloudflare",
+            "content-type": "text/html; charset=utf-8",
+            "cf-ray": "a705dfbf3ee9931c-DAC",
+            "cf-mitigated": null,
+            "location": null,
+            "set-cookie": null,
+            "retry-after": null
+          },
+          "all_response_headers": {
+            "Date": "Sun, 27 Dec 2026 05:20:05 GMT",
+            "Content-Type": "text/html; charset=utf-8",
+            "Transfer-Encoding": "chunked",
+            "Connection": "keep-alive",
+            "Server": "cloudflare",
+            "Server-Timing": "cfCacheStatus;desc=\"HIT\", cfEdge;dur=6,cfOrigin;dur=0",
+            "X-Drupal-Cache": "MISS",
+            "Content-Language": "en",
+            "X-Frame-Options": "SAMEORIGIN",
+            "X-Content-Type-Options": "nosniff",
+            "X-UA-Compatible": "IE=edge",
+            "X-Generator": "RSI LAB",
+            "Link": "<https://www.tbsnews.net/world/13-dead-bolivia-el-nino-linked-heat-wave-1643871>; rel=\"canonical\",<https://www.tbsnews.net/node/1643871>; rel=\"shortlink\"",
+            "Cache-Control": "public, max-age=300",
+            "Last-Modified": "Sun, 27 Dec 2026 05:11:52 GMT",
+            "Expires": "Sun, 19 Nov 1978 05:00:00 GMT",
+            "Vary": "Cookie, accept-encoding",
+            "X-RSI-Cache": "HIT",
+            "Age": "150",
+            "cf-cache-status": "HIT",
+            "Content-Encoding": "gzip",
+            "CF-RAY": "a705dfbf3ee9931c-DAC",
+            "alt-svc": "h3=\":443\"; ma=86400"
+          },
+          "error": null,
+          "page_title": "13 dead in Bolivia in El Nino-linked heat wave | The Business Standard",
+          "headline": "13 dead in Bolivia in El Nino-linked heat wave",
+          "cloudflare_insights_beacon_present": true
+        }
+      ],
+      "comparisons": [
+        {
+          "request_url": "https://www.tbsnews.net/bangladesh/aa-shoes-workers-block-dhaka-ctg-highway-over-unpaid-wages-1643891",
+          "initial_elapsed_ms": 349.3,
+          "browser_header_elapsed_ms": 708.7,
+          "delta_ms_browser_minus_initial": 359.4,
+          "initial_cf_cache_status": "HIT",
+          "browser_header_cf_cache_status": "HIT",
+          "status_same": true,
+          "final_url_same": true,
+          "redirect_count_same": true,
+          "page_title_same": true,
+          "headline_same": true,
+          "response_bytes_initial": 89147,
+          "response_bytes_browser_headers": 89508,
+          "response_bytes_same": false,
+          "response_bytes_delta_browser_minus_initial": 361,
+          "initial_cf_beacon_present": false,
+          "browser_headers_cf_beacon_present": true,
+          "differences_in_status_url_redirects": []
+        },
+        {
+          "request_url": "https://www.tbsnews.net/bangladesh/political-uncertainty-ramadan-cast-shadow-over-tk400cr-flower-market-jashore-1643801",
+          "initial_elapsed_ms": 408.7,
+          "browser_header_elapsed_ms": 823.6,
+          "delta_ms_browser_minus_initial": 414.9,
+          "initial_cf_cache_status": "HIT",
+          "browser_header_cf_cache_status": "HIT",
+          "status_same": true,
+          "final_url_same": true,
+          "redirect_count_same": true,
+          "page_title_same": true,
+          "headline_same": true,
+          "response_bytes_initial": 94472,
+          "response_bytes_browser_headers": 94833,
+          "response_bytes_same": false,
+          "response_bytes_delta_browser_minus_initial": 361,
+          "initial_cf_beacon_present": false,
+          "browser_headers_cf_beacon_present": true,
+          "differences_in_status_url_redirects": []
+        },
+        {
+          "request_url": "https://www.tbsnews.net/supplement/proven-wash-models-need-wider-adoption-across-urban-bangladesh-1643886",
+          "initial_elapsed_ms": 894.8,
+          "browser_header_elapsed_ms": 832.7,
+          "delta_ms_browser_minus_initial": -62.1,
+          "initial_cf_cache_status": "HIT",
+          "browser_header_cf_cache_status": "HIT",
+          "status_same": true,
+          "final_url_same": true,
+          "redirect_count_same": true,
+          "page_title_same": true,
+          "headline_same": true,
+          "response_bytes_initial": 99387,
+          "response_bytes_browser_headers": 99748,
+          "response_bytes_same": false,
+          "response_bytes_delta_browser_minus_initial": 361,
+          "initial_cf_beacon_present": false,
+          "browser_headers_cf_beacon_present": true,
+          "differences_in_status_url_redirects": []
+        },
+        {
+          "request_url": "https://www.tbsnews.net/world/heat-hits-record-year-again-sao-paulo-1643876",
+          "initial_elapsed_ms": 894.8,
+          "browser_header_elapsed_ms": 658.6,
+          "delta_ms_browser_minus_initial": -236.2,
+          "initial_cf_cache_status": "HIT",
+          "browser_header_cf_cache_status": "HIT",
+          "status_same": true,
+          "final_url_same": true,
+          "redirect_count_same": true,
+          "page_title_same": true,
+          "headline_same": true,
+          "response_bytes_initial": 89255,
+          "response_bytes_browser_headers": 89616,
+          "response_bytes_same": false,
+          "response_bytes_delta_browser_minus_initial": 361,
+          "initial_cf_beacon_present": false,
+          "browser_headers_cf_beacon_present": true,
+          "differences_in_status_url_redirects": []
+        },
+        {
+          "request_url": "https://www.tbsnews.net/world/13-dead-bolivia-el-nino-linked-heat-wave-1643871",
+          "initial_elapsed_ms": 754.0,
+          "browser_header_elapsed_ms": 519.3,
+          "delta_ms_browser_minus_initial": -234.7,
+          "initial_cf_cache_status": "HIT",
+          "browser_header_cf_cache_status": "HIT",
+          "status_same": true,
+          "final_url_same": true,
+          "redirect_count_same": true,
+          "page_title_same": true,
+          "headline_same": true,
+          "response_bytes_initial": 90525,
+          "response_bytes_browser_headers": 90886,
+          "response_bytes_same": false,
+          "response_bytes_delta_browser_minus_initial": 361,
+          "initial_cf_beacon_present": false,
+          "browser_headers_cf_beacon_present": true,
+          "differences_in_status_url_redirects": []
+        }
+      ]
+    },
+    "url_host_and_pagination_checks": {
+      "summary": "All article URLs on /latest are root-relative, on www.tbsnews.net, and have no trailing slash in the href. Apex -> www, http -> https, trailing slash -> no-slash, and /node/<id> -> path all use single 301 redirects. ?amp is left in place and returns the same article. /latest?page=N (0-based) and /latest/2 return HTTP 200 with the SAME cards as /latest, but ?page=N (N>0) changes only the <title> to 'Latest | Page N+1 | The Business Standard'; there are no pagination controls and no XHR/fetch requests.",
+      "checks": [
+        {
+          "label": "apex_latest",
+          "request_url": "https://tbsnews.net/latest",
+          "final_url": "https://www.tbsnews.net/latest",
+          "http_status": 200,
+          "elapsed_ms": 1247.3,
+          "redirect_chain": [
+            {
+              "hop": 1,
+              "status_code": 301,
+              "url": "https://tbsnews.net/latest",
+              "location": "https://www.tbsnews.net/latest"
+            }
+          ],
+          "redirect_count": 1,
+          "response_bytes": 312872,
+          "headers": {
+            "server": "cloudflare",
+            "content-type": "text/html; charset=utf-8",
+            "cf-ray": "a705dfc78ecc5807-DAC",
+            "cf-mitigated": null,
+            "location": null,
+            "set-cookie": null,
+            "retry-after": null
+          },
+          "title_text": "Latest | The Business Standard",
+          "canonical": "https://www.tbsnews.net/latest",
+          "cards_count": 178,
+          "first_card_url": "https://www.tbsnews.net/bangladesh/aa-shoes-workers-block-dhaka-ctg-highway-over-unpaid-wages-1643891",
+          "last_card_url": "https://www.tbsnews.net/world/south-asia/8-killed-meghalaya-coal-mine-explosion-several-feared-trapped-1643006",
+          "cards_identical_to_initial_latest": true,
+          "pagination_controls_found": 0,
+          "error": null
+        },
+        {
+          "label": "apex_article",
+          "request_url": "https://tbsnews.net/bangladesh/political-uncertainty-ramadan-cast-shadow-over-tk400cr-flower-market-jashore-1643801",
+          "final_url": "https://www.tbsnews.net/bangladesh/political-uncertainty-ramadan-cast-shadow-over-tk400cr-flower-market-jashore-1643801",
+          "http_status": 200,
+          "elapsed_ms": 1120.3,
+          "redirect_chain": [
+            {
+              "hop": 1,
+              "status_code": 301,
+              "url": "https://tbsnews.net/bangladesh/political-uncertainty-ramadan-cast-shadow-over-tk400cr-flower-market-jashore-1643801",
+              "location": "https://www.tbsnews.net/bangladesh/political-uncertainty-ramadan-cast-shadow-over-tk400cr-flower-market-jashore-1643801"
+            }
+          ],
+          "redirect_count": 1,
+          "response_bytes": 94472,
+          "headers": {
+            "server": "cloudflare",
+            "content-type": "text/html; charset=utf-8",
+            "cf-ray": "a705dfd23a5732d0-DAC",
+            "cf-mitigated": null,
+            "location": null,
+            "set-cookie": null,
+            "retry-after": null
+          },
+          "title_text": "Political uncertainty, Ramadan cast shadow over Tk400cr flower market in Jashore | The Business Standard",
+          "canonical": "https://www.tbsnews.net/bangladesh/political-uncertainty-ramadan-cast-shadow-over-tk400cr-flower-market-jashore-1643801",
+          "cards_count": 0,
+          "first_card_url": null,
+          "last_card_url": null,
+          "cards_identical_to_initial_latest": null,
+          "pagination_controls_found": 0,
+          "error": null
+        },
+        {
+          "label": "http_www_article",
+          "request_url": "http://www.tbsnews.net/bangladesh/political-uncertainty-ramadan-cast-shadow-over-tk400cr-flower-market-jashore-1643801",
+          "final_url": "https://www.tbsnews.net/bangladesh/political-uncertainty-ramadan-cast-shadow-over-tk400cr-flower-market-jashore-1643801",
+          "http_status": 200,
+          "elapsed_ms": 609.6,
+          "redirect_chain": [
+            {
+              "hop": 1,
+              "status_code": 301,
+              "url": "http://www.tbsnews.net/bangladesh/political-uncertainty-ramadan-cast-shadow-over-tk400cr-flower-market-jashore-1643801",
+              "location": "https://www.tbsnews.net/bangladesh/political-uncertainty-ramadan-cast-shadow-over-tk400cr-flower-market-jashore-1643801"
+            }
+          ],
+          "redirect_count": 1,
+          "response_bytes": 94472,
+          "headers": {
+            "server": "cloudflare",
+            "content-type": "text/html; charset=utf-8",
+            "cf-ray": "a705dfd75cbb4b02-DAC",
+            "cf-mitigated": null,
+            "location": null,
+            "set-cookie": null,
+            "retry-after": null
+          },
+          "title_text": "Political uncertainty, Ramadan cast shadow over Tk400cr flower market in Jashore | The Business Standard",
+          "canonical": "https://www.tbsnews.net/bangladesh/political-uncertainty-ramadan-cast-shadow-over-tk400cr-flower-market-jashore-1643801",
+          "cards_count": 0,
+          "first_card_url": null,
+          "last_card_url": null,
+          "cards_identical_to_initial_latest": null,
+          "pagination_controls_found": 0,
+          "error": null
+        },
+        {
+          "label": "article_trailing_slash",
+          "request_url": "https://www.tbsnews.net/bangladesh/political-uncertainty-ramadan-cast-shadow-over-tk400cr-flower-market-jashore-1643801/",
+          "final_url": "https://www.tbsnews.net/bangladesh/political-uncertainty-ramadan-cast-shadow-over-tk400cr-flower-market-jashore-1643801",
+          "http_status": 200,
+          "elapsed_ms": 670.9,
+          "redirect_chain": [
+            {
+              "hop": 1,
+              "status_code": 301,
+              "url": "https://www.tbsnews.net/bangladesh/political-uncertainty-ramadan-cast-shadow-over-tk400cr-flower-market-jashore-1643801/",
+              "location": "https://www.tbsnews.net/bangladesh/political-uncertainty-ramadan-cast-shadow-over-tk400cr-flower-market-jashore-1643801"
+            }
+          ],
+          "redirect_count": 1,
+          "response_bytes": 94472,
+          "headers": {
+            "server": "cloudflare",
+            "content-type": "text/html; charset=utf-8",
+            "cf-ray": "a705dfdc9f3bf30b-DAC",
+            "cf-mitigated": null,
+            "location": null,
+            "set-cookie": null,
+            "retry-after": null
+          },
+          "title_text": "Political uncertainty, Ramadan cast shadow over Tk400cr flower market in Jashore | The Business Standard",
+          "canonical": "https://www.tbsnews.net/bangladesh/political-uncertainty-ramadan-cast-shadow-over-tk400cr-flower-market-jashore-1643801",
+          "cards_count": 0,
+          "first_card_url": null,
+          "last_card_url": null,
+          "cards_identical_to_initial_latest": null,
+          "pagination_controls_found": 0,
+          "error": null
+        },
+        {
+          "label": "article_amp_query",
+          "request_url": "https://www.tbsnews.net/bangladesh/political-uncertainty-ramadan-cast-shadow-over-tk400cr-flower-market-jashore-1643801?amp",
+          "final_url": "https://www.tbsnews.net/bangladesh/political-uncertainty-ramadan-cast-shadow-over-tk400cr-flower-market-jashore-1643801?amp",
+          "http_status": 200,
+          "elapsed_ms": 557.0,
+          "redirect_chain": [],
+          "redirect_count": 0,
+          "response_bytes": 94472,
+          "headers": {
+            "server": "cloudflare",
+            "content-type": "text/html; charset=utf-8",
+            "cf-ray": "a705dfe0df407096-DAC",
+            "cf-mitigated": null,
+            "location": null,
+            "set-cookie": null,
+            "retry-after": null
+          },
+          "title_text": "Political uncertainty, Ramadan cast shadow over Tk400cr flower market in Jashore | The Business Standard",
+          "canonical": "https://www.tbsnews.net/bangladesh/political-uncertainty-ramadan-cast-shadow-over-tk400cr-flower-market-jashore-1643801",
+          "cards_count": 0,
+          "first_card_url": null,
+          "last_card_url": null,
+          "cards_identical_to_initial_latest": null,
+          "pagination_controls_found": 0,
+          "error": null
+        },
+        {
+          "label": "article_node_shortlink",
+          "request_url": "https://www.tbsnews.net/node/1643801",
+          "final_url": "https://www.tbsnews.net/bangladesh/political-uncertainty-ramadan-cast-shadow-over-tk400cr-flower-market-jashore-1643801",
+          "http_status": 200,
+          "elapsed_ms": 672.6,
+          "redirect_chain": [
+            {
+              "hop": 1,
+              "status_code": 301,
+              "url": "https://www.tbsnews.net/node/1643801",
+              "location": "https://www.tbsnews.net/bangladesh/political-uncertainty-ramadan-cast-shadow-over-tk400cr-flower-market-jashore-1643801"
+            }
+          ],
+          "redirect_count": 1,
+          "response_bytes": 94472,
+          "headers": {
+            "server": "cloudflare",
+            "content-type": "text/html; charset=utf-8",
+            "cf-ray": "a705dfe68e4f88f7-DAC",
+            "cf-mitigated": null,
+            "location": null,
+            "set-cookie": null,
+            "retry-after": null
+          },
+          "title_text": "Political uncertainty, Ramadan cast shadow over Tk400cr flower market in Jashore | The Business Standard",
+          "canonical": "https://www.tbsnews.net/bangladesh/political-uncertainty-ramadan-cast-shadow-over-tk400cr-flower-market-jashore-1643801",
+          "cards_count": 0,
+          "first_card_url": null,
+          "last_card_url": null,
+          "cards_identical_to_initial_latest": null,
+          "pagination_controls_found": 0,
+          "error": null
+        },
+        {
+          "label": "no_numeric_id_article",
+          "request_url": "https://www.tbsnews.net/bangladesh/ansar-vdp-deploys-95-platoons-nationwide-maintain-highway-movement-prevent-sabotage",
+          "final_url": "https://www.tbsnews.net/bangladesh/ansar-vdp-deploys-95-platoons-nationwide-maintain-highway-movement-prevent-sabotage",
+          "http_status": 200,
+          "elapsed_ms": 667.2,
+          "redirect_chain": [],
+          "redirect_count": 0,
+          "response_bytes": 94542,
+          "headers": {
+            "server": "cloudflare",
+            "content-type": "text/html; charset=utf-8",
+            "cf-ray": "a705dfeb5c6d3b94-DAC",
+            "cf-mitigated": null,
+            "location": null,
+            "set-cookie": null,
+            "retry-after": null
+          },
+          "title_text": "Ansar-VDP deploys 95 platoons nationwide to ensure highway security | The Business Standard",
+          "canonical": "https://www.tbsnews.net/bangladesh/ansar-vdp-deploys-95-platoons-nationwide-maintain-highway-movement-prevent-sabotage",
+          "cards_count": 0,
+          "first_card_url": null,
+          "last_card_url": null,
+          "cards_identical_to_initial_latest": null,
+          "pagination_controls_found": 0,
+          "error": null
+        },
+        {
+          "label": "latest_trailing_slash",
+          "request_url": "https://www.tbsnews.net/latest/",
+          "final_url": "https://www.tbsnews.net/latest",
+          "http_status": 200,
+          "elapsed_ms": 605.8,
+          "redirect_chain": [
+            {
+              "hop": 1,
+              "status_code": 301,
+              "url": "https://www.tbsnews.net/latest/",
+              "location": "https://www.tbsnews.net/latest"
+            }
+          ],
+          "redirect_count": 1,
+          "response_bytes": 312872,
+          "headers": {
+            "server": "cloudflare",
+            "content-type": "text/html; charset=utf-8",
+            "cf-ray": "a705dff01eb55ed9-DAC",
+            "cf-mitigated": null,
+            "location": null,
+            "set-cookie": null,
+            "retry-after": null
+          },
+          "title_text": "Latest | The Business Standard",
+          "canonical": "https://www.tbsnews.net/latest",
+          "cards_count": 178,
+          "first_card_url": "https://www.tbsnews.net/bangladesh/aa-shoes-workers-block-dhaka-ctg-highway-over-unpaid-wages-1643891",
+          "last_card_url": "https://www.tbsnews.net/world/south-asia/8-killed-meghalaya-coal-mine-explosion-several-feared-trapped-1643006",
+          "cards_identical_to_initial_latest": true,
+          "pagination_controls_found": 0,
+          "error": null
+        },
+        {
+          "label": "latest_page_2_zero_based",
+          "request_url": "https://www.tbsnews.net/latest?page=2",
+          "final_url": "https://www.tbsnews.net/latest?page=2",
+          "http_status": 200,
+          "elapsed_ms": 579.6,
+          "redirect_chain": [],
+          "redirect_count": 0,
+          "response_bytes": 312958,
+          "headers": {
+            "server": "cloudflare",
+            "content-type": "text/html; charset=utf-8",
+            "cf-ray": "a705dff66eb988f7-DAC",
+            "cf-mitigated": null,
+            "location": null,
+            "set-cookie": null,
+            "retry-after": null
+          },
+          "title_text": "Latest | Page 3 | The Business Standard",
+          "canonical": "https://www.tbsnews.net/latest",
+          "cards_count": 178,
+          "first_card_url": "https://www.tbsnews.net/bangladesh/aa-shoes-workers-block-dhaka-ctg-highway-over-unpaid-wages-1643891",
+          "last_card_url": "https://www.tbsnews.net/world/south-asia/8-killed-meghalaya-coal-mine-explosion-several-feared-trapped-1643006",
+          "cards_identical_to_initial_latest": true,
+          "pagination_controls_found": 0,
+          "error": null
+        },
+        {
+          "label": "latest_page_4_zero_based",
+          "request_url": "https://www.tbsnews.net/latest?page=4",
+          "final_url": "https://www.tbsnews.net/latest?page=4",
+          "http_status": 200,
+          "elapsed_ms": 828.8,
+          "redirect_chain": [],
+          "redirect_count": 0,
+          "response_bytes": 312957,
+          "headers": {
+            "server": "cloudflare",
+            "content-type": "text/html; charset=utf-8",
+            "cf-ray": "a705dffd0d32a9cf-DAC",
+            "cf-mitigated": null,
+            "location": null,
+            "set-cookie": null,
+            "retry-after": null
+          },
+          "title_text": "Latest | Page 5 | The Business Standard",
+          "canonical": "https://www.tbsnews.net/latest",
+          "cards_count": 178,
+          "first_card_url": "https://www.tbsnews.net/bangladesh/aa-shoes-workers-block-dhaka-ctg-highway-over-unpaid-wages-1643891",
+          "last_card_url": "https://www.tbsnews.net/world/south-asia/8-killed-meghalaya-coal-mine-explosion-several-feared-trapped-1643006",
+          "cards_identical_to_initial_latest": true,
+          "pagination_controls_found": 0,
+          "error": null
+        },
+        {
+          "label": "latest_p_2",
+          "request_url": "https://www.tbsnews.net/latest?p=2",
+          "final_url": "https://www.tbsnews.net/latest?p=2",
+          "http_status": 200,
+          "elapsed_ms": 563.3,
+          "redirect_chain": [],
+          "redirect_count": 0,
+          "response_bytes": 312948,
+          "headers": {
+            "server": "cloudflare",
+            "content-type": "text/html; charset=utf-8",
+            "cf-ray": "a705e004acca88f7-DAC",
+            "cf-mitigated": null,
+            "location": null,
+            "set-cookie": null,
+            "retry-after": null
+          },
+          "title_text": "Latest | The Business Standard",
+          "canonical": "https://www.tbsnews.net/latest",
+          "cards_count": 178,
+          "first_card_url": "https://www.tbsnews.net/bangladesh/aa-shoes-workers-block-dhaka-ctg-highway-over-unpaid-wages-1643891",
+          "last_card_url": "https://www.tbsnews.net/world/south-asia/8-killed-meghalaya-coal-mine-explosion-several-feared-trapped-1643006",
+          "cards_identical_to_initial_latest": true,
+          "pagination_controls_found": 0,
+          "error": null
+        },
+        {
+          "label": "latest_path_2",
+          "request_url": "https://www.tbsnews.net/latest/2",
+          "final_url": "https://www.tbsnews.net/latest/2",
+          "http_status": 200,
+          "elapsed_ms": 508.5,
+          "redirect_chain": [],
+          "redirect_count": 0,
+          "response_bytes": 312981,
+          "headers": {
+            "server": "cloudflare",
+            "content-type": "text/html; charset=utf-8",
+            "cf-ray": "a705e00b3949a9cf-DAC",
+            "cf-mitigated": null,
+            "location": null,
+            "set-cookie": null,
+            "retry-after": null
+          },
+          "title_text": "Latest | The Business Standard",
+          "canonical": "https://www.tbsnews.net/latest/2",
+          "cards_count": 178,
+          "first_card_url": "https://www.tbsnews.net/bangladesh/aa-shoes-workers-block-dhaka-ctg-highway-over-unpaid-wages-1643891",
+          "last_card_url": "https://www.tbsnews.net/world/south-asia/8-killed-meghalaya-coal-mine-explosion-several-feared-trapped-1643006",
+          "cards_identical_to_initial_latest": true,
+          "pagination_controls_found": 0,
+          "error": null
+        }
+      ]
+    },
+    "dns": {
+      "www.tbsnews.net": {
+        "ips": [
+          "104.20.32.42",
+          "172.66.173.178"
+        ],
+        "error": null
+      },
+      "tbsnews.net": {
+        "ips": [
+          "104.20.32.42",
+          "172.66.173.178"
+        ],
+        "error": null
+      },
+      "m.tbsnews.net": {
+        "ips": [],
+        "error": "gaierror: [Errno 11001] getaddrinfo failed"
+      },
+      "cdn.tbsnews.net": {
+        "ips": [],
+        "error": "gaierror: [Errno 11001] getaddrinfo failed"
+      },
+      "images.tbsnews.net": {
+        "ips": [],
+        "error": "gaierror: [Errno 11001] getaddrinfo failed"
+      }
+    },
+    "http2_checks": [
+      {
+        "url": "https://www.tbsnews.net/latest",
+        "http_version": "HTTP/2",
+        "http_status": 200,
+        "elapsed_ms": 1088.1,
+        "response_bytes": 312872,
+        "cf_ray": "a705e0166e0cf30b-DAC",
+        "cf_mitigated": null,
+        "server": "cloudflare",
+        "error": null
+      },
+      {
+        "url": "https://www.tbsnews.net/bangladesh/political-uncertainty-ramadan-cast-shadow-over-tk400cr-flower-market-jashore-1643801",
+        "http_version": "HTTP/2",
+        "http_status": 200,
+        "elapsed_ms": 640.3,
+        "response_bytes": 94472,
+        "cf_ray": "a705e01a7d325ed9-DAC",
+        "cf_mitigated": null,
+        "server": "cloudflare",
+        "error": null
+      },
+      {
+        "url": "https://www.tbsnews.net/thoughts/bangladesh-2026-year-breathing-space-not-yet-breakthrough-1643491",
+        "http_version": "HTTP/2",
+        "http_status": 200,
+        "elapsed_ms": 493.7,
+        "response_bytes": 94183,
+        "cf_ray": "a705e01d8d0eb1db-DAC",
+        "cf_mitigated": null,
+        "server": "cloudflare",
+        "error": null
+      }
+    ]
+  },
+  "retry_with_full_browser_headers_table": [
+    {
+      "label": "article_1",
+      "request_url": "https://www.tbsnews.net/bangladesh/aa-shoes-workers-block-dhaka-ctg-highway-over-unpaid-wages-1643891",
+      "final_url": "https://www.tbsnews.net/bangladesh/aa-shoes-workers-block-dhaka-ctg-highway-over-unpaid-wages-1643891",
+      "http_status": 200,
+      "elapsed_ms": 708.7,
+      "response_bytes": 89508,
+      "redirect_chain": [],
+      "headers": {
+        "server": "cloudflare",
+        "content-type": "text/html; charset=utf-8",
+        "cf-ray": "a705dfab8b7ba9fd-DAC",
+        "cf-mitigated": null,
+        "location": null,
+        "set-cookie": null,
+        "retry-after": null
+      },
+      "error": null,
+      "comparison_to_initial_simple_request": {
+        "request_url": "https://www.tbsnews.net/bangladesh/aa-shoes-workers-block-dhaka-ctg-highway-over-unpaid-wages-1643891",
+        "initial_elapsed_ms": 349.3,
+        "browser_header_elapsed_ms": 708.7,
+        "delta_ms_browser_minus_initial": 359.4,
+        "initial_cf_cache_status": "HIT",
+        "browser_header_cf_cache_status": "HIT",
+        "status_same": true,
+        "final_url_same": true,
+        "redirect_count_same": true,
+        "page_title_same": true,
+        "headline_same": true,
+        "response_bytes_initial": 89147,
+        "response_bytes_browser_headers": 89508,
+        "response_bytes_same": false,
+        "response_bytes_delta_browser_minus_initial": 361,
+        "initial_cf_beacon_present": false,
+        "browser_headers_cf_beacon_present": true,
+        "differences_in_status_url_redirects": []
+      }
+    },
+    {
+      "label": "article_2",
+      "request_url": "https://www.tbsnews.net/bangladesh/political-uncertainty-ramadan-cast-shadow-over-tk400cr-flower-market-jashore-1643801",
+      "final_url": "https://www.tbsnews.net/bangladesh/political-uncertainty-ramadan-cast-shadow-over-tk400cr-flower-market-jashore-1643801",
+      "http_status": 200,
+      "elapsed_ms": 823.6,
+      "response_bytes": 94833,
+      "redirect_chain": [],
+      "headers": {
+        "server": "cloudflare",
+        "content-type": "text/html; charset=utf-8",
+        "cf-ray": "a705dfb11d50a9cf-DAC",
+        "cf-mitigated": null,
+        "location": null,
+        "set-cookie": null,
+        "retry-after": null
+      },
+      "error": null,
+      "comparison_to_initial_simple_request": {
+        "request_url": "https://www.tbsnews.net/bangladesh/political-uncertainty-ramadan-cast-shadow-over-tk400cr-flower-market-jashore-1643801",
+        "initial_elapsed_ms": 408.7,
+        "browser_header_elapsed_ms": 823.6,
+        "delta_ms_browser_minus_initial": 414.9,
+        "initial_cf_cache_status": "HIT",
+        "browser_header_cf_cache_status": "HIT",
+        "status_same": true,
+        "final_url_same": true,
+        "redirect_count_same": true,
+        "page_title_same": true,
+        "headline_same": true,
+        "response_bytes_initial": 94472,
+        "response_bytes_browser_headers": 94833,
+        "response_bytes_same": false,
+        "response_bytes_delta_browser_minus_initial": 361,
+        "initial_cf_beacon_present": false,
+        "browser_headers_cf_beacon_present": true,
+        "differences_in_status_url_redirects": []
+      }
+    },
+    {
+      "label": "article_3",
+      "request_url": "https://www.tbsnews.net/supplement/proven-wash-models-need-wider-adoption-across-urban-bangladesh-1643886",
+      "final_url": "https://www.tbsnews.net/supplement/proven-wash-models-need-wider-adoption-across-urban-bangladesh-1643886",
+      "http_status": 200,
+      "elapsed_ms": 832.7,
+      "response_bytes": 99748,
+      "redirect_chain": [],
+      "headers": {
+        "server": "cloudflare",
+        "content-type": "text/html; charset=utf-8",
+        "cf-ray": "a705dfb6d9f3931c-DAC",
+        "cf-mitigated": null,
+        "location": null,
+        "set-cookie": null,
+        "retry-after": null
+      },
+      "error": null,
+      "comparison_to_initial_simple_request": {
+        "request_url": "https://www.tbsnews.net/supplement/proven-wash-models-need-wider-adoption-across-urban-bangladesh-1643886",
+        "initial_elapsed_ms": 894.8,
+        "browser_header_elapsed_ms": 832.7,
+        "delta_ms_browser_minus_initial": -62.1,
+        "initial_cf_cache_status": "HIT",
+        "browser_header_cf_cache_status": "HIT",
+        "status_same": true,
+        "final_url_same": true,
+        "redirect_count_same": true,
+        "page_title_same": true,
+        "headline_same": true,
+        "response_bytes_initial": 99387,
+        "response_bytes_browser_headers": 99748,
+        "response_bytes_same": false,
+        "response_bytes_delta_browser_minus_initial": 361,
+        "initial_cf_beacon_present": false,
+        "browser_headers_cf_beacon_present": true,
+        "differences_in_status_url_redirects": []
+      }
+    },
+    {
+      "label": "article_4",
+      "request_url": "https://www.tbsnews.net/world/heat-hits-record-year-again-sao-paulo-1643876",
+      "final_url": "https://www.tbsnews.net/world/heat-hits-record-year-again-sao-paulo-1643876",
+      "http_status": 200,
+      "elapsed_ms": 658.6,
+      "response_bytes": 89616,
+      "redirect_chain": [],
+      "headers": {
+        "server": "cloudflare",
+        "content-type": "text/html; charset=utf-8",
+        "cf-ray": "a705dfbb8f7c763e-DAC",
+        "cf-mitigated": null,
+        "location": null,
+        "set-cookie": null,
+        "retry-after": null
+      },
+      "error": null,
+      "comparison_to_initial_simple_request": {
+        "request_url": "https://www.tbsnews.net/world/heat-hits-record-year-again-sao-paulo-1643876",
+        "initial_elapsed_ms": 894.8,
+        "browser_header_elapsed_ms": 658.6,
+        "delta_ms_browser_minus_initial": -236.2,
+        "initial_cf_cache_status": "HIT",
+        "browser_header_cf_cache_status": "HIT",
+        "status_same": true,
+        "final_url_same": true,
+        "redirect_count_same": true,
+        "page_title_same": true,
+        "headline_same": true,
+        "response_bytes_initial": 89255,
+        "response_bytes_browser_headers": 89616,
+        "response_bytes_same": false,
+        "response_bytes_delta_browser_minus_initial": 361,
+        "initial_cf_beacon_present": false,
+        "browser_headers_cf_beacon_present": true,
+        "differences_in_status_url_redirects": []
+      }
+    },
+    {
+      "label": "article_5",
+      "request_url": "https://www.tbsnews.net/world/13-dead-bolivia-el-nino-linked-heat-wave-1643871",
+      "final_url": "https://www.tbsnews.net/world/13-dead-bolivia-el-nino-linked-heat-wave-1643871",
+      "http_status": 200,
+      "elapsed_ms": 519.3,
+      "response_bytes": 90886,
+      "redirect_chain": [],
+      "headers": {
+        "server": "cloudflare",
+        "content-type": "text/html; charset=utf-8",
+        "cf-ray": "a705dfbf3ee9931c-DAC",
+        "cf-mitigated": null,
+        "location": null,
+        "set-cookie": null,
+        "retry-after": null
+      },
+      "error": null,
+      "comparison_to_initial_simple_request": {
+        "request_url": "https://www.tbsnews.net/world/13-dead-bolivia-el-nino-linked-heat-wave-1643871",
+        "initial_elapsed_ms": 754.0,
+        "browser_header_elapsed_ms": 519.3,
+        "delta_ms_browser_minus_initial": -234.7,
+        "initial_cf_cache_status": "HIT",
+        "browser_header_cf_cache_status": "HIT",
+        "status_same": true,
+        "final_url_same": true,
+        "redirect_count_same": true,
+        "page_title_same": true,
+        "headline_same": true,
+        "response_bytes_initial": 90525,
+        "response_bytes_browser_headers": 90886,
+        "response_bytes_same": false,
+        "response_bytes_delta_browser_minus_initial": 361,
+        "initial_cf_beacon_present": false,
+        "browser_headers_cf_beacon_present": true,
+        "differences_in_status_url_redirects": []
+      }
+    }
+  ],
+  "diagnosis": {
+    "reproduced_reported_failure": false,
+    "conclusion": "The reported '/latest works but articles time out/fail' behavior could NOT be reproduced from this machine. Under the exact requested plain-HTTP client, /latest and all 5 article URLs extracted from its first 5 cards returned HTTP 200 with body sizes 89-99 KB and no redirects or errors. There is no evidence of a TBS/Cloudflare bot challenge, tarpit, oversized payload, HTTP/2 defect, or redirect loop.",
+    "what_was_observed": {
+      "latest": {
+        "http_status": 200,
+        "elapsed_ms": 445.4,
+        "response_bytes": 312872,
+        "redirect_count": 0,
+        "cards": 178
+      },
+      "five_articles_initial_simple_client": [
+        {
+          "index": 1,
+          "url": "https://www.tbsnews.net/bangladesh/aa-shoes-workers-block-dhaka-ctg-highway-over-unpaid-wages-1643891",
+          "http_status": 200,
+          "elapsed_ms": 349.3,
+          "response_bytes": 89147,
+          "cf_ray": "a705df913aef0eed-DAC",
+          "cf_cache_status": "HIT",
+          "error": null
+        },
+        {
+          "index": 2,
+          "url": "https://www.tbsnews.net/bangladesh/political-uncertainty-ramadan-cast-shadow-over-tk400cr-flower-market-jashore-1643801",
+          "http_status": 200,
+          "elapsed_ms": 408.7,
+          "response_bytes": 94472,
+          "cf_ray": "a705df941ee8b60e-DAC",
+          "cf_cache_status": "HIT",
+          "error": null
+        },
+        {
+          "index": 3,
+          "url": "https://www.tbsnews.net/supplement/proven-wash-models-need-wider-adoption-across-urban-bangladesh-1643886",
+          "http_status": 200,
+          "elapsed_ms": 894.8,
+          "response_bytes": 99387,
+          "cf_ray": "a705df9a6a7ea9cf-DAC",
+          "cf_cache_status": "HIT",
+          "error": null
+        },
+        {
+          "index": 4,
+          "url": "https://www.tbsnews.net/world/heat-hits-record-year-again-sao-paulo-1643876",
+          "http_status": 200,
+          "elapsed_ms": 894.8,
+          "response_bytes": 89255,
+          "cf_ray": "a705dfa0fcef7b77-DAC",
+          "cf_cache_status": "HIT",
+          "error": null
+        },
+        {
+          "index": 5,
+          "url": "https://www.tbsnews.net/world/13-dead-bolivia-el-nino-linked-heat-wave-1643871",
+          "http_status": 200,
+          "elapsed_ms": 754.0,
+          "response_bytes": 90525,
+          "cf_ray": "a705dfa64fa38d38-DAC",
+          "cf_cache_status": "HIT",
+          "error": null
+        }
+      ],
+      "article_timing_range_ms": [
+        349.3,
+        894.8
+      ],
+      "article_bytes_range": [
+        89147,
+        99387
+      ],
+      "failed_articles": [],
+      "slow_articles_ge_1000ms": [],
+      "all_five_initial_requests_http_200": true
+    },
+    "mechanism_checks": [
+      {
+        "mechanism": "Cloudflare / bot challenge or WAF block",
+        "status": "ruled_out_for_this_client_and_network",
+        "evidence": "All 6 responses (latest + 5 articles) were HTTP 200 from server=cloudflare, with cf-mitigated absent/null, location absent/null, set-cookie absent/null, retry-after absent/null. Bodies were the actual TBS pages (article <title>/<h1>/JSON-LD present), not challenge HTML. Full browser headers also returned 200. No 403/429/503 or challenge marker appeared."
+      },
+      {
+        "mechanism": "Slow origin / tarpit / timeout",
+        "status": "ruled_out_for_this_run",
+        "evidence": "Initial article wall times were [349.3, 408.7, 894.8, 894.8, 754.0] ms (range 349.3-894.8 ms) with timeout=20s; /latest took 445.4 ms. None hit the 20s timeout or the 1000ms slow threshold. HTTP/2 checks also completed in 493.7-1088.1 ms. Cloudflare cache status varied (HIT/EXPIRED/MISS), so timings vary by cache state, but no tarpit behavior appeared."
+      },
+      {
+        "mechanism": "Large payload / memory problem",
+        "status": "ruled_out",
+        "evidence": "/latest was 312872 bytes (178 cards); the 5 article pages were [89147, 94472, 99387, 89255, 90525] bytes. These are ordinary HTML sizes, not multi-megabyte or streaming payloads."
+      },
+      {
+        "mechanism": "HTTP/2 incompatibility",
+        "status": "ruled_out",
+        "evidence": "HTTP/1.1 requests (requests/urllib3) succeeded for latest + all 5 articles. Forcing HTTP/2 with httpx+h2 also returned HTTP 200 for /latest and both captured articles: latest 1088.1 ms / 312872 bytes, article_1 640.3 ms / 94472 bytes, article_2 493.7 ms / 94183 bytes, all cf-mitigated null. Earlier HTTP/1.1 curl 8.22 and raw http.client checks also returned 200."
+      },
+      {
+        "mechanism": "Redirect loop / URL canonicalization problem",
+        "status": "ruled_out",
+        "evidence": "/latest hrefs are root-relative, no trailing slash, no query; articles returned 200 directly with redirect_chain=[] (0 redirects). Apex tbsnews.net -> www, http -> https, trailing slash -> no-slash and /node/<id> -> alias each use exactly one 301 to the 200 URL. No loop occurred."
+      },
+      {
+        "mechanism": "Wrong host, subdomain, or trailing-slash requirement",
+        "status": "ruled_out",
+        "evidence": "All listing hrefs and canonicals use www.tbsnews.net. Apex tbsnews.net 301s to www in one hop; adding a trailing slash 301s back to the no-slash URL; m./cdn./images.tbsnews.net do not resolve. The saved /latest hrefs need no host rewrite beyond resolving root-relative URLs against https://www.tbsnews.net."
+      },
+      {
+        "mechanism": "Browser-header mismatch",
+        "status": "not_the_cause_here",
+        "evidence": "No article URL failed and none reached the >=1000 ms 'slow' threshold, so the conditional retry list was empty. As a control, all 5 URLs were re-requested with full browser navigation headers. HTTP-level behavior was identical for all 5 (same 200 status, final URL, redirect count, <title> and headline: True). However, exact response byte counts were NOT equal: browser-header responses were larger by [361] bytes for every URL. A direct diff of the simple-header vs browser-header response for the same article shows the full browser Accept header causes Cloudflare to inject an extra 360-character Cloudflare Insights <script type=\"module\" src=\"https://static.cloudflareinsights.com/beacon.min.js/...\" ...></script> line immediately before </body> (+361 bytes with newline). Cloudflare's __cf_email__ obfuscation tokens are also randomized per response, so raw HTML hash/byte equality is never stable even for identical content. Wall-clock timing and Cloudflare cache status varied, but there was no challenge, block, redirect, or content change. This indicates the extra browser headers did not turn a failing request into a success; simple requests already succeed."
+      }
+    ],
+    "behavioral_difference_full_browser_headers": "No article URL failed and none reached the >=1000 ms 'slow' threshold, so the conditional retry list was empty. As a control, all 5 URLs were re-requested with full browser navigation headers. HTTP-level behavior was identical for all 5 (same 200 status, final URL, redirect count, <title> and headline: True). However, exact response byte counts were NOT equal: browser-header responses were larger by [361] bytes for every URL. A direct diff of the simple-header vs browser-header response for the same article shows the full browser Accept header causes Cloudflare to inject an extra 360-character Cloudflare Insights <script type=\"module\" src=\"https://static.cloudflareinsights.com/beacon.min.js/...\" ...></script> line immediately before </body> (+361 bytes with newline). Cloudflare's __cf_email__ obfuscation tokens are also randomized per response, so raw HTML hash/byte equality is never stable even for identical content. Wall-clock timing and Cloudflare cache status varied, but there was no challenge, block, redirect, or content change. This indicates the extra browser headers did not turn a failing request into a success; simple requests already succeed.",
+    "likely_explanation_for_reported_symptoms": [
+      "The failure is not intrinsic to TBS article URLs in this environment: the same URL that was reported to fail returns 200 in ~0.35-0.90 s here with the exact mobile UA and only Accept-Language: en.",
+      "If failures recur on another machine/network, check that client/egress path first: DNS/IPv4/IPv6 behavior, corporate/ISP proxy or TLS interception, local firewall/antivirus, HTTP client redirect/TLS settings, connection pooling, or a transient TBS origin/cache-pop issue. Test one canonical article URL directly with curl and with the exact requests client and compare cf-ray/status/error.",
+      "Do not add browser-header workarounds or a headless browser by default: they are unnecessary for these 5 URLs and add +361 bytes of Cloudflare beacon markup per article."
+    ],
+    "caveats": [
+      "All checks ran from this single Windows machine/network on 2026-12-27 UTC over a short window (05:04-05:24 UTC); an egress-specific block, DNS/geo-PoP difference, or transient origin slowness elsewhere cannot be ruled out, only the claimed behavior on this path.",
+      "/latest is highly dynamic: the card count grew from 176 (05:07 UTC) to 178 (05:16 UTC) to 181 (05:24 UTC). Diagnostics and the saved listing use the 178-card snapshot (05:19-05:16 UTC); publication times/relative dates will age."
+    ]
+  },
+  "pagination": {
+    "method": "none (single static /latest listing; all 178 cards returned in one HTML document; no pagination controls, load-more button, infinite scroll, or XHR/fetch endpoint)",
+    "cards_on_latest": 178,
+    "example_page_2_url": null,
+    "pagination_controls_found": 0,
+    "page_2_path_or_query_behavior": "Drupal's ?page=N query has a zero-based title side effect but does NOT paginate this view. GET /latest?page=2 and /latest?page=4 returned HTTP 200 with the exact same 178 cards/hash as /latest, but <title> became 'Latest | Page 3 | The Business Standard' and 'Latest | Page 5 | The Business Standard' respectively. ?page=0 is identical to /latest with no title suffix. ?p=2 and /latest/2 returned the same 178 cards with the normal title and no suffix. /latest/ 301-redirects to /latest. canonical stays https://www.tbsnews.net/latest in all cases.",
+    "tested_variants": [
+      {
+        "label": "latest_page_2_zero_based",
+        "request_url": "https://www.tbsnews.net/latest?page=2",
+        "final_url": "https://www.tbsnews.net/latest?page=2",
+        "http_status": 200,
+        "redirect_count": 0,
+        "title_text": "Latest | Page 3 | The Business Standard",
+        "cards_count": 178,
+        "cards_identical_to_latest": true,
+        "elapsed_ms": 579.6
+      },
+      {
+        "label": "latest_page_4_zero_based",
+        "request_url": "https://www.tbsnews.net/latest?page=4",
+        "final_url": "https://www.tbsnews.net/latest?page=4",
+        "http_status": 200,
+        "redirect_count": 0,
+        "title_text": "Latest | Page 5 | The Business Standard",
+        "cards_count": 178,
+        "cards_identical_to_latest": true,
+        "elapsed_ms": 828.8
+      },
+      {
+        "label": "latest_p_2",
+        "request_url": "https://www.tbsnews.net/latest?p=2",
+        "final_url": "https://www.tbsnews.net/latest?p=2",
+        "http_status": 200,
+        "redirect_count": 0,
+        "title_text": "Latest | The Business Standard",
+        "cards_count": 178,
+        "cards_identical_to_latest": true,
+        "elapsed_ms": 563.3
+      },
+      {
+        "label": "latest_path_2",
+        "request_url": "https://www.tbsnews.net/latest/2",
+        "final_url": "https://www.tbsnews.net/latest/2",
+        "http_status": 200,
+        "redirect_count": 0,
+        "title_text": "Latest | The Business Standard",
+        "cards_count": 178,
+        "cards_identical_to_latest": true,
+        "elapsed_ms": 508.5
+      },
+      {
+        "label": "latest_trailing_slash",
+        "request_url": "https://www.tbsnews.net/latest/",
+        "final_url": "https://www.tbsnews.net/latest",
+        "http_status": 200,
+        "redirect_count": 1,
+        "title_text": "Latest | The Business Standard",
+        "cards_count": 178,
+        "cards_identical_to_latest": true,
+        "elapsed_ms": 605.8
+      }
+    ],
+    "browser_network_capture": {
+      "checked_at_utc": "2026-12-27T05:24:51Z",
+      "document_requests": [
+        "https://www.tbsnews.net/latest"
+      ],
+      "xhr_or_fetch_requests": 0,
+      "total_requests_entries": 74,
+      "responses": 69,
+      "client_blocked_failures": 5,
+      "request_type_counts": {
+        "Document": 1,
+        "Script": 20,
+        "Stylesheet": 8,
+        "Font": 6,
+        "Image": 38,
+        "Other": 1
+      },
+      "blocked_failures": [
+        "https://get.optad360.io/sf/c598585b-0f9a-4fb5-9836-a380e0a665fa/plugin.min.js",
+        "https://s1.adform.net/banners/scripts/adx.js",
+        "https://static.cloudflareinsights.com/beacon.min.js/[redacted]",
+        "https://analytics.tbsnews.net/matomo.js",
+        "https://connect.facebook.net/en_US/fbevents.js"
+      ],
+      "blocked_failure_reason": "net::ERR_BLOCKED_BY_CLIENT (client-side blocking, not TBS server errors)",
+      "cards_before_scroll_bottom": 181,
+      "cards_after_scroll_bottom_plus_2s": 181,
+      "scroll_height_px": 16913,
+      "load_more_or_infinite_scroll_indicators": 0,
+      "note": "There are no load-more/infinite-scroll indicators and the card count is unchanged after scrolling to the very bottom; no XHR/fetch requests were made at all during load + scroll. The card total is live: 178 at the 05:16:11Z capture, 181 at this 05:24:51Z verification."
+    }
+  },
+  "url_and_host_behavior": {
+    "summary": "All article URLs on /latest are root-relative, on www.tbsnews.net, and have no trailing slash in the href. Apex -> www, http -> https, trailing slash -> no-slash, and /node/<id> -> path all use single 301 redirects. ?amp is left in place and returns the same article. /latest?page=N (0-based) and /latest/2 return HTTP 200 with the SAME cards as /latest, but ?page=N (N>0) changes only the <title> to 'Latest | Page N+1 | The Business Standard'; there are no pagination controls and no XHR/fetch requests.",
+    "checks": [
+      {
+        "label": "apex_latest",
+        "request_url": "https://tbsnews.net/latest",
+        "final_url": "https://www.tbsnews.net/latest",
+        "http_status": 200,
+        "elapsed_ms": 1247.3,
+        "redirect_chain": [
+          {
+            "hop": 1,
+            "status_code": 301,
+            "url": "https://tbsnews.net/latest",
+            "location": "https://www.tbsnews.net/latest"
+          }
+        ],
+        "redirect_count": 1,
+        "response_bytes": 312872,
+        "headers": {
+          "server": "cloudflare",
+          "content-type": "text/html; charset=utf-8",
+          "cf-ray": "a705dfc78ecc5807-DAC",
+          "cf-mitigated": null,
+          "location": null,
+          "set-cookie": null,
+          "retry-after": null
+        },
+        "title_text": "Latest | The Business Standard",
+        "canonical": "https://www.tbsnews.net/latest",
+        "cards_count": 178,
+        "first_card_url": "https://www.tbsnews.net/bangladesh/aa-shoes-workers-block-dhaka-ctg-highway-over-unpaid-wages-1643891",
+        "last_card_url": "https://www.tbsnews.net/world/south-asia/8-killed-meghalaya-coal-mine-explosion-several-feared-trapped-1643006",
+        "cards_identical_to_initial_latest": true,
+        "pagination_controls_found": 0,
+        "error": null
+      },
+      {
+        "label": "apex_article",
+        "request_url": "https://tbsnews.net/bangladesh/political-uncertainty-ramadan-cast-shadow-over-tk400cr-flower-market-jashore-1643801",
+        "final_url": "https://www.tbsnews.net/bangladesh/political-uncertainty-ramadan-cast-shadow-over-tk400cr-flower-market-jashore-1643801",
+        "http_status": 200,
+        "elapsed_ms": 1120.3,
+        "redirect_chain": [
+          {
+            "hop": 1,
+            "status_code": 301,
+            "url": "https://tbsnews.net/bangladesh/political-uncertainty-ramadan-cast-shadow-over-tk400cr-flower-market-jashore-1643801",
+            "location": "https://www.tbsnews.net/bangladesh/political-uncertainty-ramadan-cast-shadow-over-tk400cr-flower-market-jashore-1643801"
+          }
+        ],
+        "redirect_count": 1,
+        "response_bytes": 94472,
+        "headers": {
+          "server": "cloudflare",
+          "content-type": "text/html; charset=utf-8",
+          "cf-ray": "a705dfd23a5732d0-DAC",
+          "cf-mitigated": null,
+          "location": null,
+          "set-cookie": null,
+          "retry-after": null
+        },
+        "title_text": "Political uncertainty, Ramadan cast shadow over Tk400cr flower market in Jashore | The Business Standard",
+        "canonical": "https://www.tbsnews.net/bangladesh/political-uncertainty-ramadan-cast-shadow-over-tk400cr-flower-market-jashore-1643801",
+        "cards_count": 0,
+        "first_card_url": null,
+        "last_card_url": null,
+        "cards_identical_to_initial_latest": null,
+        "pagination_controls_found": 0,
+        "error": null
+      },
+      {
+        "label": "http_www_article",
+        "request_url": "http://www.tbsnews.net/bangladesh/political-uncertainty-ramadan-cast-shadow-over-tk400cr-flower-market-jashore-1643801",
+        "final_url": "https://www.tbsnews.net/bangladesh/political-uncertainty-ramadan-cast-shadow-over-tk400cr-flower-market-jashore-1643801",
+        "http_status": 200,
+        "elapsed_ms": 609.6,
+        "redirect_chain": [
+          {
+            "hop": 1,
+            "status_code": 301,
+            "url": "http://www.tbsnews.net/bangladesh/political-uncertainty-ramadan-cast-shadow-over-tk400cr-flower-market-jashore-1643801",
+            "location": "https://www.tbsnews.net/bangladesh/political-uncertainty-ramadan-cast-shadow-over-tk400cr-flower-market-jashore-1643801"
+          }
+        ],
+        "redirect_count": 1,
+        "response_bytes": 94472,
+        "headers": {
+          "server": "cloudflare",
+          "content-type": "text/html; charset=utf-8",
+          "cf-ray": "a705dfd75cbb4b02-DAC",
+          "cf-mitigated": null,
+          "location": null,
+          "set-cookie": null,
+          "retry-after": null
+        },
+        "title_text": "Political uncertainty, Ramadan cast shadow over Tk400cr flower market in Jashore | The Business Standard",
+        "canonical": "https://www.tbsnews.net/bangladesh/political-uncertainty-ramadan-cast-shadow-over-tk400cr-flower-market-jashore-1643801",
+        "cards_count": 0,
+        "first_card_url": null,
+        "last_card_url": null,
+        "cards_identical_to_initial_latest": null,
+        "pagination_controls_found": 0,
+        "error": null
+      },
+      {
+        "label": "article_trailing_slash",
+        "request_url": "https://www.tbsnews.net/bangladesh/political-uncertainty-ramadan-cast-shadow-over-tk400cr-flower-market-jashore-1643801/",
+        "final_url": "https://www.tbsnews.net/bangladesh/political-uncertainty-ramadan-cast-shadow-over-tk400cr-flower-market-jashore-1643801",
+        "http_status": 200,
+        "elapsed_ms": 670.9,
+        "redirect_chain": [
+          {
+            "hop": 1,
+            "status_code": 301,
+            "url": "https://www.tbsnews.net/bangladesh/political-uncertainty-ramadan-cast-shadow-over-tk400cr-flower-market-jashore-1643801/",
+            "location": "https://www.tbsnews.net/bangladesh/political-uncertainty-ramadan-cast-shadow-over-tk400cr-flower-market-jashore-1643801"
+          }
+        ],
+        "redirect_count": 1,
+        "response_bytes": 94472,
+        "headers": {
+          "server": "cloudflare",
+          "content-type": "text/html; charset=utf-8",
+          "cf-ray": "a705dfdc9f3bf30b-DAC",
+          "cf-mitigated": null,
+          "location": null,
+          "set-cookie": null,
+          "retry-after": null
+        },
+        "title_text": "Political uncertainty, Ramadan cast shadow over Tk400cr flower market in Jashore | The Business Standard",
+        "canonical": "https://www.tbsnews.net/bangladesh/political-uncertainty-ramadan-cast-shadow-over-tk400cr-flower-market-jashore-1643801",
+        "cards_count": 0,
+        "first_card_url": null,
+        "last_card_url": null,
+        "cards_identical_to_initial_latest": null,
+        "pagination_controls_found": 0,
+        "error": null
+      },
+      {
+        "label": "article_amp_query",
+        "request_url": "https://www.tbsnews.net/bangladesh/political-uncertainty-ramadan-cast-shadow-over-tk400cr-flower-market-jashore-1643801?amp",
+        "final_url": "https://www.tbsnews.net/bangladesh/political-uncertainty-ramadan-cast-shadow-over-tk400cr-flower-market-jashore-1643801?amp",
+        "http_status": 200,
+        "elapsed_ms": 557.0,
+        "redirect_chain": [],
+        "redirect_count": 0,
+        "response_bytes": 94472,
+        "headers": {
+          "server": "cloudflare",
+          "content-type": "text/html; charset=utf-8",
+          "cf-ray": "a705dfe0df407096-DAC",
+          "cf-mitigated": null,
+          "location": null,
+          "set-cookie": null,
+          "retry-after": null
+        },
+        "title_text": "Political uncertainty, Ramadan cast shadow over Tk400cr flower market in Jashore | The Business Standard",
+        "canonical": "https://www.tbsnews.net/bangladesh/political-uncertainty-ramadan-cast-shadow-over-tk400cr-flower-market-jashore-1643801",
+        "cards_count": 0,
+        "first_card_url": null,
+        "last_card_url": null,
+        "cards_identical_to_initial_latest": null,
+        "pagination_controls_found": 0,
+        "error": null
+      },
+      {
+        "label": "article_node_shortlink",
+        "request_url": "https://www.tbsnews.net/node/1643801",
+        "final_url": "https://www.tbsnews.net/bangladesh/political-uncertainty-ramadan-cast-shadow-over-tk400cr-flower-market-jashore-1643801",
+        "http_status": 200,
+        "elapsed_ms": 672.6,
+        "redirect_chain": [
+          {
+            "hop": 1,
+            "status_code": 301,
+            "url": "https://www.tbsnews.net/node/1643801",
+            "location": "https://www.tbsnews.net/bangladesh/political-uncertainty-ramadan-cast-shadow-over-tk400cr-flower-market-jashore-1643801"
+          }
+        ],
+        "redirect_count": 1,
+        "response_bytes": 94472,
+        "headers": {
+          "server": "cloudflare",
+          "content-type": "text/html; charset=utf-8",
+          "cf-ray": "a705dfe68e4f88f7-DAC",
+          "cf-mitigated": null,
+          "location": null,
+          "set-cookie": null,
+          "retry-after": null
+        },
+        "title_text": "Political uncertainty, Ramadan cast shadow over Tk400cr flower market in Jashore | The Business Standard",
+        "canonical": "https://www.tbsnews.net/bangladesh/political-uncertainty-ramadan-cast-shadow-over-tk400cr-flower-market-jashore-1643801",
+        "cards_count": 0,
+        "first_card_url": null,
+        "last_card_url": null,
+        "cards_identical_to_initial_latest": null,
+        "pagination_controls_found": 0,
+        "error": null
+      },
+      {
+        "label": "no_numeric_id_article",
+        "request_url": "https://www.tbsnews.net/bangladesh/ansar-vdp-deploys-95-platoons-nationwide-maintain-highway-movement-prevent-sabotage",
+        "final_url": "https://www.tbsnews.net/bangladesh/ansar-vdp-deploys-95-platoons-nationwide-maintain-highway-movement-prevent-sabotage",
+        "http_status": 200,
+        "elapsed_ms": 667.2,
+        "redirect_chain": [],
+        "redirect_count": 0,
+        "response_bytes": 94542,
+        "headers": {
+          "server": "cloudflare",
+          "content-type": "text/html; charset=utf-8",
+          "cf-ray": "a705dfeb5c6d3b94-DAC",
+          "cf-mitigated": null,
+          "location": null,
+          "set-cookie": null,
+          "retry-after": null
+        },
+        "title_text": "Ansar-VDP deploys 95 platoons nationwide to ensure highway security | The Business Standard",
+        "canonical": "https://www.tbsnews.net/bangladesh/ansar-vdp-deploys-95-platoons-nationwide-maintain-highway-movement-prevent-sabotage",
+        "cards_count": 0,
+        "first_card_url": null,
+        "last_card_url": null,
+        "cards_identical_to_initial_latest": null,
+        "pagination_controls_found": 0,
+        "error": null
+      },
+      {
+        "label": "latest_trailing_slash",
+        "request_url": "https://www.tbsnews.net/latest/",
+        "final_url": "https://www.tbsnews.net/latest",
+        "http_status": 200,
+        "elapsed_ms": 605.8,
+        "redirect_chain": [
+          {
+            "hop": 1,
+            "status_code": 301,
+            "url": "https://www.tbsnews.net/latest/",
+            "location": "https://www.tbsnews.net/latest"
+          }
+        ],
+        "redirect_count": 1,
+        "response_bytes": 312872,
+        "headers": {
+          "server": "cloudflare",
+          "content-type": "text/html; charset=utf-8",
+          "cf-ray": "a705dff01eb55ed9-DAC",
+          "cf-mitigated": null,
+          "location": null,
+          "set-cookie": null,
+          "retry-after": null
+        },
+        "title_text": "Latest | The Business Standard",
+        "canonical": "https://www.tbsnews.net/latest",
+        "cards_count": 178,
+        "first_card_url": "https://www.tbsnews.net/bangladesh/aa-shoes-workers-block-dhaka-ctg-highway-over-unpaid-wages-1643891",
+        "last_card_url": "https://www.tbsnews.net/world/south-asia/8-killed-meghalaya-coal-mine-explosion-several-feared-trapped-1643006",
+        "cards_identical_to_initial_latest": true,
+        "pagination_controls_found": 0,
+        "error": null
+      },
+      {
+        "label": "latest_page_2_zero_based",
+        "request_url": "https://www.tbsnews.net/latest?page=2",
+        "final_url": "https://www.tbsnews.net/latest?page=2",
+        "http_status": 200,
+        "elapsed_ms": 579.6,
+        "redirect_chain": [],
+        "redirect_count": 0,
+        "response_bytes": 312958,
+        "headers": {
+          "server": "cloudflare",
+          "content-type": "text/html; charset=utf-8",
+          "cf-ray": "a705dff66eb988f7-DAC",
+          "cf-mitigated": null,
+          "location": null,
+          "set-cookie": null,
+          "retry-after": null
+        },
+        "title_text": "Latest | Page 3 | The Business Standard",
+        "canonical": "https://www.tbsnews.net/latest",
+        "cards_count": 178,
+        "first_card_url": "https://www.tbsnews.net/bangladesh/aa-shoes-workers-block-dhaka-ctg-highway-over-unpaid-wages-1643891",
+        "last_card_url": "https://www.tbsnews.net/world/south-asia/8-killed-meghalaya-coal-mine-explosion-several-feared-trapped-1643006",
+        "cards_identical_to_initial_latest": true,
+        "pagination_controls_found": 0,
+        "error": null
+      },
+      {
+        "label": "latest_page_4_zero_based",
+        "request_url": "https://www.tbsnews.net/latest?page=4",
+        "final_url": "https://www.tbsnews.net/latest?page=4",
+        "http_status": 200,
+        "elapsed_ms": 828.8,
+        "redirect_chain": [],
+        "redirect_count": 0,
+        "response_bytes": 312957,
+        "headers": {
+          "server": "cloudflare",
+          "content-type": "text/html; charset=utf-8",
+          "cf-ray": "a705dffd0d32a9cf-DAC",
+          "cf-mitigated": null,
+          "location": null,
+          "set-cookie": null,
+          "retry-after": null
+        },
+        "title_text": "Latest | Page 5 | The Business Standard",
+        "canonical": "https://www.tbsnews.net/latest",
+        "cards_count": 178,
+        "first_card_url": "https://www.tbsnews.net/bangladesh/aa-shoes-workers-block-dhaka-ctg-highway-over-unpaid-wages-1643891",
+        "last_card_url": "https://www.tbsnews.net/world/south-asia/8-killed-meghalaya-coal-mine-explosion-several-feared-trapped-1643006",
+        "cards_identical_to_initial_latest": true,
+        "pagination_controls_found": 0,
+        "error": null
+      },
+      {
+        "label": "latest_p_2",
+        "request_url": "https://www.tbsnews.net/latest?p=2",
+        "final_url": "https://www.tbsnews.net/latest?p=2",
+        "http_status": 200,
+        "elapsed_ms": 563.3,
+        "redirect_chain": [],
+        "redirect_count": 0,
+        "response_bytes": 312948,
+        "headers": {
+          "server": "cloudflare",
+          "content-type": "text/html; charset=utf-8",
+          "cf-ray": "a705e004acca88f7-DAC",
+          "cf-mitigated": null,
+          "location": null,
+          "set-cookie": null,
+          "retry-after": null
+        },
+        "title_text": "Latest | The Business Standard",
+        "canonical": "https://www.tbsnews.net/latest",
+        "cards_count": 178,
+        "first_card_url": "https://www.tbsnews.net/bangladesh/aa-shoes-workers-block-dhaka-ctg-highway-over-unpaid-wages-1643891",
+        "last_card_url": "https://www.tbsnews.net/world/south-asia/8-killed-meghalaya-coal-mine-explosion-several-feared-trapped-1643006",
+        "cards_identical_to_initial_latest": true,
+        "pagination_controls_found": 0,
+        "error": null
+      },
+      {
+        "label": "latest_path_2",
+        "request_url": "https://www.tbsnews.net/latest/2",
+        "final_url": "https://www.tbsnews.net/latest/2",
+        "http_status": 200,
+        "elapsed_ms": 508.5,
+        "redirect_chain": [],
+        "redirect_count": 0,
+        "response_bytes": 312981,
+        "headers": {
+          "server": "cloudflare",
+          "content-type": "text/html; charset=utf-8",
+          "cf-ray": "a705e00b3949a9cf-DAC",
+          "cf-mitigated": null,
+          "location": null,
+          "set-cookie": null,
+          "retry-after": null
+        },
+        "title_text": "Latest | The Business Standard",
+        "canonical": "https://www.tbsnews.net/latest/2",
+        "cards_count": 178,
+        "first_card_url": "https://www.tbsnews.net/bangladesh/aa-shoes-workers-block-dhaka-ctg-highway-over-unpaid-wages-1643891",
+        "last_card_url": "https://www.tbsnews.net/world/south-asia/8-killed-meghalaya-coal-mine-explosion-several-feared-trapped-1643006",
+        "cards_identical_to_initial_latest": true,
+        "pagination_controls_found": 0,
+        "error": null
+      }
+    ],
+    "dns": {
+      "www.tbsnews.net": {
+        "ips": [
+          "104.20.32.42",
+          "172.66.173.178"
+        ],
+        "error": null
+      },
+      "tbsnews.net": {
+        "ips": [
+          "104.20.32.42",
+          "172.66.173.178"
+        ],
+        "error": null
+      },
+      "m.tbsnews.net": {
+        "ips": [],
+        "error": "gaierror: [Errno 11001] getaddrinfo failed"
+      },
+      "cdn.tbsnews.net": {
+        "ips": [],
+        "error": "gaierror: [Errno 11001] getaddrinfo failed"
+      },
+      "images.tbsnews.net": {
+        "ips": [],
+        "error": "gaierror: [Errno 11001] getaddrinfo failed"
+      }
+    },
+    "http2_checks": [
+      {
+        "url": "https://www.tbsnews.net/latest",
+        "http_version": "HTTP/2",
+        "http_status": 200,
+        "elapsed_ms": 1088.1,
+        "response_bytes": 312872,
+        "cf_ray": "a705e0166e0cf30b-DAC",
+        "cf_mitigated": null,
+        "server": "cloudflare",
+        "error": null
+      },
+      {
+        "url": "https://www.tbsnews.net/bangladesh/political-uncertainty-ramadan-cast-shadow-over-tk400cr-flower-market-jashore-1643801",
+        "http_version": "HTTP/2",
+        "http_status": 200,
+        "elapsed_ms": 640.3,
+        "response_bytes": 94472,
+        "cf_ray": "a705e01a7d325ed9-DAC",
+        "cf_mitigated": null,
+        "server": "cloudflare",
+        "error": null
+      },
+      {
+        "url": "https://www.tbsnews.net/thoughts/bangladesh-2026-year-breathing-space-not-yet-breakthrough-1643491",
+        "http_version": "HTTP/2",
+        "http_status": 200,
+        "elapsed_ms": 493.7,
+        "response_bytes": 94183,
+        "cf_ray": "a705e01d8d0eb1db-DAC",
+        "cf_mitigated": null,
+        "server": "cloudflare",
+        "error": null
+      }
+    ],
+    "claims": {
+      "articles_use_another_host_or_subdomain": false,
+      "required_host": "www.tbsnews.net (apex tbsnews.net 301s to www)",
+      "articles_require_trailing_slash": false,
+      "trailing_slash_behavior": "adds one 301 back to the no-slash canonical URL",
+      "href_values_differ_from_final_article_url": "Only by being root-relative; resolving each /latest href against https://www.tbsnews.net/ yields the final URL and matches link[rel=canonical] and og:url.",
+      "query_amp_behavior": "?amp returns the same article (200) without redirect; canonical removes it"
+    }
+  },
+  "listing": {
+    "url": "https://www.tbsnews.net/latest",
+    "title_text": "Latest | The Business Standard",
+    "canonical": "https://www.tbsnews.net/latest",
+    "view_root": ".view-todays-news (stable part of classes: view view-todays-news view-id-todays_news view-display-id-panel_pane_1 todays-news-table; view-dom-id-* changes per render)",
+    "cards_total": 178,
+    "unique_article_urls_total": 178,
+    "all_card_urls_sha256": "2ee5da3b6dde7f1d0a8caf8ee34c42675edcbddd00cb73c0c6415ed358cb0f1b",
+    "first_card_url": "https://www.tbsnews.net/bangladesh/aa-shoes-workers-block-dhaka-ctg-highway-over-unpaid-wages-1643891",
+    "last_card_url": "https://www.tbsnews.net/world/south-asia/8-killed-meghalaya-coal-mine-explosion-several-feared-trapped-1643006",
+    "card_selectors": {
+      "card_container": ".view-todays-news .view-content > div.columns.medium-3.mb-20.small-12",
+      "card": ".view-todays-news .view-content .card.relative",
+      "link": {
+        "headline_link": ".view-todays-news .card h3.card-title > a[href] (178/178; use this for extraction)",
+        "image_link": ".view-todays-news .card .card-image > a[href] (178/178; identical href to headline link; wrapper contains only picture + empty text)",
+        "href_shape": "root-relative; no trailing slash; no query/fragment; resolve against https://www.tbsnews.net/",
+        "examples": [
+          "/bangladesh/aa-shoes-workers-block-dhaka-ctg-highway-over-unpaid-wages-1643891",
+          "/bangladesh/political-uncertainty-ramadan-cast-shadow-over-tk400cr-flower-market-jashore-1643801",
+          "/supplement/proven-wash-models-need-wider-adoption-across-urban-bangladesh-1643886"
+        ]
+      },
+      "headline": {
+        "selector": ".view-todays-news .card h3.card-title (classes: card-title mb-15; may also have Foundation data-equalizer-watch and inline height style)",
+        "extract": "trimmed textContent of the h3 or its child a",
+        "examples": [
+          "A&A Shoes workers block Dhaka-Ctg highway over unpaid wages",
+          "Political uncertainty, Ramadan cast shadow over Tk400cr flower market in Jashore",
+          "Proven WASH models need wider adoption across urban Bangladesh"
+        ],
+        "duplicate_titles_note": "Titles are not unique identifiers: 3 titles repeat in this capture (the Jashore flower story appears in /bangladesh/ and /economy/; '26/12/2026' appears on 3 /govt-ad/ pages; one banking headline appears as both /videos/ and /analysis/). Deduplicate by URL/node id, not headline."
+      },
+      "image": {
+        "selector": ".view-todays-news .card .card-image img",
+        "lazy_attributes": {
+          "img_data_src": "data-src (178/178 in both initial HTML and rendered DOM; points to styles/big_2/public/images/...)",
+          "img_src": "absent in initial HTML; copied from data-src by the lazy-loader after rendering/scroll (class changes lazyload -> lazyloaded; 30/178 had src at capture time)",
+          "source_data_srcset": "both <source> elements carry data-srcset: media '(min-width: 1024px)' -> styles/big_3/public/images/... 1x; media '(min-width: 0px)' -> styles/big_2/public/images/... 1x (178/178)",
+          "source_srcset": "absent in initial HTML; copied from data-srcset on render (30/178 at capture time)",
+          "aspect_attrs": "img has width/height (about 451x254) and data-aspectratio='451/254' in initial HTML",
+          "alt": "alt attribute usually contains the full caption/credit and may include raw entities/newlines; use only as fallback metadata"
+        },
+        "counts_in_capture": {
+          "cards_with_img_data_src": 178,
+          "cards_with_img_src_after_render": 30,
+          "cards_with_source_data_srcset": 178,
+          "cards_with_source_srcset_after_render": 30
+        },
+        "high_res_rule": "Strip '/styles/<style>/public' from the image path; see images.high_res_rewrite. For listings the highest-res source is original/no-style, while desktop <source> uses big_3 and mobile/<img> uses big_2."
+      },
+      "category": {
+        "selector": null,
+        "present_on_cards": false,
+        "evidence": "0 category/badge elements inside .view-todays-news .card; each card contains only image, h3.card-title and div.date",
+        "fallback": "first path segment of the article URL (e.g. bangladesh, world, worldbiz, thoughts, videos); do not assume a card badge exists"
+      },
+      "timestamp": {
+        "selector": ".view-todays-news .card .card-section > .date (178/178)",
+        "visible_text_examples": [
+          "5m",
+          "10m",
+          "10m",
+          "20m",
+          "25m",
+          "30m",
+          "30m",
+          "35m",
+          "1d",
+          "1d",
+          "1d"
+        ],
+        "format": "relative only: 'Now', '<N>m', '<N>h', '<N>d' (27 distinct values in this capture; max observed '1d')",
+        "time_tag_present": false,
+        "datetime_attribute": null,
+        "note": "There is no <time> element and no datetime/title attribute on div.date; card timestamps cannot provide absolute publication time. Use meta[property='article:published_time'] or JSON-LD datePublished on the article page."
+      }
+    },
+    "header_navigation": {
+      "selector": "ul#main-menu (two identical copies exist: desktop + mobile; take the first)",
+      "top_level_count": 8,
+      "categories": [
+        {
+          "label": "Latest",
+          "url": "https://www.tbsnews.net/latest",
+          "children": []
+        },
+        {
+          "label": "Economy",
+          "url": "https://www.tbsnews.net/economy",
+          "children": [
+            {
+              "label": "Banking",
+              "url": "https://www.tbsnews.net/economy/banking"
+            },
+            {
+              "label": "Stocks",
+              "url": "https://www.tbsnews.net/economy/stocks"
+            },
+            {
+              "label": "Industry",
+              "url": "https://www.tbsnews.net/economy/industry"
+            },
+            {
+              "label": "Analysis",
+              "url": "https://www.tbsnews.net/analysis"
+            },
+            {
+              "label": "Bazaar",
+              "url": "https://www.tbsnews.net/economy/bazaar"
+            },
+            {
+              "label": "RMG",
+              "url": "https://www.tbsnews.net/economy/rmg"
+            },
+            {
+              "label": "Corporates",
+              "url": "https://www.tbsnews.net/economy/corporates"
+            },
+            {
+              "label": "Aviation",
+              "url": "https://www.tbsnews.net/economy/aviation"
+            },
+            {
+              "label": "Energy",
+              "url": "https://www.tbsnews.net/economy/energy"
+            }
+          ]
+        },
+        {
+          "label": "Videos",
+          "url": "https://www.tbsnews.net/videos",
+          "children": [
+            {
+              "label": "TBS Today",
+              "url": "https://www.tbsnews.net/videos/tbs-today"
+            },
+            {
+              "label": "TBS Stories",
+              "url": "https://www.tbsnews.net/videos/tbs-stories"
+            },
+            {
+              "label": "TBS World",
+              "url": "https://www.tbsnews.net/videos/tbs-world"
+            },
+            {
+              "label": "News of the day",
+              "url": "https://www.tbsnews.net/videos/tbs-news-day"
+            },
+            {
+              "label": "TBS Programs",
+              "url": "https://www.tbsnews.net/videos/tbs-programs"
+            },
+            {
+              "label": "Podcast",
+              "url": "https://www.tbsnews.net/podcast"
+            },
+            {
+              "label": "Editor's Pick",
+              "url": "https://www.tbsnews.net/videos/editors-pick"
+            },
+            {
+              "label": "Zero-Sum Game",
+              "url": "https://www.tbsnews.net/videos/zero-sum-game"
+            }
+          ]
+        },
+        {
+          "label": "World+Biz",
+          "url": "https://www.tbsnews.net/world",
+          "children": []
+        },
+        {
+          "label": "Features",
+          "url": "https://www.tbsnews.net/features",
+          "children": [
+            {
+              "label": "Panorama",
+              "url": "https://www.tbsnews.net/features/panorama"
+            },
+            {
+              "label": "The Big Picture",
+              "url": "https://www.tbsnews.net/features/big-picture"
+            },
+            {
+              "label": "Pursuit",
+              "url": "https://www.tbsnews.net/features/pursuit"
+            },
+            {
+              "label": "Habitat",
+              "url": "https://www.tbsnews.net/features/habitat"
+            },
+            {
+              "label": "Thoughts",
+              "url": "https://www.tbsnews.net/thoughts"
+            },
+            {
+              "label": "Tales from the Edge",
+              "url": "https://www.tbsnews.net/features/tales-from-the-edge"
+            },
+            {
+              "label": "Splash",
+              "url": "https://www.tbsnews.net/splash"
+            },
+            {
+              "label": "Mode",
+              "url": "https://www.tbsnews.net/features/mode"
+            },
+            {
+              "label": "Tech",
+              "url": "https://www.tbsnews.net/tech"
+            },
+            {
+              "label": "Explorer",
+              "url": "https://www.tbsnews.net/features/explorer"
+            },
+            {
+              "label": "Brands",
+              "url": "https://www.tbsnews.net/features/brands"
+            },
+            {
+              "label": "In Focus",
+              "url": "https://www.tbsnews.net/features/focus"
+            },
+            {
+              "label": "Book Review",
+              "url": "https://www.tbsnews.net/features/book-review"
+            },
+            {
+              "label": "Earth",
+              "url": "https://www.tbsnews.net/environment/nature"
+            },
+            {
+              "label": "Food",
+              "url": "https://www.tbsnews.net/features/food"
+            },
+            {
+              "label": "Luxury",
+              "url": "https://www.tbsnews.net/features/luxury"
+            },
+            {
+              "label": "Wheels",
+              "url": "https://www.tbsnews.net/features/wheels"
+            }
+          ]
+        },
+        {
+          "label": "Subscribe",
+          "url": "https://epaper.tbsnews.net/grab-your-subscription",
+          "children": [
+            {
+              "label": "Get the Paper",
+              "url": "https://epaper.tbsnews.net/grab-your-subscription"
+            },
+            {
+              "label": "Epaper",
+              "url": "https://epaper.tbsnews.net"
+            },
+            {
+              "label": "GOVT. Ad",
+              "url": "https://www.tbsnews.net/govt-ad"
+            }
+          ]
+        },
+        {
+          "label": "Sports",
+          "url": "https://www.tbsnews.net/sports",
+          "children": [
+            {
+              "label": "Sports",
+              "url": "https://www.tbsnews.net/sports"
+            },
+            {
+              "label": "TBS Graduates",
+              "url": "https://tbsgraduates.net/"
+            },
+            {
+              "label": "Bangladesh",
+              "url": "https://www.tbsnews.net/bangladesh"
+            },
+            {
+              "label": "Supplement",
+              "url": "https://www.tbsnews.net/supplement"
+            },
+            {
+              "label": "Infograph",
+              "url": "https://www.tbsnews.net/infograph"
+            },
+            {
+              "label": "Explainer",
+              "url": "https://www.tbsnews.net/explainer"
+            },
+            {
+              "label": "Archive",
+              "url": "https://www.tbsnews.net/archive"
+            },
+            {
+              "label": "Gallery",
+              "url": "https://www.tbsnews.net/gallery"
+            },
+            {
+              "label": "Long Read",
+              "url": "https://www.tbsnews.net/long-read"
+            },
+            {
+              "label": "Interviews",
+              "url": "https://www.tbsnews.net/interviews"
+            },
+            {
+              "label": "Offbeat",
+              "url": "https://www.tbsnews.net/offbeat"
+            },
+            {
+              "label": "Magazine",
+              "url": "https://www.tbsnews.net/magazine"
+            },
+            {
+              "label": "Climate Change",
+              "url": "https://www.tbsnews.net/environment/climate-change"
+            },
+            {
+              "label": "Health",
+              "url": "https://www.tbsnews.net/bangladesh/health"
+            },
+            {
+              "label": "Cartoons",
+              "url": "https://www.tbsnews.net/cartoons"
+            }
+          ]
+        },
+        {
+          "label": "বাংলা",
+          "url": "https://tbsnews.net/bangla/",
+          "children": []
+        }
+      ],
+      "note": "The Sports menu item contains the 'More' links (Sports, TBS Graduates, Bangladesh, Supplement, Infograph, Explainer, Archive, Gallery, Long Read, Interviews, Offbeat, Magazine, Climate Change, Health, Cartoons). Unlabeled home/search/icon items were omitted."
+    },
+    "sample_article_urls": [
+      "https://www.tbsnews.net/bangladesh/aa-shoes-workers-block-dhaka-ctg-highway-over-unpaid-wages-1643891",
+      "https://www.tbsnews.net/bangladesh/political-uncertainty-ramadan-cast-shadow-over-tk400cr-flower-market-jashore-1643801",
+      "https://www.tbsnews.net/supplement/proven-wash-models-need-wider-adoption-across-urban-bangladesh-1643886",
+      "https://www.tbsnews.net/world/heat-hits-record-year-again-sao-paulo-1643876",
+      "https://www.tbsnews.net/world/13-dead-bolivia-el-nino-linked-heat-wave-1643871",
+      "https://www.tbsnews.net/bangladesh/dme-directs-madrasahs-install-rooftop-solar-panels-15-january-1643866",
+      "https://www.tbsnews.net/supplement/cities-they-serve-services-they-go-without-1643881",
+      "https://www.tbsnews.net/tech/netherlands-court-orders-meta-stop-selling-smart-glasses-over-privacy-concerns-1643861",
+      "https://www.tbsnews.net/bangladesh/dhaka-ranks-2nd-among-worlds-most-polluted-cities-1643851",
+      "https://www.tbsnews.net/world/finland-accuses-russia-airspace-breach-after-suspected-missile-incident-1643856",
+      "https://www.tbsnews.net/world/fire-brazilian-retirement-home-kills-14-1643846",
+      "https://www.tbsnews.net/bangladesh/singapore-kuwait-hiring-costs-surge-tk2-lakh-tk16-lakh-under-syndicate-grip-1643796",
+      "https://www.tbsnews.net/videos/bts-and-k-pop-fuel-americas-cd-comeback-gen-z-rediscovers-physical-music-1643741",
+      "https://www.tbsnews.net/economy/political-uncertainty-ramadan-cast-shadow-over-tk400cr-flower-market-jashore-1643781",
+      "https://www.tbsnews.net/worldbiz/middle-east/israel-strikes-hezbollah-chief-staff-lebanon-targets-hamas-commander-gaza",
+      "https://www.tbsnews.net/features/panorama/how-roadside-blood-drives-help-thalassaemia-patients-get-regular-transfusions",
+      "https://www.tbsnews.net/thoughts/bangladesh-2026-year-breathing-space-not-yet-breakthrough-1643491",
+      "https://www.tbsnews.net/govt-ad/26122026-1643701",
+      "https://www.tbsnews.net/sports/cricket/jamieson-claims-three-wickets-australia-slump-195-7-lunch-day-2-1643826",
+      "https://www.tbsnews.net/splash/praise-shadows-nasir-alis-photographic-journey-1643566",
+      "https://www.tbsnews.net/events/month-long-art-park-exhibition-opens-gulshan-1643751",
+      "https://www.tbsnews.net/foreign-policy/nepalese-health-minister-nisha-mehta-due-dhaka-tomorrow-1643446",
+      "https://www.tbsnews.net/explainer/why-tensions-between-us-and-cuba-are-escalating-1643256",
+      "https://www.tbsnews.net/analysis/can-banks-undo-decades-corporate-lending-dominance-year-1643076",
+      "https://www.tbsnews.net/bangladesh/ansar-vdp-deploys-95-platoons-nationwide-maintain-highway-movement-prevent-sabotage",
+      "https://www.tbsnews.net/worldbiz/middle-east/turkey-places-hamas-leader-khalil-al-hayya-under-tight-security-protection",
+      "https://www.tbsnews.net/bangladesh/crime/21-al-chhatra-league-leaders-and-activists-held-over-torch-procession-attempt-ctg",
+      "https://www.tbsnews.net/bangladesh/transport/several-khulna-train-services-cancelled-until-31-dec-over-security-concerns",
+      "https://www.tbsnews.net/videos/faridpur-helmeted-gunman-opens-fire-armed-group-takes-over-bhanga-expressway-toll-plaza",
+      "https://www.tbsnews.net/bangladesh/7-cops-injured-al-activists-clash-police-chapainawabganj-grameen-bank-office-set-fire",
+      "https://www.tbsnews.net/bangladesh/law-order/hasina-return-announcement-sparks-tension-benapole-bnp-activists-port-workers",
+      "https://www.tbsnews.net/bangladesh/group-checks-passengers-phones-assaults-some-dhaleshwari-toll-plaza-near-padma-bridge"
+    ],
+    "sample_article_urls_count": 32,
+    "article_url_patterns": {
+      "scope_warning": "Extract from '.view-todays-news .card h3.card-title a'; do not regex all anchors on the page, because navigation/category index URLs (e.g. /economy/banking) and /latest itself also have slug-like paths.",
+      "relative_regex": "^/[a-z0-9]+(?:-[a-z0-9]+)*(?:/[a-z0-9]+(?:-[a-z0-9]+)*)+$",
+      "absolute_regex": "^https://www\\.tbsnews\\.net/[a-z0-9]+(?:-[a-z0-9]+)*(?:/[a-z0-9]+(?:-[a-z0-9]+)*)+$",
+      "all_178_listing_hrefs_match_relative_regex": true,
+      "first_path_segment_counts": {
+        "bangladesh": 72,
+        "videos": 30,
+        "economy": 24,
+        "world": 14,
+        "worldbiz": 13,
+        "features": 5,
+        "supplement": 4,
+        "thoughts": 4,
+        "govt-ad": 3,
+        "sports": 2,
+        "splash": 2,
+        "tech": 1,
+        "events": 1,
+        "foreign-policy": 1,
+        "explainer": 1,
+        "analysis": 1
+      },
+      "path_depth_counts": {
+        "2": 102,
+        "3": 76
+      },
+      "numeric_node_id_suffix": {
+        "with_suffix": 160,
+        "without_suffix": 18,
+        "suffix_digit_lengths": {
+          "7": 159,
+          "2": 1
+        },
+        "suffix_pattern": "-\\d{7}$ when present (node id); optional, not required",
+        "non_numeric_examples": [
+          "/bangladesh/ansar-vdp-deploys-95-platoons-nationwide-maintain-highway-movement-prevent-sabotage",
+          "/features/panorama/how-roadside-blood-drives-help-thalassaemia-patients-get-regular-transfusions",
+          "/worldbiz/middle-east/israel-strikes-hezbollah-chief-staff-lebanon-targets-hamas-commander-gaza",
+          "/worldbiz/middle-east/turkey-places-hamas-leader-khalil-al-hayya-under-tight-security-protection",
+          "/bangladesh/crime/21-al-chhatra-league-leaders-and-activists-held-over-torch-procession-attempt-ctg",
+          "/bangladesh/transport/several-khulna-train-services-cancelled-until-31-dec-over-security-concerns",
+          "/videos/faridpur-helmeted-gunman-opens-fire-armed-group-takes-over-bhanga-expressway-toll-plaza",
+          "/bangladesh/7-cops-injured-al-activists-clash-police-chapainawabganj-grameen-bank-office-set-fire"
+        ]
+      },
+      "trailing_slash_in_hrefs": false,
+      "query_or_fragment_in_hrefs": false,
+      "excluded_or_non_article_paths": [
+        "/latest",
+        "/author/",
+        "/tags/",
+        "/node/<id> (301 redirects to the path alias)",
+        "/sites/default/files/... image/asset paths",
+        "/search",
+        "/user",
+        "/subscribe",
+        "/videos/editors-pick (category index)",
+        "category/nav index URLs without a story slug (e.g. /economy, /economy/banking, /videos/tbs-today)"
+      ]
+    }
+  },
+  "article_page": {
+    "capture_files": [
+      "tbs_article_1.html",
+      "tbs_article_2.html"
+    ],
+    "captures": [
+      {
+        "file": "tbs_article_1.html",
+        "kind": "regular news story (Bangladesh / spot news)",
+        "url": "https://www.tbsnews.net/bangladesh/political-uncertainty-ramadan-cast-shadow-over-tk400cr-flower-market-jashore-1643801",
+        "canonical": "https://www.tbsnews.net/bangladesh/political-uncertainty-ramadan-cast-shadow-over-tk400cr-flower-market-jashore-1643801",
+        "title_tag": "Political uncertainty, Ramadan cast shadow over Tk400cr flower market in Jashore | The Business Standard",
+        "headline_h1": "Political uncertainty, Ramadan cast shadow over Tk400cr flower market in Jashore",
+        "headline_itemprop": "headline",
+        "global_h1_count": 1,
+        "global_h1_texts": [
+          "Political uncertainty, Ramadan cast shadow over Tk400cr flower market in Jashore"
+        ],
+        "category_text": "Bangladesh",
+        "category_href": "/bangladesh",
+        "body_section_class": "section-bangladesh",
+        "author_text": "Manowar Ahmed",
+        "author_href": "/author/manowar-ahmed",
+        "dates_pane": [
+          "27 December, 2026, 11:00 am",
+          "Last modified: 27 December, 2026, 11:00 am"
+        ],
+        "dates_article_root": [
+          "27 December, 2026, 11:00 am",
+          "Last modified: 27 December, 2026, 11:00 am"
+        ],
+        "intro_chars": 123,
+        "hero": {
+          "img_src": "https://www.tbsnews.net/sites/default/files/styles/big_2/public/images/2024/12/14/jashore_godkhali_flower_pic_5.jpg",
+          "img_data_src": "https://www.tbsnews.net/sites/default/files/styles/big_2/public/images/2024/12/14/jashore_godkhali_flower_pic_5.jpg",
+          "img_class": [
+            "adf-overlay",
+            "ratio",
+            "ratio__16x9",
+            "lazyloaded"
+          ],
+          "img_width": "451",
+          "img_height": "254",
+          "sources": [
+            {
+              "media": "(min-width: 1024px)",
+              "srcset": "https://www.tbsnews.net/sites/default/files/styles/big_3/public/images/2024/12/14/jashore_godkhali_flower_pic_5.jpg 1x",
+              "data_srcset": "https://www.tbsnews.net/sites/default/files/styles/big_3/public/images/2024/12/14/jashore_godkhali_flower_pic_5.jpg 1x"
+            },
+            {
+              "media": "(min-width: 0px)",
+              "srcset": "https://www.tbsnews.net/sites/default/files/styles/big_2/public/images/2024/12/14/jashore_godkhali_flower_pic_5.jpg 1x",
+              "data_srcset": "https://www.tbsnews.net/sites/default/files/styles/big_2/public/images/2024/12/14/jashore_godkhali_flower_pic_5.jpg 1x"
+            }
+          ],
+          "caption_present": true,
+          "caption_text": "Farmers and traders gather at the bustling Godkhali flower market in Jashore’s Jhikargacha upazila. Stalls, vans, and bicycles overflow with vibrant blooms as sellers await wholesale buyers. Known as Bangladesh’s flower capital, the market thrives during the peak winter season. Photo: TBS"
+        },
+        "body_stats": {
+          "direct_children_total": 26,
+          "p_rtejustify_direct": 19,
+          "plain_p_direct": 0,
+          "h3_direct": 0,
+          "h1_direct_body_subheading": 0,
+          "blockquote_direct": 0,
+          "inline_section_media_direct": 1,
+          "inline_ad_wrappers_direct": 5,
+          "google_news_cta_direct": 1,
+          "other_direct": 0
+        },
+        "clean_stats": {
+          "clean_body_text_chars": 3744,
+          "clean_paragraphs_including_plain_and_figure_captions": 19,
+          "clean_h3": 0,
+          "clean_blockquotes": 0,
+          "clean_section_media": 1,
+          "clean_text_start": "Mehedi Hasan was clearing weeds from his rose garden when a thorn pricked his hand, causing a brief sting. But brushing aside the pain, he said, \"A few thorns are inevitable when y",
+          "clean_text_end": "ts in the Godkhali area. \"The market is expanding every year. Growers will benefit if there are no natural disasters and demand for flowers remains normal during Ramadan,\" he said."
+        },
+        "noise_counts": {
+          "article_root_direct_hide_for_print_divs": 5,
+          "article_root_direct_ad_wrappers": 4,
+          "section_content_hide_for_print_mb20_wrappers": 6,
+          "section_content_dfp_tag_wrappers": 10,
+          "section_content_dfp_ad_ids": 10,
+          "section_content_google_news_cta_h4": 1,
+          "featured_image_adf_overlay_img": 1,
+          "featured_image_adf_overlay_script": 1,
+          "sharethis_block_st1": 1,
+          "pane_related_news": 2,
+          "pane_most_popular": 1,
+          "related_topic_in_article": 1,
+          "related_topic_links": 4,
+          "pane_dfp_pane": 11,
+          "page_dfp_tag_wrapper": 42,
+          "page_dfp_ad_ids": 42,
+          "taboola_placeholder": 1,
+          "sticky_footer_ad_block": 1,
+          "footer_follow_us_heading": 1,
+          "footer_social_links": 1,
+          "site_footer": 1,
+          "main_menu_copies": 2
+        }
+      },
+      {
+        "file": "tbs_article_2.html",
+        "kind": "opinion/analysis feature (Thoughts, with author bio + disclaimer)",
+        "url": "https://www.tbsnews.net/thoughts/bangladesh-2026-year-breathing-space-not-yet-breakthrough-1643491",
+        "canonical": "https://www.tbsnews.net/thoughts/bangladesh-2026-year-breathing-space-not-yet-breakthrough-1643491",
+        "title_tag": "Bangladesh in 2026: A year of breathing space, but not yet a breakthrough | The Business Standard",
+        "headline_h1": "Bangladesh in 2026: A year of breathing space, but not yet a breakthrough",
+        "headline_itemprop": "headline",
+        "global_h1_count": 2,
+        "global_h1_texts": [
+          "Bangladesh in 2026: A year of breathing space, but not yet a breakthrough",
+          "2026 was a year of testing."
+        ],
+        "category_text": "Thoughts",
+        "category_href": "/thoughts",
+        "body_section_class": "section-thoughts",
+        "author_text": "Mamun Rashid",
+        "author_href": "/author/mamun-rashid",
+        "dates_pane": [
+          "26 December, 2026, 06:30 pm",
+          "Last modified: 26 December, 2026, 06:38 pm"
+        ],
+        "dates_article_root": [
+          "26 December, 2026, 06:30 pm",
+          "Last modified: 26 December, 2026, 06:38 pm"
+        ],
+        "intro_chars": 359,
+        "hero": {
+          "img_src": "https://www.tbsnews.net/sites/default/files/styles/big_2/public/images/2026/12/26/growth_story_supplement_1.jpg",
+          "img_data_src": "https://www.tbsnews.net/sites/default/files/styles/big_2/public/images/2026/12/26/growth_story_supplement_1.jpg",
+          "img_class": [
+            "adf-overlay",
+            "ratio",
+            "ratio__16x9",
+            "lazyloaded"
+          ],
+          "img_width": "452",
+          "img_height": "254",
+          "sources": [
+            {
+              "media": "(min-width: 1024px)",
+              "srcset": "https://www.tbsnews.net/sites/default/files/styles/big_3/public/images/2026/12/26/growth_story_supplement_1.jpg 1x",
+              "data_srcset": "https://www.tbsnews.net/sites/default/files/styles/big_3/public/images/2026/12/26/growth_story_supplement_1.jpg 1x"
+            },
+            {
+              "media": "(min-width: 0px)",
+              "srcset": "https://www.tbsnews.net/sites/default/files/styles/big_2/public/images/2026/12/26/growth_story_supplement_1.jpg 1x",
+              "data_srcset": "https://www.tbsnews.net/sites/default/files/styles/big_2/public/images/2026/12/26/growth_story_supplement_1.jpg 1x"
+            }
+          ],
+          "caption_present": false,
+          "caption_text": null
+        },
+        "body_stats": {
+          "direct_children_total": 43,
+          "p_rtejustify_direct": 28,
+          "plain_p_direct": 3,
+          "h3_direct": 4,
+          "h1_direct_body_subheading": 1,
+          "blockquote_direct": 1,
+          "inline_section_media_direct": 0,
+          "inline_ad_wrappers_direct": 5,
+          "google_news_cta_direct": 1,
+          "other_direct": 0
+        },
+        "clean_stats": {
+          "clean_body_text_chars": 5778,
+          "clean_paragraphs_including_plain_and_figure_captions": 32,
+          "clean_h3": 4,
+          "clean_blockquotes": 1,
+          "clean_section_media": 0,
+          "clean_text_start": "2026 was a year of testing. Bangladesh began the year with an election and ended it with a question: Did we achieve stability, or did we merely buy time? What went well First, poli",
+          "clean_text_end": "Excellence Ltd. Disclaimer: The views and opinions expressed in this article are those of the author and do not necessarily reflect the views and opinions of The Business Standard."
+        },
+        "noise_counts": {
+          "article_root_direct_hide_for_print_divs": 5,
+          "article_root_direct_ad_wrappers": 4,
+          "section_content_hide_for_print_mb20_wrappers": 6,
+          "section_content_dfp_tag_wrappers": 10,
+          "section_content_dfp_ad_ids": 10,
+          "section_content_google_news_cta_h4": 1,
+          "featured_image_adf_overlay_img": 1,
+          "featured_image_adf_overlay_script": 1,
+          "sharethis_block_st1": 1,
+          "pane_related_news": 0,
+          "pane_most_popular": 1,
+          "related_topic_in_article": 1,
+          "related_topic_links": 1,
+          "pane_dfp_pane": 11,
+          "page_dfp_tag_wrapper": 42,
+          "page_dfp_ad_ids": 42,
+          "taboola_placeholder": 1,
+          "sticky_footer_ad_block": 1,
+          "footer_follow_us_heading": 1,
+          "footer_social_links": 1,
+          "site_footer": 1,
+          "main_menu_copies": 2
+        }
+      }
+    ],
+    "url_normalization": {
+      "canonical_host": "www.tbsnews.net",
+      "href_from_latest": "root-relative path alias with no trailing slash; resolves to the same URL as <link rel=canonical> and og:url",
+      "trailing_slash": "adding one returns 301 to the no-slash URL, then 200 (single redirect)",
+      "apex_host": "https://tbsnews.net/... returns 301 to https://www.tbsnews.net/... (single redirect)",
+      "http": "http://www.tbsnews.net/... returns 301 to https://www.tbsnews.net/... (single redirect)",
+      "node_shortlink": "https://www.tbsnews.net/node/<id> returns 301 to the path alias (single redirect)",
+      "amp_query": "?amp is preserved (HTTP 200, same article) and is not redirected; canonical stays the clean URL",
+      "no_id_articles": "18/178 /latest cards have no numeric suffix and still return HTTP 200 (verified example in diagnostics: /bangladesh/ansar-vdp-deploys-95-platoons-nationwide-maintain-highway-movement-prevent-sabotage)",
+      "alternate_hosts": "m.tbsnews.net, cdn.tbsnews.net, images.tbsnews.net do not resolve; no alternate article host/subdomain is present in /latest hrefs"
+    },
+    "title": {
+      "h1_selector": "article.node > header > h1 (h1.hide-for-small-only[itemprop='headline'])",
+      "h1_count_in_article_header": 1,
+      "html_title_format": "{h1} | The Business Standard",
+      "title_tag_prefix": "",
+      "title_tag_suffix": " | The Business Standard",
+      "samples": [
+        "Political uncertainty, Ramadan cast shadow over Tk400cr flower market in Jashore | The Business Standard",
+        "Bangladesh in 2026: A year of breathing space, but not yet a breakthrough | The Business Standard"
+      ],
+      "warning": "Do NOT use a global h1 selector. tbs_article_2 has a second <h1> inside its .section-content rich text ('2026 was a year of testing.'), so global h1 count can be 2; anchor to article.node > header > h1 or [itemprop='headline'].",
+      "metadata_matches": "og:title equals the h1 in both captures; twitter:title may be shortened/truncated"
+    },
+    "standfirst_deck": {
+      "selector": "article.node > h2.intro",
+      "present_both": true,
+      "samples": [
+        "Godkhali and its surrounding areas in Jhikargachha upazila of Jashore are now widely known as the country’s flower capital.",
+        "Bangladesh emerged from a turbulent 2026 with political stability, record remittances, easing inflation and a three-year extension before LDC graduation. But weak growth, a troubled banking sector, revenue shortfalls and rising youth unemployment remain major challenges, making the next year critical for turning temporary relief into lasting economic reform"
+      ],
+      "meta_description_note": "meta[name=description] and og:description carry essentially the same text (article_2's meta description has a trailing NBSP); prefer h2.intro for display text."
+    },
+    "author": {
+      "primary_selector": ".pane-news-details-left .author-name a (strong.color-black > a inside .author-section)",
+      "print_fallback_selector": "article.node > .author-section .author-name a",
+      "extract": "textContent; href attribute is the author profile URL",
+      "samples": [
+        {
+          "name": "Manowar Ahmed",
+          "href": "/author/manowar-ahmed"
+        },
+        {
+          "name": "Mamun Rashid",
+          "href": "/author/mamun-rashid"
+        }
+      ],
+      "note": "The author block is duplicated: one in the left/title pane (.pane-news-details-left) and one inside article.node for print. Values are identical."
+    },
+    "published_datetime": {
+      "visible_selector": ".pane-news-details-left .author-section .date (or article.node .author-section .date); returns 2 divs in order",
+      "visible_index_0_published": [
+        "27 December, 2026, 11:00 am",
+        "26 December, 2026, 06:30 pm"
+      ],
+      "visible_index_1_modified": [
+        "Last modified: 27 December, 2026, 11:00 am",
+        "Last modified: 26 December, 2026, 06:38 pm"
+      ],
+      "visible_format": "D Month, YYYY, hh:mm am/pm (e.g. '27 December, 2026, 11:00 am'); the second div is prefixed 'Last modified: '",
+      "datetime_attribute_on_visible_div": null,
+      "time_element_in_article": false,
+      "machine_readable_primary": "meta[property='article:published_time'] content (ISO 8601 with +06:00)",
+      "machine_readable_modified": "meta[property='article:modified_time'] content (also og:updated_time)",
+      "json_ld_fields": "NewsArticle.datePublished and NewsArticle.dateModified (same ISO strings as meta)",
+      "samples": [
+        {
+          "published_meta": "2026-12-27T11:00:00+06:00",
+          "modified_meta": "2026-12-27T11:00:01+06:00",
+          "json_ld_published": "2026-12-27T11:00:00+06:00",
+          "json_ld_modified": "2026-12-27T11:00:01+06:00"
+        },
+        {
+          "published_meta": "2026-12-26T18:30:00+06:00",
+          "modified_meta": "2026-12-26T18:38:49+06:00",
+          "json_ld_published": "2026-12-26T18:30:00+06:00",
+          "json_ld_modified": "2026-12-26T18:38:49+06:00"
+        }
+      ],
+      "note": "Visible time omits seconds; meta/JSON-LD include seconds (e.g. modified 11:00:01 vs visible 11:00 am). Use meta/JSON-LD for reliable parsing."
+    },
+    "category": {
+      "primary_selector": "h2.news-details-cat > a (h2.widget-title.bar-red.color-red.text-uppercase.news-details-cat, inside .pane-news-details-left)",
+      "extract": "textContent (e.g. Bangladesh, Thoughts); href attribute is the category index URL",
+      "samples": [
+        {
+          "text": "Bangladesh",
+          "href": "/bangladesh"
+        },
+        {
+          "text": "Thoughts",
+          "href": "/thoughts"
+        }
+      ],
+      "fallbacks": [
+        "body class section-<slug> (section-bangladesh, section-thoughts)",
+        "JSON-LD BreadcrumbList itemListElement[1].name / .item"
+      ],
+      "note": "The .related-topic h4 at the end of article.node is NOT always the primary category: article_1 shows 'Top News' while its category is Bangladesh; article_2 shows 'Features' while its category/breadcrumb is Thoughts. Use .news-details-cat / BreadcrumbList."
+    },
+    "hero_image": {
+      "container_selector": "article.node > div.section-media.position-relative.featured-image",
+      "main_img_selector": "article.node .featured-image img.ratio[data-src] (equivalently .featured-image img:not(.adf_overlay_img)); rendered class list includes adf-overlay ratio ratio__16x9 lazyloaded",
+      "main_img_attrs": {
+        "data_src": "mandatory, mobile/big_2 URL (styles/big_2/public/images/...)",
+        "src": "after browser lazy-load/render equals data-src (styles/big_2/public/images/...); initial plain HTML may omit src",
+        "srcset_data_srcset_on_sources": "two <source> elements: media '(min-width: 1024px)' -> styles/big_3/public/images/... 1x; media '(min-width: 0px)' -> styles/big_2/public/images/... 1x; rendered DOM also populates srcset",
+        "width_height": "thumbnail-sized attrs (about 451-452 x 254) even though URL is large; do not treat as real image dimensions"
+      },
+      "caption_selector": "article.node .featured-image > .caption.text-justify (optional; article_1 has caption, article_2 has none)",
+      "og_image_selector": "meta[property='og:image'] -> styles/social_share/public/images/... (600x314)",
+      "json_ld_image_selector": "NewsArticle.image.url -> styles/big_3/public/images/...",
+      "high_res_rewrite": "remove '/styles/<style>/public' to get original/no-style URL; see images.high_res_rewrite",
+      "warning": "Do not strip picture.adf-overlay or .adf-overlay globally: the real hero <img> itself has class adf-overlay. The injected ad creative is the separate img.adf_overlay_img (gif from tbsad.pages.dev) wrapped in div.adf_overlay > div.adf__wrapper.",
+      "samples": [
+        {
+          "hero_img_src": "https://www.tbsnews.net/sites/default/files/styles/big_2/public/images/2024/12/14/jashore_godkhali_flower_pic_5.jpg",
+          "hero_img_data_src": "https://www.tbsnews.net/sites/default/files/styles/big_2/public/images/2024/12/14/jashore_godkhali_flower_pic_5.jpg",
+          "sources": [
+            {
+              "media": "(min-width: 1024px)",
+              "srcset": "https://www.tbsnews.net/sites/default/files/styles/big_3/public/images/2024/12/14/jashore_godkhali_flower_pic_5.jpg 1x",
+              "data_srcset": "https://www.tbsnews.net/sites/default/files/styles/big_3/public/images/2024/12/14/jashore_godkhali_flower_pic_5.jpg 1x"
+            },
+            {
+              "media": "(min-width: 0px)",
+              "srcset": "https://www.tbsnews.net/sites/default/files/styles/big_2/public/images/2024/12/14/jashore_godkhali_flower_pic_5.jpg 1x",
+              "data_srcset": "https://www.tbsnews.net/sites/default/files/styles/big_2/public/images/2024/12/14/jashore_godkhali_flower_pic_5.jpg 1x"
+            }
+          ],
+          "og_image": "https://www.tbsnews.net/sites/default/files/styles/social_share/public/images/2024/12/14/jashore_godkhali_flower_pic_5.jpg",
+          "json_ld_image": "https://www.tbsnews.net/sites/default/files/styles/big_3/public/images/2024/12/14/jashore_godkhali_flower_pic_5.jpg",
+          "caption_present": true,
+          "caption_text": "Farmers and traders gather at the bustling Godkhali flower market in Jashore’s Jhikargacha upazila. Stalls, vans, and bicycles overflow with vibrant blooms as sellers await wholesale buyers. Known as Bangladesh’s flower capital, the market thrives during the peak winter season. Photo: TBS"
+        },
+        {
+          "hero_img_src": "https://www.tbsnews.net/sites/default/files/styles/big_2/public/images/2026/12/26/growth_story_supplement_1.jpg",
+          "hero_img_data_src": "https://www.tbsnews.net/sites/default/files/styles/big_2/public/images/2026/12/26/growth_story_supplement_1.jpg",
+          "sources": [
+            {
+              "media": "(min-width: 1024px)",
+              "srcset": "https://www.tbsnews.net/sites/default/files/styles/big_3/public/images/2026/12/26/growth_story_supplement_1.jpg 1x",
+              "data_srcset": "https://www.tbsnews.net/sites/default/files/styles/big_3/public/images/2026/12/26/growth_story_supplement_1.jpg 1x"
+            },
+            {
+              "media": "(min-width: 0px)",
+              "srcset": "https://www.tbsnews.net/sites/default/files/styles/big_2/public/images/2026/12/26/growth_story_supplement_1.jpg 1x",
+              "data_srcset": "https://www.tbsnews.net/sites/default/files/styles/big_2/public/images/2026/12/26/growth_story_supplement_1.jpg 1x"
+            }
+          ],
+          "og_image": "https://www.tbsnews.net/sites/default/files/styles/social_share/public/images/2026/12/26/growth_story_supplement_1.jpg",
+          "json_ld_image": "https://www.tbsnews.net/sites/default/files/styles/big_3/public/images/2026/12/26/growth_story_supplement_1.jpg",
+          "caption_present": false,
+          "caption_text": null
+        }
+      ]
+    },
+    "body_container": {
+      "selector": "article.node > div.section-content.clearfix.margin-bottom-2 (there is exactly one .section-content per article)",
+      "paragraph_selector": ".section-content > p.rtejustify (main prose); opinion/feature also has plain .section-content > p for the author bio and disclaimer",
+      "subheadings": "article_1 uses .section-content > p.rtejustify > strong for section subheads (3 in body, not h2/h3); article_2 uses .section-content > h3.rtejustify (4); do not rely on h2/h3 alone",
+      "inline_media_selector": ".section-content > .section-media.position-relative (article_1: 1 infographic with picture + .caption; article_2: 0)",
+      "pull_quote_selector": ".section-content > blockquote.float-box.pull-left (article_2: 1; article_1: 0)",
+      "rich_text_h1_warning": ".section-content > h1 can occur in article_2 ('2026 was a year of testing.'); never use global h1 for the headline",
+      "recommended_cleanup": [
+        "Take .section-content, remove all 'div.hide-for-print' wrappers (removes 5 ad wrappers + Google News CTA), then remove any remaining [id^='dfp-ad-'], .dfp-tag-wrapper, script, style.",
+        "Keep p.rtejustify, h3.rtejustify, blockquote, .section-media (and its .caption if wanted), and plain p elements (author bio/disclaimer in article_2).",
+        "For plain text, normalize whitespace after removal; articles may include a bio + disclaimer as final <p> elements in opinion pieces."
+      ]
+    },
+    "json_ld": {
+      "blocks_per_article": 3,
+      "types_in_order": [
+        "@graph -> NewsArticle",
+        "Organization",
+        "BreadcrumbList"
+      ],
+      "news_article_fields": [
+        "@context",
+        "@graph[0].@type",
+        "headline",
+        "description",
+        "author.@type/name",
+        "publisher",
+        "datePublished",
+        "dateModified",
+        "image.url",
+        "mainEntityOfPage"
+      ],
+      "missing_fields_of_note": [
+        "articleSection is absent from NewsArticle",
+        "no dateCreated",
+        "author has no url"
+      ],
+      "samples": [
+        {
+          "file": "tbs_article_1.html",
+          "blocks": [
+            {
+              "block_index": 0,
+              "detected_type": "graph:NewsArticle",
+              "parsed": {
+                "@context": "https://schema.org",
+                "@graph": [
+                  {
+                    "@type": "NewsArticle",
+                    "headline": "Political uncertainty, Ramadan cast shadow over Tk400cr flower market in Jashore",
+                    "description": "Godkhali and its surrounding areas in Jhikargachha upazila of Jashore are now widely known as the country’s flower capital.",
+                    "author": {
+                      "@type": "Person",
+                      "name": "Manowar Ahmed"
+                    },
+                    "publisher": {
+                      "@type": "Organization",
+                      "name": "The Business Standard",
+                      "url": "https://tbsnews.net",
+                      "logo": {
+                        "@type": "ImageObject",
+                        "url": "https://www.tbsnews.net/sites/all/themes/sloth/logo.png"
+                      }
+                    },
+                    "datePublished": "2026-12-27T11:00:00+06:00",
+                    "dateModified": "2026-12-27T11:00:01+06:00",
+                    "image": {
+                      "@type": "ImageObject",
+                      "url": "https://www.tbsnews.net/sites/default/files/styles/big_3/public/images/2024/12/14/jashore_godkhali_flower_pic_5.jpg"
+                    },
+                    "mainEntityOfPage": "https://www.tbsnews.net/bangladesh/political-uncertainty-ramadan-cast-shadow-over-tk400cr-flower-market-jashore-1643801"
+                  }
+                ]
+              }
+            },
+            {
+              "block_index": 1,
+              "detected_type": "Organization",
+              "parsed": {
+                "@context": "https://schema.org",
+                "@type": "Organization",
+                "name": "The Business Standard",
+                "legalName": "The Business Standard",
+                "url": "https://tbsnews.net/",
+                "logo": "https://tbsnews.net/sites/all/themes/sloth/logo.png",
+                "foundingDate": "2019",
+                "address": {
+                  "@type": "PostalAddress",
+                  "streetAddress": "4/A",
+                  "addressLocality": "Eskaton Garden",
+                  "addressRegion": "Dhaka",
+                  "postalCode": "1000",
+                  "addressCountry": "BD"
+                },
+                "contactPoint": {
+                  "@type": "ContactPoint",
+                  "contactType": "customer support",
+                  "telephone": "[+8801847416158]",
+                  "email": "online.businessstandard@gmail.com"
+                },
+                "sameAs": [
+                  "https://www.facebook.com/tbsnews.net/",
+                  "https://www.instagram.com/tbsnews.bd/",
+                  "https://twitter.com/tbsnewsdotnet",
+                  "https://www.linkedin.com/company/the-business-standard"
+                ]
+              }
+            },
+            {
+              "block_index": 2,
+              "detected_type": "BreadcrumbList",
+              "parsed": {
+                "@context": "https://schema.org",
+                "@type": "BreadcrumbList",
+                "itemListElement": [
+                  {
+                    "@type": "ListItem",
+                    "position": 1,
+                    "name": "Home",
+                    "item": "https://tbsnews.net"
+                  },
+                  {
+                    "@type": "ListItem",
+                    "position": 2,
+                    "name": "Bangladesh",
+                    "item": "https://www.tbsnews.net/bangladesh"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "file": "tbs_article_2.html",
+          "blocks": [
+            {
+              "block_index": 0,
+              "detected_type": "graph:NewsArticle",
+              "parsed": {
+                "@context": "https://schema.org",
+                "@graph": [
+                  {
+                    "@type": "NewsArticle",
+                    "headline": "Bangladesh in 2026: A year of breathing space, but not yet a breakthrough",
+                    "description": "Bangladesh emerged from a turbulent 2026 with political stability, record remittances, easing inflation and a three-year extension before LDC graduation. But weak growth, a troubled banking sector, revenue shortfalls and rising youth unemployment remain major challenges, making the next year critical for turning temporary relief into lasting economic reform ",
+                    "author": {
+                      "@type": "Person",
+                      "name": "Mamun Rashid"
+                    },
+                    "publisher": {
+                      "@type": "Organization",
+                      "name": "The Business Standard",
+                      "url": "https://tbsnews.net",
+                      "logo": {
+                        "@type": "ImageObject",
+                        "url": "https://www.tbsnews.net/sites/all/themes/sloth/logo.png"
+                      }
+                    },
+                    "datePublished": "2026-12-26T18:30:00+06:00",
+                    "dateModified": "2026-12-26T18:38:49+06:00",
+                    "image": {
+                      "@type": "ImageObject",
+                      "url": "https://www.tbsnews.net/sites/default/files/styles/big_3/public/images/2026/12/26/growth_story_supplement_1.jpg"
+                    },
+                    "mainEntityOfPage": "https://www.tbsnews.net/thoughts/bangladesh-2026-year-breathing-space-not-yet-breakthrough-1643491"
+                  }
+                ]
+              }
+            },
+            {
+              "block_index": 1,
+              "detected_type": "Organization",
+              "parsed": {
+                "@context": "https://schema.org",
+                "@type": "Organization",
+                "name": "The Business Standard",
+                "legalName": "The Business Standard",
+                "url": "https://tbsnews.net/",
+                "logo": "https://tbsnews.net/sites/all/themes/sloth/logo.png",
+                "foundingDate": "2019",
+                "address": {
+                  "@type": "PostalAddress",
+                  "streetAddress": "4/A",
+                  "addressLocality": "Eskaton Garden",
+                  "addressRegion": "Dhaka",
+                  "postalCode": "1000",
+                  "addressCountry": "BD"
+                },
+                "contactPoint": {
+                  "@type": "ContactPoint",
+                  "contactType": "customer support",
+                  "telephone": "[+8801847416158]",
+                  "email": "online.businessstandard@gmail.com"
+                },
+                "sameAs": [
+                  "https://www.facebook.com/tbsnews.net/",
+                  "https://www.instagram.com/tbsnews.bd/",
+                  "https://twitter.com/tbsnewsdotnet",
+                  "https://www.linkedin.com/company/the-business-standard"
+                ]
+              }
+            },
+            {
+              "block_index": 2,
+              "detected_type": "BreadcrumbList",
+              "parsed": {
+                "@context": "https://schema.org",
+                "@type": "BreadcrumbList",
+                "itemListElement": [
+                  {
+                    "@type": "ListItem",
+                    "position": 1,
+                    "name": "Home",
+                    "item": "https://tbsnews.net"
+                  },
+                  {
+                    "@type": "ListItem",
+                    "position": 2,
+                    "name": "Thoughts",
+                    "item": "https://www.tbsnews.net/thoughts"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "breadcrumb_note": "BreadcrumbList itemListElement[1] gives the category (Bangladesh / Thoughts) and is a reliable fallback for category."
+    },
+    "meta_tags_sample": [
+      {
+        "file": "tbs_article_1.html",
+        "meta": {
+          "description": "Godkhali and its surrounding areas in Jhikargachha upazila of Jashore are now widely known as the country’s flower capital.",
+          "og:title": "Political uncertainty, Ramadan cast shadow over Tk400cr flower market in Jashore",
+          "og:description": "Godkhali and its surrounding areas in Jhikargachha upazila of Jashore are now widely known as the country’s flower capital.",
+          "og:url": "https://www.tbsnews.net/bangladesh/political-uncertainty-ramadan-cast-shadow-over-tk400cr-flower-market-jashore-1643801",
+          "og:type": "article",
+          "og:image": "https://www.tbsnews.net/sites/default/files/styles/social_share/public/images/2024/12/14/jashore_godkhali_flower_pic_5.jpg",
+          "og:image:width": "600",
+          "og:image:height": "314",
+          "og:updated_time": "2026-12-27T11:00:01+06:00",
+          "article:published_time": "2026-12-27T11:00:00+06:00",
+          "article:modified_time": "2026-12-27T11:00:01+06:00",
+          "twitter:card": "summary_large_image",
+          "twitter:creator": "@tbsnewsdotnet",
+          "twitter:title": "Political uncertainty, Ramadan cast shadow over Tk400cr flower market",
+          "twitter:description": "Godkhali and its surrounding areas in Jhikargachha upazila of Jashore are now widely known as the country’s flower capital.",
+          "twitter:image": "https://www.tbsnews.net/sites/default/files/styles/social_share/public/images/2024/12/14/jashore_godkhali_flower_pic_5.jpg"
+        }
+      },
+      {
+        "file": "tbs_article_2.html",
+        "meta": {
+          "description": "Bangladesh emerged from a turbulent 2026 with political stability, record remittances, easing inflation and a three-year extension before LDC graduation. But weak growth, a troubled banking sector, revenue shortfalls and rising youth unemployment remain major challenges, making the next year critical for turning temporary relief into lasting economic reform ",
+          "og:title": "Bangladesh in 2026: A year of breathing space, but not yet a breakthrough",
+          "og:description": "Bangladesh emerged from a turbulent 2026 with political stability, record remittances, easing inflation and a three-year extension before LDC graduation. But weak growth, a troubled banking sector, revenue shortfalls and rising youth unemployment remain major challenges, making the next year critical for turning temporary relief into lasting economic reform ",
+          "og:url": "https://www.tbsnews.net/thoughts/bangladesh-2026-year-breathing-space-not-yet-breakthrough-1643491",
+          "og:type": "article",
+          "og:image": "https://www.tbsnews.net/sites/default/files/styles/social_share/public/images/2026/12/26/growth_story_supplement_1.jpg",
+          "og:image:width": "600",
+          "og:image:height": "314",
+          "og:updated_time": "2026-12-26T18:38:49+06:00",
+          "article:published_time": "2026-12-26T18:30:00+06:00",
+          "article:modified_time": "2026-12-26T18:38:49+06:00",
+          "twitter:card": "summary_large_image",
+          "twitter:creator": "@tbsnewsdotnet",
+          "twitter:title": "Bangladesh in 2026: A year of breathing space, but not yet a",
+          "twitter:description": "Bangladesh emerged from a turbulent 2026 with political stability, record remittances, easing inflation and a three-year extension before LDC graduation. But weak growth, a troubled banking sector,",
+          "twitter:image": "https://www.tbsnews.net/sites/default/files/styles/social_share/public/images/2026/12/26/growth_story_supplement_1.jpg"
+        }
+      }
+    ],
+    "noise_and_promo_selectors": [
+      {
+        "name": "Inline DFP ad + Google News CTA wrappers inside article body",
+        "selector": ".section-content > div.hide-for-print.mb-20.text-center",
+        "counts_article_1_article_2": [
+          6,
+          6
+        ],
+        "breakdown": "6 wrappers each: 5 contain [id^=dfp-ad-] ad units; 1 is the Google News follow CTA",
+        "action": "remove the whole wrapper before extracting body text"
+      },
+      {
+        "name": "DFP ad wrapper / slot elements",
+        "selector": ".dfp-tag-wrapper, [id^='dfp-ad-']",
+        "counts_article_1_article_2": {
+          "inside_body_each": [
+            10,
+            10
+          ],
+          "page_wide_each": [
+            42,
+            42
+          ]
+        },
+        "breakdown": "each ad wrapper nests two .dfp-tag-wrapper divs with ids like dfp-ad-tbs_lb_snd_middle-wrapper and dfp-ad-tbs_lb_snd_middle; inside-body counts cover 5 ads x 2",
+        "action": "remove; .hide-for-print wrappers already cover the body instances"
+      },
+      {
+        "name": "Google News follow CTA inside article body",
+        "selector": ".section-content h4 a[href*='news.google.com'] (href https://news.google.com/publications/CAAqBwgKMIivlQsw2ZKrAw?ceid=US:en&oc=3)",
+        "counts_article_1_article_2": [
+          1,
+          1
+        ],
+        "breakdown": "one h4 per article, inside a .hide-for-print.mb-20.text-center wrapper; present in initial server HTML too",
+        "action": "remove its wrapper via .section-content > div.hide-for-print.mb-20.text-center"
+      },
+      {
+        "name": "Article-root outer ad wrappers (outside body)",
+        "selector": "article.node > div.hide-for-print.text-center",
+        "counts_article_1_article_2": [
+          4,
+          4
+        ],
+        "breakdown": "4 direct ad wrapper divs per article root (after header/before intro, after hero, after section-content, after related-topic); all contain 2 DFP slots each and no editorial text. A 5th direct div with hide-for-print is .related-topic, not an ad wrapper.",
+        "action": "remove if walking article.node children directly"
+      },
+      {
+        "name": "Hero image-overlay ad creative (browser-injected)",
+        "selector": "article.node .featured-image img.adf_overlay_img (inside .adf_overlay > .adf__wrapper; src https://tbsad.pages.dev/Desktop-GIF-728-90.gif; also script#adf-marker-tbs[src='https://tbsad.pages.dev/overlayv1.js'])",
+        "counts_article_1_article_2": [
+          1,
+          1
+        ],
+        "breakdown": "1 dynamic overlay GIF per rendered article; 0 in initial plain HTML. WARNING: the real hero img also has classes 'adf-overlay ratio ratio__16x9'; select the hero as .featured-image img[data-src] or img.ratio, and strip only img.adf_overlay_img, not picture.adf-overlay or .adf-overlay as a whole.",
+        "action": "remove img.adf_overlay_img and scripts; keep .featured-image img.ratio[data-src]"
+      },
+      {
+        "name": "ShareThis inline share buttons (browser-injected)",
+        "selector": "#st-1.sharethis-inline-share-buttons (classes st-left st-inline-share-buttons st-animated), outside article.node",
+        "counts_article_1_article_2": [
+          1,
+          1
+        ],
+        "breakdown": "1 block per rendered article, 4 .st-btn items (facebook, twitter, whatsapp, email) with icons from platform-cdn.sharethis.com; 0 in initial plain HTML",
+        "action": "remove .sharethis-inline-share-buttons"
+      },
+      {
+        "name": "Related News sidebar widget",
+        "selector": ".pane-related-news (inside .most-views, h2.widget-title 'Related News', ul > li > a), outside article.node; desktop + mobile copies",
+        "counts_article_1_article_2": [
+          2,
+          0
+        ],
+        "breakdown": "tbs_article_1 has 2 copies (hide-for-small-only + show-for-small-only) with 5 related links each; tbs_article_2 has 0 such widgets",
+        "action": "remove .pane-related-news"
+      },
+      {
+        "name": "Most Viewed sidebar widget",
+        "selector": ".pane-most-popular (h2.widget-title 'MOST VIEWED', .most-views ul .card-list), outside article.node",
+        "counts_article_1_article_2": [
+          1,
+          1
+        ],
+        "breakdown": "1 per article, contains unrelated popular-story cards with medium_2 thumbnails",
+        "action": "remove .pane-most-popular"
+      },
+      {
+        "name": "Related topic / tag box at end of article.node",
+        "selector": "article.node > .related-topic.hide-for-print (h4 > a for topic/category, p > a for tags)",
+        "counts_article_1_article_2": [
+          1,
+          1
+        ],
+        "breakdown": "1 per article; article_1: topic 'Top News' + 3 tag links (Godkhali-Panisara, Flower trader, agricultural economy); article_2: 'Features' only, no tags; NOT the Related News article widget",
+        "action": "remove when extracting pure article root; optional if tag metadata is wanted"
+      },
+      {
+        "name": "Other page-wide ad / promo placeholders",
+        "selector": ".pane-dfp-pane (11/article), #taboola_news_bottom (1, empty), section.block-tbs-sticky-snd (1 sticky footer ad), .adf__wrapper / script#adf-marker-tbs",
+        "counts_article_1_article_2": {
+          "pane_dfp_pane": [
+            11,
+            11
+          ],
+          "taboola": [
+            1,
+            1
+          ],
+          "sticky_footer_ad": [
+            1,
+            1
+          ]
+        },
+        "action": "remove if extracting beyond article.node"
+      },
+      {
+        "name": "Footer social / site footer / menus",
+        "selector": "h6.follow-us, .social-link-new (footer social icons), .footer, ul#main-menu, .top-bar, .title-bar",
+        "counts_article_1_article_2": {
+          "h6.follow_us": [
+            1,
+            1
+          ],
+          "social_link_new": [
+            1,
+            1
+          ],
+          "site_footer": [
+            1,
+            1
+          ],
+          "main_menu_copies": [
+            2,
+            2
+          ]
+        },
+        "action": "exclude when parsing article.node; these sit outside the article"
+      }
+    ],
+    "absent_noise_modules": [
+      {
+        "name": "Editor's Pick recommendation block",
+        "present_on_article_pages": false,
+        "evidence": "No content module matched; 'Editor's Pick' appears only as a header/menu link <a href='/videos/editors-pick'> in both copies of ul#main-menu, and footer link text is absent. Exclude nav/menu via ul#main-menu.",
+        "selector_if_present": null
+      },
+      {
+        "name": "Newsletter signup block",
+        "present_on_article_pages": false,
+        "evidence": "No text or element containing 'newsletter' and no signup form; 'Subscribe' appears only as nav/footer links (/subscribe and https://epaper.tbsnews.net/grab-your-subscription).",
+        "selector_if_present": null
+      }
+    ]
+  },
+  "images": {
+    "editorial_cdn_hosts": {
+      "listing_thumbnails": [
+        "www.tbsnews.net"
+      ],
+      "article_hero_images": [
+        "www.tbsnews.net"
+      ],
+      "article_inline_images": [
+        "www.tbsnews.net"
+      ],
+      "conclusion": "No separate image CDN host or image subdomain: listing thumbnails, article heroes, OG images and inline article images are all served by the main site host www.tbsnews.net under /sites/default/files/. Apex tbsnews.net redirects to www.tbsnews.net; m.tbsnews.net, cdn.tbsnews.net and images.tbsnews.net do not resolve.",
+      "path_patterns": [
+        "https://www.tbsnews.net/sites/default/files/styles/<style>/public/images/YYYY/MM/DD/<file>",
+        "https://www.tbsnews.net/sites/default/files/images/YYYY/MM/DD/<file> (original / no style)"
+      ]
+    },
+    "non_editorial_asset_hosts": {
+      "www.tbsnews.net": "site logos/theme images",
+      "tbsnews.net": "default og:image banner and organization logo in metadata (apex 301 -> www in normal navigation)",
+      "platform-cdn.sharethis.com": "ShareThis share-button SVG icons (article pages, browser-injected)",
+      "tbsad.pages.dev": "in-story image-overlay ad GIF (article pages, browser-injected)",
+      "www.facebook.com": "1x1 Facebook tracking pixel",
+      "static.cloudflareinsights.com": "Cloudflare Insights beacon script injected only when browser-like Accept headers are present (not an image)"
+    },
+    "asset_host_stats_from_captures": {
+      "tbs_latest.html": {
+        "hosts": {
+          "www.tbsnews.net": 632,
+          "www.facebook.com": 1,
+          "tbsnews.net": 1
+        },
+        "styles": {
+          "big_2": 416,
+          "big_3": 208,
+          "(original/no-style)": 10
+        }
+      },
+      "tbs_article_1.html": {
+        "hosts": {
+          "www.tbsnews.net": 65,
+          "platform-cdn.sharethis.com": 4,
+          "www.facebook.com": 1,
+          "tbsad.pages.dev": 1
+        },
+        "styles": {
+          "medium_2": 46,
+          "(original/no-style)": 15,
+          "big_2": 4,
+          "infograph": 2,
+          "big_3": 2,
+          "social_share": 2
+        }
+      },
+      "tbs_article_2.html": {
+        "hosts": {
+          "www.tbsnews.net": 63,
+          "platform-cdn.sharethis.com": 4,
+          "www.facebook.com": 1,
+          "tbsad.pages.dev": 1
+        },
+        "styles": {
+          "medium_2": 46,
+          "(original/no-style)": 15,
+          "big_2": 4,
+          "big_3": 2,
+          "social_share": 2
+        }
+      }
+    },
+    "style_roles": {
+      "big_2": "mobile hero <img> src/data-src and mobile listing <source>/<img> data-src; roughly 451-452x254 card thumbnail/hero crop",
+      "big_3": "desktop hero <source media='(min-width: 1024px)'> and listing desktop source; also JSON-LD NewsArticle.image.url",
+      "social_share": "meta og:image / twitter:image (600x314 per og:image:width/height)",
+      "infograph": "inline article infographic style (tbs_article_1)",
+      "medium_2": "related-news / most-viewed sidebar thumbnails",
+      "(original/no-style)": "highest-resolution original file (remove /styles/<style>/public)"
+    },
+    "high_res_rewrite": {
+      "rule": "Remove the Drupal image-style segment '/styles/<style>/public' from the URL path, keeping everything else: https://www.tbsnews.net/sites/default/files/styles/<style>/public/images/... -> https://www.tbsnews.net/sites/default/files/images/...",
+      "regex": "^(https://www\\.tbsnews\\.net/sites/default/files)/styles/[^/]+/public/(images/.+)$ -> \\1/\\2",
+      "why_not_just_big_3": "big_3 is the largest named style used by the page, but original/no-style returns the full-size file (larger byte size and dimensions); all tested URLs return HTTP 200 image/jpeg.",
+      "verified_examples": [
+        {
+          "image": "tbs_article_1 hero",
+          "low_res_big_2_url": "https://www.tbsnews.net/sites/default/files/styles/big_2/public/images/2024/12/14/jashore_godkhali_flower_pic_5.jpg",
+          "low_res_big_2_bytes": 37066,
+          "big_3_url": "https://www.tbsnews.net/sites/default/files/styles/big_3/public/images/2024/12/14/jashore_godkhali_flower_pic_5.jpg",
+          "big_3_bytes": 75205,
+          "social_share_url": "https://www.tbsnews.net/sites/default/files/styles/social_share/public/images/2024/12/14/jashore_godkhali_flower_pic_5.jpg",
+          "social_share_bytes": 55954,
+          "original_url": "https://www.tbsnews.net/sites/default/files/images/2024/12/14/jashore_godkhali_flower_pic_5.jpg",
+          "original_bytes": 343595,
+          "all_http_status": 200,
+          "all_content_type": "image/jpeg"
+        },
+        {
+          "image": "tbs_article_2 hero",
+          "low_res_big_2_url": "https://www.tbsnews.net/sites/default/files/styles/big_2/public/images/2026/12/26/growth_story_supplement_1.jpg",
+          "low_res_big_2_bytes": 21882,
+          "big_3_url": "https://www.tbsnews.net/sites/default/files/styles/big_3/public/images/2026/12/26/growth_story_supplement_1.jpg",
+          "big_3_bytes": 38238,
+          "social_share_url": "https://www.tbsnews.net/sites/default/files/styles/social_share/public/images/2026/12/26/growth_story_supplement_1.jpg",
+          "social_share_bytes": 31471,
+          "original_url": "https://www.tbsnews.net/sites/default/files/images/2026/12/26/growth_story_supplement_1.jpg",
+          "original_bytes": 78650,
+          "all_http_status": 200,
+          "all_content_type": "image/jpeg"
+        },
+        {
+          "image": "tbs_article_1 inline infographic",
+          "infograph_style_url": "https://www.tbsnews.net/sites/default/files/styles/infograph/public/images/2026/12/27/p3_highlights_flower-market-1_0.jpg",
+          "infograph_style_bytes": 228506,
+          "original_url": "https://www.tbsnews.net/sites/default/files/images/2026/12/27/p3_highlights_flower-market-1_0.jpg",
+          "original_bytes": 284324,
+          "all_http_status": 200,
+          "all_content_type": "image/jpeg"
+        }
+      ],
+      "byte_size_caveat": "Byte sizes are exact values observed during the final image probe. For original/no-style JPEGs, Cloudflare cache HIT responses were smaller than the origin Content-Length/ETag (the origin ETag embedded the uncompressed source size), i.e. Cloudflare can optimize images in flight; compare dimensions/content rather than assuming byte equality.",
+      "full_probe_results_file": "tbs_image_tests.json"
+    }
+  },
+  "files": [
+    {
+      "file": "tbs_latest.html",
+      "bytes": 332935,
+      "sha256": "3177f7f0c83ca935c5af18c8dfac309acf30c69168d67afe09409012baec434b",
+      "modified_at_utc": "2026-12-27T05:16:11.492834+00:00"
+    },
+    {
+      "file": "tbs_article_1.html",
+      "bytes": 112423,
+      "sha256": "5975f484086fb3461393d462b2669531d0ec07b1f917ecb044626a4b77067804",
+      "modified_at_utc": "2026-12-27T05:09:15.374450+00:00"
+    },
+    {
+      "file": "tbs_article_2.html",
+      "bytes": 112225,
+      "sha256": "697b03f5bc1902a20604ec1186815340c6d502438c48a93a742147d8eb17cff2",
+      "modified_at_utc": "2026-12-27T05:09:25.417242+00:00"
+    },
+    {
+      "file": "tbs_http_diagnostics.json",
+      "bytes": 57311,
+      "sha256": "4f72cc63cf5a50284f6c2bc3a580bafac8b18b23e5b128b218add1baedf3e117",
+      "modified_at_utc": "2026-12-27T05:19:43.395455+00:00"
+    },
+    {
+      "file": "tbs_image_tests.json",
+      "bytes": 7193,
+      "sha256": "b81a5aa2c7f3a812ccd565f3fb68a420ceed0766bb7c7337bbcf03958676c849",
+      "modified_at_utc": "2026-12-27T05:21:23.879894+00:00"
+    }
+  ],
+  "supporting_files": {
+    "tbs_latest_plain_http.html": "Plain-HTTP /latest HTML response captured by the exact diagnostic client (178-card snapshot; hash matches tbs_latest.html card list).",
+    "tbs_http_diagnostics.json": "Full raw diagnostics object including all response headers, retry pass, URL variants, DNS and HTTP/2 checks; duplicated in http_diagnostics above.",
+    "tbs_image_tests.json": "Raw image-style -> original rewrite probe results and asset host stats; summarized under images."
+  }
+}

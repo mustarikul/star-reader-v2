@@ -1,0 +1,175 @@
+{
+  "generated_at_utc": "2026-12-27T05:21:23.268656+00:00",
+  "asset_host_stats": {
+    "tbs_latest.html": {
+      "hosts": {
+        "www.tbsnews.net": 632,
+        "www.facebook.com": 1,
+        "tbsnews.net": 1
+      },
+      "styles": {
+        "big_2": 416,
+        "big_3": 208,
+        "(original/no-style)": 10
+      }
+    },
+    "tbs_article_1.html": {
+      "hosts": {
+        "www.tbsnews.net": 65,
+        "platform-cdn.sharethis.com": 4,
+        "www.facebook.com": 1,
+        "tbsad.pages.dev": 1
+      },
+      "styles": {
+        "medium_2": 46,
+        "(original/no-style)": 15,
+        "big_2": 4,
+        "infograph": 2,
+        "big_3": 2,
+        "social_share": 2
+      }
+    },
+    "tbs_article_2.html": {
+      "hosts": {
+        "www.tbsnews.net": 63,
+        "platform-cdn.sharethis.com": 4,
+        "www.facebook.com": 1,
+        "tbsad.pages.dev": 1
+      },
+      "styles": {
+        "medium_2": 46,
+        "(original/no-style)": 15,
+        "big_2": 4,
+        "big_3": 2,
+        "social_share": 2
+      }
+    }
+  },
+  "rewrite_tests": [
+    {
+      "label": "article_1_hero_big_2",
+      "url": "https://www.tbsnews.net/sites/default/files/styles/big_2/public/images/2024/12/14/jashore_godkhali_flower_pic_5.jpg",
+      "final_url": "https://www.tbsnews.net/sites/default/files/styles/big_2/public/images/2024/12/14/jashore_godkhali_flower_pic_5.jpg",
+      "http_status": 200,
+      "content_type": "image/jpeg",
+      "response_bytes": 37066,
+      "cf_cache_status": "HIT",
+      "cf_ray": "a705e290fd68c157-DAC",
+      "checked_at_utc": "2026-12-27T05:21:23.398695+00:00",
+      "error": null
+    },
+    {
+      "label": "article_1_hero_big_3",
+      "url": "https://www.tbsnews.net/sites/default/files/styles/big_3/public/images/2024/12/14/jashore_godkhali_flower_pic_5.jpg",
+      "final_url": "https://www.tbsnews.net/sites/default/files/styles/big_3/public/images/2024/12/14/jashore_godkhali_flower_pic_5.jpg",
+      "http_status": 200,
+      "content_type": "image/jpeg",
+      "response_bytes": 75205,
+      "cf_cache_status": "HIT",
+      "cf_ray": "a705e2910d71c157-DAC",
+      "checked_at_utc": "2026-12-27T05:21:23.766383+00:00",
+      "error": null
+    },
+    {
+      "label": "article_1_hero_social_share",
+      "url": "https://www.tbsnews.net/sites/default/files/styles/social_share/public/images/2024/12/14/jashore_godkhali_flower_pic_5.jpg",
+      "final_url": "https://www.tbsnews.net/sites/default/files/styles/social_share/public/images/2024/12/14/jashore_godkhali_flower_pic_5.jpg",
+      "http_status": 200,
+      "content_type": "image/jpeg",
+      "response_bytes": 55954,
+      "cf_cache_status": "HIT",
+      "cf_ray": "a705e2911d8cc157-DAC",
+      "checked_at_utc": "2026-12-27T05:21:23.778092+00:00",
+      "error": null
+    },
+    {
+      "label": "article_1_hero_original_no_style",
+      "url": "https://www.tbsnews.net/sites/default/files/images/2024/12/14/jashore_godkhali_flower_pic_5.jpg",
+      "final_url": "https://www.tbsnews.net/sites/default/files/images/2024/12/14/jashore_godkhali_flower_pic_5.jpg",
+      "http_status": 200,
+      "content_type": "image/jpeg",
+      "response_bytes": 343595,
+      "cf_cache_status": "HIT",
+      "cf_ray": "a705e2913da5c157-DAC",
+      "checked_at_utc": "2026-12-27T05:21:23.792762+00:00",
+      "error": null
+    },
+    {
+      "label": "article_2_hero_big_2",
+      "url": "https://www.tbsnews.net/sites/default/files/styles/big_2/public/images/2026/12/26/growth_story_supplement_1.jpg",
+      "final_url": "https://www.tbsnews.net/sites/default/files/styles/big_2/public/images/2026/12/26/growth_story_supplement_1.jpg",
+      "http_status": 200,
+      "content_type": "image/jpeg",
+      "response_bytes": 21882,
+      "cf_cache_status": "HIT",
+      "cf_ray": "a705e2914db6c157-DAC",
+      "checked_at_utc": "2026-12-27T05:21:23.807191+00:00",
+      "error": null
+    },
+    {
+      "label": "article_2_hero_big_3",
+      "url": "https://www.tbsnews.net/sites/default/files/styles/big_3/public/images/2026/12/26/growth_story_supplement_1.jpg",
+      "final_url": "https://www.tbsnews.net/sites/default/files/styles/big_3/public/images/2026/12/26/growth_story_supplement_1.jpg",
+      "http_status": 200,
+      "content_type": "image/jpeg",
+      "response_bytes": 38238,
+      "cf_cache_status": "HIT",
+      "cf_ray": "a705e2915dbfc157-DAC",
+      "checked_at_utc": "2026-12-27T05:21:23.818780+00:00",
+      "error": null
+    },
+    {
+      "label": "article_2_hero_social_share",
+      "url": "https://www.tbsnews.net/sites/default/files/styles/social_share/public/images/2026/12/26/growth_story_supplement_1.jpg",
+      "final_url": "https://www.tbsnews.net/sites/default/files/styles/social_share/public/images/2026/12/26/growth_story_supplement_1.jpg",
+      "http_status": 200,
+      "content_type": "image/jpeg",
+      "response_bytes": 31471,
+      "cf_cache_status": "HIT",
+      "cf_ray": "a705e2916dcec157-DAC",
+      "checked_at_utc": "2026-12-27T05:21:23.829060+00:00",
+      "error": null
+    },
+    {
+      "label": "article_2_hero_original_no_style",
+      "url": "https://www.tbsnews.net/sites/default/files/images/2026/12/26/growth_story_supplement_1.jpg",
+      "final_url": "https://www.tbsnews.net/sites/default/files/images/2026/12/26/growth_story_supplement_1.jpg",
+      "http_status": 200,
+      "content_type": "image/jpeg",
+      "response_bytes": 78650,
+      "cf_cache_status": "HIT",
+      "cf_ray": "a705e2917dd9c157-DAC",
+      "checked_at_utc": "2026-12-27T05:21:23.840453+00:00",
+      "error": null
+    },
+    {
+      "label": "article_1_inline_infographic_infograph_style",
+      "url": "https://www.tbsnews.net/sites/default/files/styles/infograph/public/images/2026/12/27/p3_highlights_flower-market-1_0.jpg",
+      "final_url": "https://www.tbsnews.net/sites/default/files/styles/infograph/public/images/2026/12/27/p3_highlights_flower-market-1_0.jpg",
+      "http_status": 200,
+      "content_type": "image/jpeg",
+      "response_bytes": 228506,
+      "cf_cache_status": "HIT",
+      "cf_ray": "a705e2919debc157-DAC",
+      "checked_at_utc": "2026-12-27T05:21:23.852769+00:00",
+      "error": null
+    },
+    {
+      "label": "article_1_inline_infographic_original_no_style",
+      "url": "https://www.tbsnews.net/sites/default/files/images/2026/12/27/p3_highlights_flower-market-1_0.jpg",
+      "final_url": "https://www.tbsnews.net/sites/default/files/images/2026/12/27/p3_highlights_flower-market-1_0.jpg",
+      "http_status": 200,
+      "content_type": "image/jpeg",
+      "response_bytes": 284324,
+      "cf_cache_status": "HIT",
+      "cf_ray": "a705e291adf7c157-DAC",
+      "checked_at_utc": "2026-12-27T05:21:23.863645+00:00",
+      "error": null
+    }
+  ],
+  "editorial_hosts": {
+    "listing_and_article_hero_host": "www.tbsnews.net",
+    "path_prefix": "/sites/default/files/",
+    "note": "All listing thumbnails, article hero images and inline article images are served from the site host itself; no separate image CDN subdomain is used."
+  }
+}

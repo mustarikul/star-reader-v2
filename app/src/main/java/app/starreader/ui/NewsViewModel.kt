@@ -563,7 +563,8 @@ class NewsViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun friendly(e: Exception): String = when (e) {
-        is UnknownHostException, is ConnectException, is SocketTimeoutException ->
+        is SocketTimeoutException -> "The site took too long to respond. Try again."
+        is UnknownHostException, is ConnectException ->
             "No connection. Check your internet and try again."
         is HttpStatusException -> "The site returned an error (${e.statusCode})."
         is IOException -> e.message ?: "Couldn't load this right now."

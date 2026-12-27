@@ -114,6 +114,13 @@ const NOISE_SELECTORS = [
   '[class*="newsletter"]',
   '[class*="share-bar"]',
   '[class*="social-share"]',
+  '[class*="sharethis-"]',
+  '[class*="pane-related-news"]',
+  '[class*="pane-most-popular"]',
+  '[class*="related-topic"]',
+  '[class*="dfp-tag-wrapper"]',
+  '[class*="adf__wrapper"]',
+  'img.adf_overlay_img',
   '[class*="advertisement"]',
   '[class*="ad-slot"]',
   '[class*="visually-hidden"]',
@@ -123,6 +130,7 @@ const NOISE_SELECTORS = [
   '[id*="most-read"]',
   '[id*="related-news"]',
   '[id^="div-gpt-ad-"]',
+  '[id^="dfp-ad-"]',
   '#infinite-news-stream',
   '#right-sidebar-column',
 ].join(',');
@@ -161,6 +169,9 @@ const TBS_BLOCKED = new Set([
   'epaper',
   'events-calendar',
 ]);
+const TBS_TITLE_SUFFIX = ' | The Business Standard';
+const TBS_STYLE_PATH_RE = /(https:\/\/www\.tbsnews\.net\/sites\/default\/files)\/styles\/[^/]+\/public\//;
+const REL_SHORT_RE = /^(\d+)\s?([mhdw])\b/i;
 
 const SUMMARIZE_SYSTEM =
   'You summarise news articles for a busy reader. ' +
@@ -302,6 +313,30 @@ function highResNewAge(url: string): string {
   return url.replace(NEW_AGE_HIGH_RES_RE, '$1');
 }
 
+function highResTbs(url: string): string {
+  return url.replace(TBS_STYLE_PATH_RE, '$1/');
+}
+
+function cleanTbsImage(raw: string | null | undefined, base = TBS_SOURCE.baseUrl): string | null {
+  const u = resolveUrl((raw ?? '').trim(), base);
+  if (!u.startsWith('http')) return null;
+  const lower = u.toLowerCase();
+  if (lower.includes('tbsad.pages.dev') || lower.includes('sharethis.com') || lower.includes('facebook.com')) {
+    return null;
+  }
+  return u;
+}
+
+function parseShortRelativeTime(text: string, now = Date.now()): number {
+  const m = REL_SHORT_RE.exec(text.trim());
+  if (!m) return 0;
+  const n = Number.parseInt(m[1], 10);
+  if (!Number.isFinite(n)) return 0;
+  const unit = m[2].toLowerCase();
+  const mult = unit === 'm' ? 60_000 : unit === 'h' ? 3_600_000 : unit === 'd' ? 86_400_000 : 7 * 86_400_000;
+  return now - n * mult;
+}
+
 function normalizeArticleUrl(raw: string): { url: string; source: NewsSourceMeta } | null {
   const ds = normalizeDailyStarUrl(raw);
   if (ds) return { url: ds, source: DAILY_STAR_SOURCE };
@@ -422,6 +457,10 @@ async function loadSourceSection(source: NewsSourceMeta, sectionPath: string, pa
     const isPaginated = safePath.startsWith('/articlelist/');
     if (!isPaginated && page > 0) return [];
     url = `${source.baseUrl}${safePath}${isPaginated && page > 0 ? `?page=${page + 1}` : ''}`;
+  } else if (source.id === 'tbs') {
+    // /latest renders all cards statically on one page; ?page=N returns the exact same cards.
+    if (safePath === '/latest' && page > 0) return [];
+    url = `${source.baseUrl}${safePath}${page > 0 ? `?page=${page}` : ''}`;
   } else {
     url = `${source.baseUrl}${safePath}${page > 0 ? `?page=${page}` : ''}`;
   }
@@ -454,6 +493,48 @@ async function loadSourceSection(source: NewsSourceMeta, sectionPath: string, pa
           category: badge || categoryOfUrl('na', norm),
           source: 'na',
           publishedAt: Number.isFinite(parsedTime) ? parsedTime : 0,
+        });
+      });
+      return dedupeArticles(out).slice(0, 90);
+    }
+  }
+
+  if (source.id === 'tbs') {
+    const cards = $('.view-todays-news .view-content .card.relative');
+    if (cards.length > 0) {
+      const now = Date.now();
+      const out: Article[] = [];
+      cards.each((_, cardNode) => {
+        const card = $(cardNode);
+        const a = card.find('h3.card-title > a[href]').first();
+        if (!a.length) return;
+        const norm = normalizeTbsUrl(resolveUrl(a.attr('href') ?? '', source.baseUrl));
+        if (!norm) return;
+        const title = cleanText(a.text());
+        if (!title) return;
+        const img = card.find('img').first();
+        const rawImg =
+          img.attr('data-src')?.trim() ||
+          img.attr('src')?.trim() ||
+          (card.find('source[data-srcset]').first().attr('data-srcset') ?? '')
+            .split(',')[0]
+            ?.trim()
+            .split(/\s+/)[0] ||
+          (card.find('source[srcset]').first().attr('srcset') ?? '')
+            .split(',')[0]
+            ?.trim()
+            .split(/\s+/)[0] ||
+          '';
+        const imageUrl = cleanTbsImage(rawImg, source.baseUrl);
+        const dateText = cleanText(card.find('.card-section > .date').first().text());
+        const publishedAt = dateText ? parseShortRelativeTime(dateText, now) : 0;
+        out.push({
+          url: norm,
+          title,
+          imageUrl,
+          category: categoryOfUrl('tbs', norm),
+          source: 'tbs',
+          publishedAt,
         });
       });
       return dedupeArticles(out).slice(0, 90);
@@ -725,6 +806,108 @@ async function loadArticleDetail(rawUrl: string): Promise<ArticleDetail> {
           imageUrl,
           category,
           source: 'na',
+          standfirst,
+          published,
+          author,
+          blocks,
+        };
+        articleCache.set(url, { at: Date.now(), detail });
+        return detail;
+      }
+    }
+  }
+
+  if (source.id === 'tbs') {
+    // Avoid global h1: some TBS feature/opinion bodies contain an <h1> inside .section-content.
+    const rawTitle =
+      cleanText($('article.node > header > h1').first().text()) ||
+      cleanText($('[itemprop="headline"]').first().text()) ||
+      meta('meta[property="og:title"]') ||
+      cleanText($('h1').first().text());
+    const title = cleanText(
+      rawTitle.endsWith(TBS_TITLE_SUFFIX) ? rawTitle.slice(0, -TBS_TITLE_SUFFIX.length) : rawTitle,
+    );
+
+    // Real hero <img> has class "adf-overlay", so exclude only img.adf_overlay_img.
+    const heroImg = $('article.node .featured-image img').not('.adf_overlay_img').first();
+    const rawHero =
+      heroImg.attr('data-src')?.trim() ||
+      heroImg.attr('src')?.trim() ||
+      meta('meta[property="og:image"]') ||
+      '';
+    const cleanedHero = cleanTbsImage(rawHero, source.baseUrl);
+    const imageUrl = cleanedHero ? highResTbs(cleanedHero) : null;
+
+    const standfirst =
+      cleanText($('article.node > h2.intro').first().text()) ||
+      meta('meta[property="og:description"]', 'meta[name="description"]');
+
+    const author =
+      cleanText($('.pane-news-details-left .author-name a').first().text()) ||
+      cleanText($('article.node > .author-section .author-name a').first().text()) ||
+      jsonLd.author ||
+      null;
+
+    const rawTime =
+      meta('meta[property="article:published_time"]', 'meta[itemprop="datePublished"]') ||
+      jsonLd.date ||
+      null;
+    const published = prettyDate(rawTime);
+
+    const category =
+      cleanText($('h2.news-details-cat > a').first().text()) || categoryOfUrl('tbs', url);
+
+    const bodyRoot = $('article.node > div.section-content').first();
+    if (bodyRoot.length) {
+      bodyRoot
+        .find(
+          'div.hide-for-print,.dfp-tag-wrapper,[id^="dfp-ad-"],' +
+            'script,style,noscript,iframe,img.adf_overlay_img,.adf__wrapper,script#adf-marker-tbs',
+        )
+        .remove();
+      bodyRoot.find('h4').each((_, el) => {
+        if ($(el).find('a[href*="news.google.com"]').length) $(el).remove();
+      });
+
+      const seen = new Set<string>();
+      const blocks: ArticleBlock[] = [];
+      bodyRoot.find('h1, h2, h3, p, li, blockquote').each((_, node) => {
+        const el = $(node);
+        const tag = node.tagName.toLowerCase();
+        const text = cleanText(el.text());
+        if (text.length < 2 || seen.has(text)) return;
+        if (tag === 'h1' || tag === 'h2' || tag === 'h3') {
+          if (text.length >= 3 && text.length <= 140) {
+            seen.add(text);
+            blocks.push({ text, heading: true });
+          }
+        } else if (tag === 'li') {
+          seen.add(text);
+          blocks.push({ text, bullet: true });
+        } else if (tag === 'p') {
+          const strongText = cleanText(el.find('strong').first().text());
+          const isSubhead =
+            strongText.length > 0 &&
+            strongText === text &&
+            text.length >= 3 &&
+            text.length <= 80 &&
+            !text.endsWith('.') &&
+            !/^disclaimer/i.test(text);
+          seen.add(text);
+          blocks.push(isSubhead ? { text, heading: true } : { text });
+        } else {
+          seen.add(text);
+          blocks.push({ text });
+        }
+      });
+
+      if (blocks.length > 0) {
+        const detail: ArticleDetail = {
+          url,
+          title: title || 'Untitled',
+          imageUrl,
+          category,
+          source: 'tbs',
           standfirst,
           published,
           author,

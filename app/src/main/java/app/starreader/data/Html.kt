@@ -1,13 +1,17 @@
 package app.starreader.data
 
 import android.os.Build
+import kotlinx.coroutines.delay
 import org.json.JSONArray
 import org.json.JSONObject
 import org.json.JSONTokener
+import org.jsoup.HttpStatusException
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
 import java.io.IOException
+import java.net.ConnectException
+import java.net.SocketTimeoutException
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -54,9 +58,11 @@ internal object Html {
             "[class*=editors-pick],[class*=editor-pick],[class*=related-news],[class*=related-stories]," +
             "[class*=related-post],[class*=na-inline-related],[class*=hide-for-print]," +
             "[class*=double-line-title],[class*=newsletter],[class*=share-bar],[class*=social-share]," +
+            "[class*=sharethis-],[class*=pane-related-news],[class*=pane-most-popular],[class*=related-topic]," +
+            "[class*=dfp-tag-wrapper],[class*=adf__wrapper],img.adf_overlay_img," +
             "[class*=advertisement],[class*=ad-slot],[class*=visually-hidden],[class*=sr-only]," +
             "[id*=sidebar],[id*=editors-pick],[id*=most-read],[id*=related-news]," +
-            "[id^=div-gpt-ad-],[id=infinite-news-stream],[id=right-sidebar-column]"
+            "[id^=div-gpt-ad-],[id^=dfp-ad-],[id=infinite-news-stream],[id=right-sidebar-column]"
     private val JSON_LD_DATE_RE = Regex("\"datePublished\"\\s*:\\s*\"([^\"]+)\"")
     private val PLACEHOLDER_IMG_RE = Regex("(?i)(lazy-empty|placeholder|spacer|blank\\.(?:png|gif)|default(?:-md)?\\.(?:jpe?g|png|webp))")
     private val GENERIC_AUTHORS = setOf("newagebd", "new age", "new age bd")
@@ -81,10 +87,30 @@ internal object Html {
 
     fun connect(url: String) = Jsoup.connect(url)
         .userAgent(UA)
-        .header("Accept-Language", "en")
+        .header("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8")
+        .header("Accept-Language", "en-US,en;q=0.9")
         .timeout(20_000)
         .followRedirects(true)
         .maxBodySize(0)
+
+    suspend fun fetchDocument(url: String, attempts: Int = 2): Document {
+        var lastError: IOException? = null
+        for (i in 0 until attempts.coerceAtLeast(1)) {
+            try {
+                return connect(url).get()
+            } catch (e: HttpStatusException) {
+                throw e
+            } catch (e: SocketTimeoutException) {
+                lastError = e
+            } catch (e: ConnectException) {
+                lastError = e
+            } catch (e: IOException) {
+                lastError = e
+            }
+            if (i + 1 < attempts) delay(350)
+        }
+        throw lastError ?: IOException("Couldn't reach the site.")
+    }
 
     fun clean(s: String): String = SPACES.replace(INVISIBLE.replace(s, ""), " ").trim()
 

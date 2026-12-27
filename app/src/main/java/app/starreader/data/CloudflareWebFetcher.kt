@@ -71,6 +71,16 @@ internal object CloudflareWebFetcher {
         null
     }
 
+    private fun siteLabel(url: String): String = when {
+        url.contains("newagebd.net", ignoreCase = true) -> "New Age"
+        url.contains("tbsnews.net", ignoreCase = true) -> "The Business Standard"
+        else -> try {
+            java.net.URI(url).host ?: "this site"
+        } catch (_: Exception) {
+            "this site"
+        }
+    }
+
     suspend fun fetchDocument(url: String): Document {
         val ctx = contextRef.get()
         // Fast path: reuse cached Cloudflare clearance cookies directly over HTTP.
@@ -101,7 +111,8 @@ internal object CloudflareWebFetcher {
         }
         if (fastDoc != null) return fastDoc
 
-        val appCtx = ctx ?: throw IOException("Couldn't initialize browser verification for New Age.")
+        val label = siteLabel(url)
+        val appCtx = ctx ?: throw IOException("Couldn't initialize browser verification for $label.")
         return webViewMutex.withLock {
             // Re-check fast path in case a concurrent call just refreshed cf_clearance cookies.
             val retryDoc = withContext(Dispatchers.IO) {
@@ -183,10 +194,11 @@ internal object CloudflareWebFetcher {
                     })();
                 """.trimIndent()
 
+                val label = siteLabel(url)
                 while (System.currentTimeMillis() < deadline) {
                     delay(POLL_INTERVAL_MS)
                     if (!pageLoaded && lastError != null) {
-                        throw IOException("Couldn't reach New Age ($lastError).")
+                        throw IOException("Couldn't reach $label ($lastError).")
                     }
                     val raw = suspendEval(webView, probeJs)
                     val decoded = decodeJsString(raw)
@@ -199,7 +211,7 @@ internal object CloudflareWebFetcher {
                     }
                 }
 
-                throw IOException("New Age verification timed out. Please try again.")
+                throw IOException("$label verification timed out. Please try again.")
             } finally {
                 try {
                     webView.stopLoading()

@@ -321,6 +321,12 @@ export function highResImage(sourceId: string, url: string): string {
   if (sourceId === 'ds') {
     return url.replace(/\/styles\/[^/]+\/public\//, '/styles/big_580_435/public/');
   }
+  if (sourceId === 'tbs') {
+    return url.replace(
+      /(https:\/\/www\.tbsnews\.net\/sites\/default\/files)\/styles\/[^/]+\/public\//,
+      '$1/',
+    );
+  }
   if (sourceId === 'na') {
     if (/\/files\/img\/default(?:-md)?\.(?:jpe?g|png|webp)/i.test(url)) return url;
     return url.replace(/_(?:medium|og)(\.(?:jpe?g|png|webp))(?=\?|$)/i, '$1');
