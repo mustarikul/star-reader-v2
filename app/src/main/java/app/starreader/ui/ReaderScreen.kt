@@ -446,90 +446,27 @@ fun ReaderScreen(
                         )
                     }
 
-                    is ReaderState.Loading -> {
-                        val loadingImg = state.article.imageUrl
-                        val loadingHasHero = !loadingImg.isNullOrBlank()
-                        val loadingTag = listOfNotNull(
-                            siteName.takeIf { it.isNotBlank() },
-                            state.article.category.takeIf { it.isNotBlank() },
-                        ).joinToString(" · ")
-                        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
-                            if (loadingHasHero) {
-                                Box(Modifier.fillMaxWidth().height(272.dp)) {
-                                    NewsImage(
-                                        url = loadingImg!!,
-                                        source = state.article.source,
-                                        hq = false,
-                                        modifier = Modifier.fillMaxSize(),
-                                    )
-                                    Box(
-                                        Modifier.matchParentSize().background(
-                                            Brush.verticalGradient(
-                                                0f to Color.Black.copy(alpha = 0.45f),
-                                                0.35f to Color.Transparent,
-                                                1f to Color.Black.copy(alpha = 0.52f),
-                                            ),
-                                        ),
-                                    )
-                                }
-                            }
-                            Column(Modifier.fillMaxSize()) {
-                                if (loadingHasHero) Spacer(Modifier.height(244.dp))
-                                Surface(
-                                    shape = if (loadingHasHero) RoundedCornerShape(topStart = 36.dp, topEnd = 36.dp) else RoundedCornerShape(0.dp),
-                                    color = MaterialTheme.colorScheme.surface,
-                                    shadowElevation = if (loadingHasHero) 8.dp else 0.dp,
-                                    modifier = Modifier.fillMaxSize(),
-                                ) {
-                                    Column(
-                                        Modifier
-                                            .fillMaxWidth()
-                                            .padding(
-                                                start = 20.dp,
-                                                end = 20.dp,
-                                                top = if (loadingHasHero) 24.dp else 96.dp,
-                                                bottom = 32.dp,
-                                            ),
-                                        verticalArrangement = Arrangement.spacedBy(16.dp),
-                                    ) {
-                                        if (loadingTag.isNotBlank()) {
-                                            Text(
-                                                loadingTag,
-                                                style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.sp),
-                                                color = MaterialTheme.colorScheme.primary,
-                                            )
-                                        }
-                                        if (state.article.title.isNotBlank()) {
-                                            Text(
-                                                state.article.title,
-                                                style = MaterialTheme.typography.headlineLarge.copy(
-                                                    fontFamily = FrauncesFamily,
-                                                    fontWeight = FontWeight.ExtraBold,
-                                                    fontSize = 28.sp,
-                                                    lineHeight = 31.4.sp,
-                                                    letterSpacing = (-0.78).sp,
-                                                    platformStyle = ReaderPlatformStyle,
-                                                    lineHeightStyle = ReaderLineHeightStyle,
-                                                ),
-                                                color = MaterialTheme.colorScheme.onSurface,
-                                            )
-                                        }
-                                        Row(
-                                            Modifier.padding(top = 12.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(14.dp),
-                                        ) {
-                                            ContainedLoadingIndicator(modifier = Modifier.size(44.dp))
-                                            Text(
-                                                "Loading article\u2026",
-                                                style = MaterialTheme.typography.bodyMedium,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            )
-                                        }
-                                    }
-                                }
-                            }
+                    is ReaderState.Loading -> Column(
+                        Modifier.fillMaxSize().padding(32.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
+                    ) {
+                        ContainedLoadingIndicator(modifier = Modifier.size(56.dp))
+                        if (state.article.title.isNotBlank()) {
+                            Text(
+                                state.article.title,
+                                style = MaterialTheme.typography.headlineSmall,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.padding(top = 22.dp),
+                            )
                         }
+                        Text(
+                            "Preparing your expressive reading view\u2026",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 8.dp),
+                        )
                     }
 
                     is ReaderState.Error -> Column(
