@@ -1,8 +1,5 @@
 package app.starreader.ui
 
-import androidx.compose.animation.AnimatedVisibilityScope
-import androidx.compose.animation.ExperimentalSharedTransitionApi
-import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -45,7 +42,6 @@ import androidx.compose.ui.unit.sp
 import app.starreader.data.Article
 import app.starreader.data.Sources
 
-@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun SavedScreen(
     bookmarks: List<Article>,
@@ -53,8 +49,6 @@ fun SavedScreen(
     onRemove: (String) -> Unit,
     onClearAll: () -> Unit,
     onScrollActive: (Boolean) -> Unit = {},
-    sharedScope: SharedTransitionScope? = null,
-    visibilityScope: AnimatedVisibilityScope? = null,
     modifier: Modifier = Modifier,
 ) {
     val view = LocalView.current
@@ -162,28 +156,6 @@ fun SavedScreen(
                     val interaction = remember(a.url) { MutableInteractionSource() }
                     val pressed by interaction.collectIsPressedAsState()
                     val scale by animateFloatAsState(if (pressed) 0.985f else 1f, ExpressiveMotion.floatSpatial, label = "svS")
-                    val heroMod = if (sharedScope != null && visibilityScope != null) {
-                        with(sharedScope) {
-                            Modifier.sharedElement(
-                                sharedContentState = rememberSharedContentState(key = "hero_${a.url}"),
-                                animatedVisibilityScope = visibilityScope,
-                                boundsTransform = { _, _ -> ExpressiveMotion.spatialDefault() },
-                            )
-                        }
-                    } else {
-                        Modifier
-                    }
-                    val titleMod = if (sharedScope != null && visibilityScope != null) {
-                        with(sharedScope) {
-                            Modifier.sharedBounds(
-                                sharedContentState = rememberSharedContentState(key = "title_${a.url}"),
-                                animatedVisibilityScope = visibilityScope,
-                                boundsTransform = { _, _ -> ExpressiveMotion.spatialDefault() },
-                            )
-                        }
-                    } else {
-                        Modifier
-                    }
 
                     Surface(
                         onClick = {
@@ -214,7 +186,7 @@ fun SavedScreen(
                                         url = a.imageUrl,
                                         source = a.source,
                                         hq = false,
-                                        modifier = Modifier.size(64.dp).clip(RoundedCornerShape(18.dp)).then(heroMod),
+                                        modifier = Modifier.size(64.dp).clip(RoundedCornerShape(18.dp)),
                                     )
                                 }
                                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -239,7 +211,6 @@ fun SavedScreen(
                                         color = MaterialTheme.colorScheme.onSurface,
                                         maxLines = 3,
                                         overflow = TextOverflow.Ellipsis,
-                                        modifier = titleMod,
                                     )
                                 }
                             }

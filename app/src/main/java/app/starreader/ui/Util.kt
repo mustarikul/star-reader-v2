@@ -48,25 +48,43 @@ fun shareLink(context: Context, title: String, url: String) {
     context.startActivity(Intent.createChooser(send, null))
 }
 
-/** Image with a tonal placeholder that fades in when it arrives; hero images try the larger style first. */
+/** Image with a tonal placeholder that shows immediately from cache; hero images layer high-res over the cached thumbnail. */
 @Composable
 fun NewsImage(url: String?, source: String, hq: Boolean, modifier: Modifier = Modifier) {
-    val high = remember(url, source) { url?.let { Sources.highRes(source, it) } }
-    var useOriginal by remember(url) { mutableStateOf(!hq) }
-    var loaded by remember(url, useOriginal) { mutableStateOf(false) }
-    val fade by animateFloatAsState(
-        targetValue = if (loaded) 1f else 0f,
-        animationSpec = tween(durationMillis = 350),
-        label = "imageFade",
+    val high = remember(url, source, hq) { if (hq && url != null) Sources.highRes(source, url) else null }
+    val hasDistinctHigh = high != null && high != url
+    var baseLoaded by remember(url) { mutableStateOf(false) }
+    var highLoaded by remember(high) { mutableStateOf(false) }
+    var highFailed by remember(high) { mutableStateOf(false) }
+    val baseFade by animateFloatAsState(
+        targetValue = if (baseLoaded) 1f else 0f,
+        animationSpec = tween(durationMillis = 140),
+        label = "imageBaseFade",
+    )
+    val highFade by animateFloatAsState(
+        targetValue = if (highLoaded && !highFailed) 1f else 0f,
+        animationSpec = tween(durationMillis = 180),
+        label = "imageHighFade",
     )
     Box(modifier.background(MaterialTheme.colorScheme.surfaceContainerHighest)) {
-        AsyncImage(
-            model = if (useOriginal) url else high,
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxSize().graphicsLayer { alpha = fade },
-            onSuccess = { loaded = true },
-            onError = { useOriginal = true },
-        )
+        if (url != null) {
+            AsyncImage(
+                model = url,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize().graphicsLayer { alpha = baseFade },
+                onSuccess = { baseLoaded = true },
+            )
+        }
+        if (hasDistinctHigh && !highFailed) {
+            AsyncImage(
+                model = high,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize().graphicsLayer { alpha = highFade },
+                onSuccess = { highLoaded = true },
+                onError = { highFailed = true },
+            )
+        }
     }
 }

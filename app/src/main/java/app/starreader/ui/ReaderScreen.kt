@@ -8,9 +8,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.AnimatedVisibilityScope
-import androidx.compose.animation.ExperimentalSharedTransitionApi
-import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
@@ -153,7 +150,6 @@ private val ReaderLineHeightStyle = LineHeightStyle(
     trim = LineHeightStyle.Trim.None,
 )
 
-@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun ReaderScreen(
     state: ReaderState,
@@ -168,8 +164,6 @@ fun ReaderScreen(
     onFontScale: (Float) -> Unit,
     onRetry: () -> Unit,
     interactive: Boolean = true,
-    sharedScope: SharedTransitionScope? = null,
-    visibilityScope: AnimatedVisibilityScope? = null,
 ) {
     val context = LocalContext.current
     val view = LocalView.current
@@ -430,8 +424,6 @@ fun ReaderScreen(
                             narratedIndex = if (listening) narration.state.index else null,
                             overscrollOffsetY = overscrollY.value,
                             interactive = interactive,
-                            sharedScope = sharedScope,
-                            visibilityScope = visibilityScope,
                             onOpenSummary = triggerSummary,
                             onToggleBookmark = toggleBookmark,
                             onOpenSite = { openInBrowser(context, url) },
@@ -454,27 +446,90 @@ fun ReaderScreen(
                         )
                     }
 
-                    is ReaderState.Loading -> Column(
-                        Modifier.fillMaxSize().padding(32.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center,
-                    ) {
-                        ContainedLoadingIndicator(modifier = Modifier.size(56.dp))
-                        if (state.article.title.isNotBlank()) {
-                            Text(
-                                state.article.title,
-                                style = MaterialTheme.typography.headlineSmall,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                textAlign = TextAlign.Center,
-                                modifier = Modifier.padding(top = 22.dp),
-                            )
+                    is ReaderState.Loading -> {
+                        val loadingImg = state.article.imageUrl
+                        val loadingHasHero = !loadingImg.isNullOrBlank()
+                        val loadingTag = listOfNotNull(
+                            siteName.takeIf { it.isNotBlank() },
+                            state.article.category.takeIf { it.isNotBlank() },
+                        ).joinToString(" · ")
+                        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
+                            if (loadingHasHero) {
+                                Box(Modifier.fillMaxWidth().height(272.dp)) {
+                                    NewsImage(
+                                        url = loadingImg!!,
+                                        source = state.article.source,
+                                        hq = false,
+                                        modifier = Modifier.fillMaxSize(),
+                                    )
+                                    Box(
+                                        Modifier.matchParentSize().background(
+                                            Brush.verticalGradient(
+                                                0f to Color.Black.copy(alpha = 0.45f),
+                                                0.35f to Color.Transparent,
+                                                1f to Color.Black.copy(alpha = 0.52f),
+                                            ),
+                                        ),
+                                    )
+                                }
+                            }
+                            Column(Modifier.fillMaxSize()) {
+                                if (loadingHasHero) Spacer(Modifier.height(244.dp))
+                                Surface(
+                                    shape = if (loadingHasHero) RoundedCornerShape(topStart = 36.dp, topEnd = 36.dp) else RoundedCornerShape(0.dp),
+                                    color = MaterialTheme.colorScheme.surface,
+                                    shadowElevation = if (loadingHasHero) 8.dp else 0.dp,
+                                    modifier = Modifier.fillMaxSize(),
+                                ) {
+                                    Column(
+                                        Modifier
+                                            .fillMaxWidth()
+                                            .padding(
+                                                start = 20.dp,
+                                                end = 20.dp,
+                                                top = if (loadingHasHero) 24.dp else 96.dp,
+                                                bottom = 32.dp,
+                                            ),
+                                        verticalArrangement = Arrangement.spacedBy(16.dp),
+                                    ) {
+                                        if (loadingTag.isNotBlank()) {
+                                            Text(
+                                                loadingTag,
+                                                style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.sp),
+                                                color = MaterialTheme.colorScheme.primary,
+                                            )
+                                        }
+                                        if (state.article.title.isNotBlank()) {
+                                            Text(
+                                                state.article.title,
+                                                style = MaterialTheme.typography.headlineLarge.copy(
+                                                    fontFamily = FrauncesFamily,
+                                                    fontWeight = FontWeight.ExtraBold,
+                                                    fontSize = 28.sp,
+                                                    lineHeight = 31.4.sp,
+                                                    letterSpacing = (-0.78).sp,
+                                                    platformStyle = ReaderPlatformStyle,
+                                                    lineHeightStyle = ReaderLineHeightStyle,
+                                                ),
+                                                color = MaterialTheme.colorScheme.onSurface,
+                                            )
+                                        }
+                                        Row(
+                                            Modifier.padding(top = 12.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(14.dp),
+                                        ) {
+                                            ContainedLoadingIndicator(modifier = Modifier.size(44.dp))
+                                            Text(
+                                                "Loading article\u2026",
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            )
+                                        }
+                                    }
+                                }
+                            }
                         }
-                        Text(
-                            "Preparing your expressive reading view\u2026",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(top = 8.dp),
-                        )
                     }
 
                     is ReaderState.Error -> Column(
@@ -727,7 +782,7 @@ private fun Modifier.readerPopIn(delayMs: Long = 0L): Modifier {
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class, ExperimentalSharedTransitionApi::class)
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ExpressiveArticleBody(
     detail: ArticleDetail,
@@ -741,8 +796,6 @@ private fun ExpressiveArticleBody(
     narratedIndex: Int?,
     overscrollOffsetY: Float,
     interactive: Boolean,
-    sharedScope: SharedTransitionScope? = null,
-    visibilityScope: AnimatedVisibilityScope? = null,
     onOpenSummary: () -> Unit,
     onToggleBookmark: () -> Unit,
     onOpenSite: () -> Unit,
@@ -794,29 +847,6 @@ private fun ExpressiveArticleBody(
         lastTarget = target
     }
 
-    val heroSharedMod = if (sharedScope != null && visibilityScope != null) {
-        with(sharedScope) {
-            Modifier.sharedElement(
-                sharedContentState = rememberSharedContentState(key = "hero_${detail.url}"),
-                animatedVisibilityScope = visibilityScope,
-                boundsTransform = { _, _ -> ExpressiveMotion.spatialDefault() },
-            )
-        }
-    } else {
-        Modifier
-    }
-    val titleSharedMod = if (sharedScope != null && visibilityScope != null) {
-        with(sharedScope) {
-            Modifier.sharedBounds(
-                sharedContentState = rememberSharedContentState(key = "title_${detail.url}"),
-                animatedVisibilityScope = visibilityScope,
-                boundsTransform = { _, _ -> ExpressiveMotion.spatialDefault() },
-            )
-        }
-    } else {
-        Modifier
-    }
-
     LazyColumn(
         state = listState,
         userScrollEnabled = interactive,
@@ -843,7 +873,7 @@ private fun ExpressiveArticleBody(
                             url = detail.imageUrl!!,
                             source = detail.source,
                             hq = true,
-                            modifier = Modifier.fillMaxSize().then(heroSharedMod),
+                            modifier = Modifier.fillMaxSize(),
                         )
                         Box(
                             Modifier.matchParentSize().background(
@@ -913,7 +943,7 @@ private fun ExpressiveArticleBody(
                                     lineHeightStyle = ReaderLineHeightStyle,
                                 ),
                                 color = MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.readerPopIn(0L).readAlong(narratedIndex == -1).then(titleSharedMod),
+                                modifier = Modifier.readAlong(narratedIndex == -1),
                             )
                             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f))
                             Row(
@@ -972,7 +1002,6 @@ private fun ExpressiveArticleBody(
                                         lineHeightStyle = ReaderLineHeightStyle,
                                     ),
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.readerPopIn(55L),
                                 )
                             }
                         }

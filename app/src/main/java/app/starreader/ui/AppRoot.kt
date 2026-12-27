@@ -5,8 +5,6 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.ExperimentalSharedTransitionApi
-import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
@@ -31,14 +29,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.CancellationException
 
-@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun AppRoot(vm: NewsViewModel, isDark: Boolean) {
     val tab by vm.tab.collectAsStateWithLifecycle()
@@ -72,14 +68,9 @@ fun AppRoot(vm: NewsViewModel, isDark: Boolean) {
     )
     val readerOpen = reader !is ReaderState.Closed
 
-    // Predictive back gesture state: smoothly scales, rounds, and drifts the reader away from the swipe edge.
+    // Predictive back gesture state: applied strictly inside graphicsLayer to avoid per-frame recomposition.
     val backProgress = remember { Animatable(0f) }
     var backEdgeDir by remember { mutableFloatStateOf(1f) }
-    val predictiveCorner by animateDpAsState(
-        targetValue = if (readerOpen) (backProgress.value * 40f).dp else 36.dp,
-        animationSpec = ExpressiveMotion.dpSpatialFast,
-        label = "readerCorner",
-    )
 
     PredictiveBackHandler(enabled = !settingsOpen && readerOpen) { events ->
         try {
@@ -106,7 +97,7 @@ fun AppRoot(vm: NewsViewModel, isDark: Boolean) {
                 .fillMaxSize()
                 .then(if (settingsBlur > 0.1.dp) Modifier.blur(settingsBlur) else Modifier),
         ) {
-            SharedTransitionLayout(Modifier.fillMaxSize()) {
+            Box(Modifier.fillMaxSize()) {
                 AnimatedContent(
                     targetState = tab,
                     transitionSpec = {
@@ -133,8 +124,6 @@ fun AppRoot(vm: NewsViewModel, isDark: Boolean) {
                             onLoadMore = vm::loadMore,
                             onErrorShown = vm::errorShown,
                             onScrollActive = { dockScrollActive = it },
-                            sharedScope = this@SharedTransitionLayout,
-                            visibilityScope = this,
                         )
                         MainTab.Discover -> DiscoverScreen(onSelectSection = vm::selectFromDiscover)
                         MainTab.Saved -> SavedScreen(
@@ -143,8 +132,6 @@ fun AppRoot(vm: NewsViewModel, isDark: Boolean) {
                             onRemove = vm::removeBookmark,
                             onClearAll = vm::clearBookmarks,
                             onScrollActive = { dockScrollActive = it },
-                            sharedScope = this@SharedTransitionLayout,
-                            visibilityScope = this,
                         )
                     }
                 }
@@ -169,37 +156,42 @@ fun AppRoot(vm: NewsViewModel, isDark: Boolean) {
                     )
                 }
 
-                // Expressive immersive reader with predictive back + fast non-blocking exit
+                // Clean slide-and-fade reader with predictive back + fast non-blocking exit
                 AnimatedVisibility(
                     visible = readerOpen,
-                    enter = scaleIn(initialScale = 0.94f, animationSpec = ExpressiveMotion.spatialDefault()) +
-                        slideInVertically(ExpressiveMotion.intOffsetSpatial) { it / 16 } +
-                        fadeIn(ExpressiveMotion.effectsDefault()),
+                    enter = slideInVertically(ExpressiveMotion.intOffsetSpatial) { it / 14 } +
+                        fadeIn(tween(180)),
                     exit = fadeOut(tween(130)),
                 ) {
                     val shown = if (readerOpen) reader else lastReader
                     if (shown != null) {
-                        val p = backProgress.value
                         Box(Modifier.fillMaxSize()) {
-                            // Subtle predictive-back scrim matching the app palette
-                            if (p > 0.01f) {
-                                Box(
-                                    Modifier
-                                        .fillMaxSize()
-                                        .background(Color.Black.copy(alpha = (1f - p) * 0.36f)),
-                                )
-                            }
                             Box(
                                 Modifier
                                     .fillMaxSize()
                                     .graphicsLayer {
+                                        val p = backProgress.value
+                                        alpha = if (p > 0.005f) (1f - p) * 0.34f else 0f
+                                    }
+                                    .background(Color.Black),
+                            )
+                            Box(
+                                Modifier
+                                    .fillMaxSize()
+                                    .graphicsLayer {
+                                        val p = backProgress.value
                                         val s = 1f - p * 0.14f
                                         scaleX = s
                                         scaleY = s
                                         translationX = backEdgeDir * p * 36.dp.toPx()
                                         translationY = p * 12.dp.toPx()
-                                    }
-                                    .clip(RoundedCornerShape(predictiveCorner.coerceAtLeast(0.dp))),
+                                        if (p > 0.005f) {
+                                            shape = RoundedCornerShape((p * 36f).dp)
+                                            clip = true
+                                        } else {
+                                            clip = false
+                                        }
+                                    },
                             ) {
                                 ReaderScreen(
                                     state = shown,
@@ -208,8 +200,6 @@ fun AppRoot(vm: NewsViewModel, isDark: Boolean) {
                                     isDark = isDark,
                                     amoled = amoled,
                                     interactive = readerOpen,
-                                    sharedScope = this@SharedTransitionLayout,
-                                    visibilityScope = this@AnimatedVisibility,
                                     narration = NarrationControls(
                                         state = narration,
                                         onListen = vm::listen,

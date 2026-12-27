@@ -3,9 +3,6 @@
 package app.starreader.ui
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.AnimatedVisibilityScope
-import androidx.compose.animation.ExperimentalSharedTransitionApi
-import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
@@ -115,7 +112,6 @@ private fun ago(ms: Long): String {
     }
 }
 
-@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun HomeScreen(
     state: HomeUiState,
@@ -132,8 +128,6 @@ fun HomeScreen(
     onLoadMore: () -> Unit,
     onErrorShown: () -> Unit,
     onScrollActive: (Boolean) -> Unit = {},
-    sharedScope: SharedTransitionScope? = null,
-    visibilityScope: AnimatedVisibilityScope? = null,
 ) {
     val snackbar = remember { SnackbarHostState() }
     val view = LocalView.current
@@ -354,8 +348,6 @@ fun HomeScreen(
                                 onToggleBookmark(it)
                             },
                             onLoadMore = onLoadMore,
-                            sharedScope = sharedScope,
-                            visibilityScope = visibilityScope,
                         )
                     }
                 }
@@ -551,7 +543,6 @@ private fun StaleBanner(updatedAgo: String, onReload: () -> Unit) {
 
 // popInOnce shared helper lives in Components.kt
 
-@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 private fun StoryList(
     state: HomeUiState,
@@ -560,8 +551,6 @@ private fun StoryList(
     onOpen: (Article) -> Unit,
     onToggleBookmark: (Article) -> Unit,
     onLoadMore: () -> Unit,
-    sharedScope: SharedTransitionScope? = null,
-    visibilityScope: AnimatedVisibilityScope? = null,
 ) {
     val articles = state.articles
     val showSource = state.section.source == Sources.ALL.source
@@ -597,8 +586,6 @@ private fun StoryList(
                         saved = lead.url in savedUrls,
                         onClick = { onOpen(lead) },
                         onToggleBookmark = { onToggleBookmark(lead) },
-                        sharedScope = sharedScope,
-                        visibilityScope = visibilityScope,
                         modifier = Modifier.padding(bottom = 12.dp).animateItem().popInOnce(lead.url, 0, seen),
                     )
                 }
@@ -620,8 +607,6 @@ private fun StoryList(
                         lead = false,
                         onClick = { onOpen(a) },
                         onToggleBookmark = { onToggleBookmark(a) },
-                        sharedScope = sharedScope,
-                        visibilityScope = visibilityScope,
                         modifier = mod.padding(vertical = 10.dp),
                     )
                 } else {
@@ -632,8 +617,6 @@ private fun StoryList(
                         shape = groupedCardShape(i % 5, minOf(5, groupSize - (i / 5) * 5)),
                         onClick = { onOpen(a) },
                         onToggleBookmark = { onToggleBookmark(a) },
-                        sharedScope = sharedScope,
-                        visibilityScope = visibilityScope,
                         modifier = mod,
                     )
                 }
@@ -697,7 +680,6 @@ private fun StoryList(
     }
 }
 
-@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 private fun FeatureSpotlightCard(
     article: Article,
@@ -706,8 +688,6 @@ private fun FeatureSpotlightCard(
     lead: Boolean = true,
     onClick: () -> Unit,
     onToggleBookmark: () -> Unit,
-    sharedScope: SharedTransitionScope? = null,
-    visibilityScope: AnimatedVisibilityScope? = null,
     modifier: Modifier = Modifier,
 ) {
     val interaction = remember { MutableInteractionSource() }
@@ -725,29 +705,6 @@ private fun FeatureSpotlightCard(
     )
     val bmShape = remember(bmMorph) { MorphPolygonShape(ExpressiveShapes.badgeMorph, bmMorph) }
 
-    val heroMod = if (sharedScope != null && visibilityScope != null) {
-        with(sharedScope) {
-            Modifier.sharedElement(
-                sharedContentState = rememberSharedContentState(key = "hero_${article.url}"),
-                animatedVisibilityScope = visibilityScope,
-                boundsTransform = { _, _ -> ExpressiveMotion.spatialDefault() },
-            )
-        }
-    } else {
-        Modifier
-    }
-    val titleMod = if (sharedScope != null && visibilityScope != null) {
-        with(sharedScope) {
-            Modifier.sharedBounds(
-                sharedContentState = rememberSharedContentState(key = "title_${article.url}"),
-                animatedVisibilityScope = visibilityScope,
-                boundsTransform = { _, _ -> ExpressiveMotion.spatialDefault() },
-            )
-        }
-    } else {
-        Modifier
-    }
-
     Card(
         onClick = onClick,
         interactionSource = interaction,
@@ -761,7 +718,7 @@ private fun FeatureSpotlightCard(
                     url = article.imageUrl,
                     source = article.source,
                     hq = true,
-                    modifier = Modifier.fillMaxWidth().aspectRatio(if (lead) 4f / 4.05f else 16f / 10f).then(heroMod),
+                    modifier = Modifier.fillMaxWidth().aspectRatio(if (lead) 4f / 4.05f else 16f / 10f),
                 )
                 Box(
                     Modifier.matchParentSize().background(
@@ -806,7 +763,6 @@ private fun FeatureSpotlightCard(
                         color = Color.White,
                         maxLines = if (lead) 4 else 3,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = titleMod,
                     )
                 }
             }
@@ -839,7 +795,6 @@ private fun FeatureSpotlightCard(
     }
 }
 
-@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 private fun GroupedStoryRow(
     article: Article,
@@ -848,8 +803,6 @@ private fun GroupedStoryRow(
     shape: RoundedCornerShape,
     onClick: () -> Unit,
     onToggleBookmark: () -> Unit,
-    sharedScope: SharedTransitionScope? = null,
-    visibilityScope: AnimatedVisibilityScope? = null,
     modifier: Modifier = Modifier,
 ) {
     val interaction = remember { MutableInteractionSource() }
@@ -861,29 +814,6 @@ private fun GroupedStoryRow(
         label = "rBmMorph",
     )
     val bmShape = remember(bmMorph) { MorphPolygonShape(ExpressiveShapes.badgeMorph, bmMorph) }
-
-    val heroMod = if (sharedScope != null && visibilityScope != null) {
-        with(sharedScope) {
-            Modifier.sharedElement(
-                sharedContentState = rememberSharedContentState(key = "hero_${article.url}"),
-                animatedVisibilityScope = visibilityScope,
-                boundsTransform = { _, _ -> ExpressiveMotion.spatialDefault() },
-            )
-        }
-    } else {
-        Modifier
-    }
-    val titleMod = if (sharedScope != null && visibilityScope != null) {
-        with(sharedScope) {
-            Modifier.sharedBounds(
-                sharedContentState = rememberSharedContentState(key = "title_${article.url}"),
-                animatedVisibilityScope = visibilityScope,
-                boundsTransform = { _, _ -> ExpressiveMotion.spatialDefault() },
-            )
-        }
-    } else {
-        Modifier
-    }
 
     Card(
         onClick = onClick,
@@ -916,7 +846,7 @@ private fun GroupedStoryRow(
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 4,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(top = 4.dp).then(titleMod),
+                    modifier = Modifier.padding(top = 4.dp),
                 )
             }
             Column(
@@ -929,7 +859,7 @@ private fun GroupedStoryRow(
                         url = article.imageUrl,
                         source = article.source,
                         hq = false,
-                        modifier = Modifier.size(82.dp).clip(RoundedCornerShape(20.dp)).then(heroMod),
+                        modifier = Modifier.size(82.dp).clip(RoundedCornerShape(20.dp)),
                     )
                 }
                 Box(
