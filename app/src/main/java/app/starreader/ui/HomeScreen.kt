@@ -215,13 +215,18 @@ fun HomeScreen(
                         maxLines = 1,
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                        val spinInfinite = rememberInfiniteTransition(label = "refreshSpin")
-                        val spinAngle by spinInfinite.animateFloat(
-                            initialValue = 0f,
-                            targetValue = 360f,
-                            animationSpec = infiniteRepeatable(tween(850, easing = LinearEasing), RepeatMode.Restart),
-                            label = "spinDeg",
-                        )
+                        val spinAngle = if (state.refreshing) {
+                            val spinInfinite = rememberInfiniteTransition(label = "refreshSpin")
+                            val angle by spinInfinite.animateFloat(
+                                initialValue = 0f,
+                                targetValue = 360f,
+                                animationSpec = infiniteRepeatable(tween(850, easing = LinearEasing), RepeatMode.Restart),
+                                label = "spinDeg",
+                            )
+                            angle
+                        } else {
+                            0f
+                        }
                         val refreshShape = if (state.refreshing) RoundedCornerShape(16.dp) else CircleShape
                         IconButton(
                             onClick = {
@@ -239,8 +244,8 @@ fun HomeScreen(
                         ) {
                             RefreshIcon(
                                 modifier = Modifier
-                                    .size(19.dp)
-                                    .graphicsLayer { rotationZ = if (state.refreshing) spinAngle else 0f },
+                                    .size(20.dp)
+                                    .graphicsLayer { rotationZ = spinAngle },
                                 tint = if (state.refreshing) MaterialTheme.colorScheme.onPrimaryContainer
                                 else MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -254,7 +259,7 @@ fun HomeScreen(
                         ) {
                             ThemeToggleIcon(
                                 isDark = isDark,
-                                modifier = Modifier.size(19.dp),
+                                modifier = Modifier.size(20.dp),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
@@ -394,7 +399,7 @@ private fun Filters(
     val isCustomDesk = source != null && state.section.path != source.home.path
 
     Column {
-        // Connected Segmented Source Selector (All / Daily Star / TBS)
+        // Connected Segmented Source Selector (All / Daily Star / TBS / New Age)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -568,7 +573,7 @@ private fun StoryList(
             verticalArrangement = Arrangement.spacedBy(3.dp),
         ) {
             if (lead != null) {
-                item(key = lead.url) {
+                item(key = lead.url, contentType = "spotlight") {
                     FeatureSpotlightCard(
                         article = lead,
                         showSource = showSource,
@@ -580,7 +585,11 @@ private fun StoryList(
                 }
             }
 
-            itemsIndexed(rest, key = { _, a -> a.url }) { i, a ->
+            itemsIndexed(
+                rest,
+                key = { _, a -> a.url },
+                contentType = { i, a -> if (a.imageUrl != null && (i + 1) % 6 == 0) "spotlight" else "row" },
+            ) { i, a ->
                 val isFeatureBreak = a.imageUrl != null && (i + 1) % 6 == 0
                 val groupSize = rest.size
                 val mod = Modifier.animateItem().popInOnce(a.url, i + 1, seen)
@@ -607,7 +616,7 @@ private fun StoryList(
                 }
             }
 
-            item(key = "footer") {
+            item(key = "footer", contentType = "footer") {
                 Box(
                     Modifier.fillMaxWidth().padding(vertical = 20.dp),
                     contentAlignment = Alignment.Center,

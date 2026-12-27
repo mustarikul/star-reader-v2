@@ -142,7 +142,7 @@ fun SavedScreen(
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 112.dp),
                 verticalArrangement = Arrangement.spacedBy(3.dp),
             ) {
-                itemsIndexed(bookmarks, key = { _, a -> a.url }) { index, a ->
+                itemsIndexed(bookmarks, key = { _, a -> a.url }, contentType = { _, _ -> "savedRow" }) { index, a ->
                     val short = Sources.byId(a.source)?.shortName
                     val tag = if (short != null && a.category.isNotBlank()) "$short · ${a.category}" else a.category.ifBlank { short.orEmpty() }
                     val interaction = remember(a.url) { MutableInteractionSource() }

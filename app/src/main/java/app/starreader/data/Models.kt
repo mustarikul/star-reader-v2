@@ -5,7 +5,7 @@ data class Article(
     val title: String,
     val imageUrl: String?,
     val category: String,
-    /** Id of the NewsSource this came from ("ds" or "tbs"). */
+    /** Id of the NewsSource this came from ("ds", "tbs", or "na"). */
     val source: String,
     /** Publish time in epoch millis, read from the listing card; 0 when unknown. */
     val publishedAt: Long = 0L,

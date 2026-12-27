@@ -44,7 +44,7 @@ import app.starreader.data.Category
 import app.starreader.data.Section
 import app.starreader.data.Sources
 
-/** Visual browser for every desk and sub-topic across Daily Star and TBS, matching preview verbatim. */
+/** Visual browser for every desk and sub-topic across Daily Star, TBS, and New Age. */
 @Composable
 fun DiscoverScreen(
     onSelectSection: (Section) -> Unit,

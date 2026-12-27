@@ -34,6 +34,8 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -41,9 +43,11 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
@@ -169,7 +173,9 @@ fun ReaderScreen(
     }
 
     val url = state.url ?: return
-    val siteName = Sources.sourceOfUrl(url)?.name ?: "Star Reader"
+    val sourceMeta = remember(url) { Sources.sourceOfUrl(url) }
+    val siteName = sourceMeta?.name ?: "Star Reader"
+    val siteShortName = sourceMeta?.shortName ?: siteName
     val ready = state as? ReaderState.Ready
     val bookmarkArticle: Article? = when (state) {
         is ReaderState.Ready -> Article(
@@ -306,7 +312,7 @@ fun ReaderScreen(
     }
     val readMinutes = remember(ready?.detail) {
         val d = ready?.detail ?: return@remember 1
-        val words = d.blocks.sumOf { it.text.split(Regex("\\s+")).count { w -> w.isNotBlank() } }
+        val words = d.blocks.sumOf { countWords(it.text) }
         max(1, (words / 210f).roundToInt())
     }
 
@@ -405,6 +411,7 @@ fun ReaderScreen(
                             detail = state.detail,
                             fontScale = fontScale,
                             siteName = siteName,
+                            siteShortName = siteShortName,
                             readMinutes = readMinutes,
                             seedColor = seedColor,
                             isBookmarked = isBookmarked,
@@ -467,9 +474,23 @@ fun ReaderScreen(
                             textAlign = TextAlign.Center,
                         )
                         Row(Modifier.padding(top = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Button(onClick = onRetry, shape = CircleShape) { Text("Retry") }
-                            OutlinedButton(onClick = { openInBrowser(context, url) }, shape = CircleShape) {
-                                Text("Open in browser")
+                            Button(
+                                onClick = onRetry,
+                                shape = CircleShape,
+                                contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp),
+                                modifier = Modifier.heightIn(min = 42.dp),
+                            ) {
+                                Text("Retry", style = MaterialTheme.typography.labelLarge.copy(fontSize = 12.5.sp), maxLines = 1, softWrap = false)
+                            }
+                            OutlinedButton(
+                                onClick = { openInBrowser(context, url) },
+                                shape = CircleShape,
+                                contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp),
+                                modifier = Modifier.heightIn(min = 42.dp),
+                            ) {
+                                Text("Open in browser", style = MaterialTheme.typography.labelLarge.copy(fontSize = 12.5.sp), maxLines = 1, softWrap = false)
+                                Spacer(Modifier.width(7.dp))
+                                ExternalLinkIcon(Modifier.requiredSize(15.dp), tint = MaterialTheme.colorScheme.primary)
                             }
                         }
                     }
@@ -681,11 +702,13 @@ private fun Modifier.readerPopIn(delayMs: Long = 0L): Modifier {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ExpressiveArticleBody(
     detail: ArticleDetail,
     fontScale: Float,
     siteName: String,
+    siteShortName: String,
     readMinutes: Int,
     seedColor: Color?,
     isBookmarked: Boolean,
@@ -871,11 +894,13 @@ private fun ExpressiveArticleBody(
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                                     ) {
-                                        SparkleIcon(Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onPrimaryContainer)
+                                        SparkleIcon(Modifier.requiredSize(14.dp), tint = MaterialTheme.colorScheme.onPrimaryContainer)
                                         Text(
                                             "Key points",
                                             style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.sp, lineHeight = 16.sp),
                                             color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                            maxLines = 1,
+                                            softWrap = false,
                                         )
                                     }
                                 }
@@ -904,7 +929,11 @@ private fun ExpressiveArticleBody(
             }
         }
 
-        itemsIndexed(detail.blocks) { i, b ->
+        itemsIndexed(
+            detail.blocks,
+            key = { i, _ -> "b_$i" },
+            contentType = { _, b -> if (b.heading) "h" else if (b.bullet) "l" else "p" },
+        ) { i, b ->
             val active = narratedIndex == i
             val padMod = Modifier.padding(horizontal = 20.dp, vertical = 9.dp).readAlong(active)
             when {
@@ -1009,21 +1038,32 @@ private fun ExpressiveArticleBody(
                             )
                         }
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
                         Button(
                             onClick = onOpenSummary,
                             shape = CircleShape,
                             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                            modifier = Modifier.heightIn(min = 42.dp),
                         ) {
-                            SparkleIcon(Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onPrimary)
-                            Spacer(Modifier.width(6.dp))
-                            Text("Summarize story", style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.sp))
+                            SparkleIcon(Modifier.requiredSize(15.dp), tint = MaterialTheme.colorScheme.onPrimary)
+                            Spacer(Modifier.width(7.dp))
+                            Text(
+                                "Summarize story",
+                                style = MaterialTheme.typography.labelLarge.copy(fontSize = 12.5.sp, lineHeight = 16.sp),
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis,
+                            )
                         }
                         Surface(
                             onClick = onOpenSite,
                             shape = CircleShape,
                             color = MaterialTheme.colorScheme.surface,
                             contentColor = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.heightIn(min = 42.dp),
                         ) {
                             Row(
                                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
@@ -1031,12 +1071,15 @@ private fun ExpressiveArticleBody(
                                 horizontalArrangement = Arrangement.spacedBy(7.dp),
                             ) {
                                 Text(
-                                    "Read on $siteName",
-                                    style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.sp, lineHeight = 16.sp),
+                                    "Read on $siteShortName",
+                                    style = MaterialTheme.typography.labelLarge.copy(fontSize = 12.5.sp, lineHeight = 16.sp),
                                     color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis,
                                 )
                                 ExternalLinkIcon(
-                                    modifier = Modifier.size(14.5.dp),
+                                    modifier = Modifier.requiredSize(15.dp),
                                     tint = MaterialTheme.colorScheme.onSurface,
                                 )
                             }
@@ -1092,7 +1135,7 @@ private fun NarrationStatusPill(
                             .background(fgColor.copy(alpha = 0.14f)),
                         contentAlignment = Alignment.Center,
                     ) {
-                        SparkleIcon(modifier = Modifier.size(14.dp), tint = fgColor)
+                        SparkleIcon(modifier = Modifier.requiredSize(14.dp), tint = fgColor)
                     }
                     Text(
                         text = notice.orEmpty(),
@@ -1111,7 +1154,7 @@ private fun NarrationStatusPill(
                                 .clickable(onClick = onDismiss),
                             contentAlignment = Alignment.Center,
                         ) {
-                            CloseIcon(modifier = Modifier.size(15.dp), tint = fgColor.copy(alpha = 0.8f))
+                            CloseIcon(modifier = Modifier.requiredSize(15.dp), tint = fgColor.copy(alpha = 0.8f))
                         }
                     }
                 }
@@ -1183,13 +1226,18 @@ private fun SummaryReadyPill(
     val bgColor = if (isError) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.primary
     val fgColor = if (isError) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onPrimary
 
-    val infinite = rememberInfiniteTransition(label = "readyPillHalo")
-    val halo by infinite.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(1800, easing = LinearEasing), RepeatMode.Restart),
-        label = "readyHalo",
-    )
+    val halo = if (isReady && !seen) {
+        val infinite = rememberInfiniteTransition(label = "readyPillHalo")
+        val value by infinite.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(tween(1800, easing = LinearEasing), RepeatMode.Restart),
+            label = "readyHalo",
+        )
+        value
+    } else {
+        0f
+    }
 
     AnimatedVisibility(
         visible = visible,
@@ -1241,7 +1289,7 @@ private fun SummaryReadyPill(
                             .background(fgColor.copy(alpha = 0.16f)),
                         contentAlignment = Alignment.Center,
                     ) {
-                        SparkleIcon(modifier = Modifier.size(15.dp), tint = fgColor)
+                        SparkleIcon(modifier = Modifier.requiredSize(15.dp), tint = fgColor)
                     }
                     Text(
                         if (isError) "Summary failed" else "Summary ready",
@@ -1375,7 +1423,7 @@ private fun ReadCapsuleControls(
                 )
             }
             SparkleIcon(
-                Modifier.size(if (summaryLoading) 15.dp else 18.dp),
+                Modifier.requiredSize(if (summaryLoading) 15.dp else 18.dp),
                 tint = if (summaryReady) MaterialTheme.colorScheme.onPrimary
                 else MaterialTheme.colorScheme.onPrimaryContainer,
             )
@@ -1431,7 +1479,7 @@ private fun ReadCapsuleControls(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            PlayIcon(modifier = Modifier.size(15.dp), tint = MaterialTheme.colorScheme.onPrimary)
+            PlayIcon(modifier = Modifier.requiredSize(15.dp), tint = MaterialTheme.colorScheme.onPrimary)
             Text(
                 "Listen",
                 style = MaterialTheme.typography.labelLarge.copy(fontSize = 14.sp),
@@ -1728,3 +1776,17 @@ private fun PlayPauseButton(playing: Boolean, onClick: () -> Unit) {
 
 private fun rateLabel(rate: Float): String =
     "%.2f".format(Locale.US, rate).trimEnd('0').trimEnd('.') + "×"
+
+private fun countWords(text: String): Int {
+    var count = 0
+    var inWord = false
+    for (i in text.indices) {
+        if (text[i].isWhitespace()) {
+            inWord = false
+        } else if (!inWord) {
+            count++
+            inWord = true
+        }
+    }
+    return count
+}

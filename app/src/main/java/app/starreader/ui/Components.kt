@@ -178,14 +178,19 @@ fun WavyProgressBar(
         label = "waveProgress",
     )
     val displayProgress = if (smooth) animatedProgress else clamped
-    val infinite = rememberInfiniteTransition(label = "wave")
-    val phase by infinite.animateFloat(
-        initialValue = 0f,
-        targetValue = (2f * PI).toFloat(),
-        animationSpec = infiniteRepeatable(tween(durationMillis = 1200, easing = LinearEasing), RepeatMode.Restart),
-        label = "wavePhase",
-    )
-    val p = if (animateWave) phase else 0f
+    val p = if (animateWave) {
+        val infinite = rememberInfiniteTransition(label = "wave")
+        val phase by infinite.animateFloat(
+            initialValue = 0f,
+            targetValue = (2f * PI).toFloat(),
+            animationSpec = infiniteRepeatable(tween(durationMillis = 1200, easing = LinearEasing), RepeatMode.Restart),
+            label = "wavePhase",
+        )
+        phase
+    } else {
+        0f
+    }
+    val path = remember { Path() }
 
     Canvas(modifier.fillMaxWidth().height(8.dp)) {
         val w = size.width
@@ -207,7 +212,7 @@ fun WavyProgressBar(
         )
 
         if (activeX > 1f) {
-            val path = Path()
+            path.rewind()
             var x = 0f
             while (x < activeX) {
                 val y = cy + sin(x * freq - p) * amp
@@ -271,6 +276,8 @@ fun Modifier.bounceOnSelect(selected: Boolean): Modifier {
 // Crisp Lucide-exact 24x24 vector icons (matches web preview stroke weight & silhouette)
 // ---------------------------------------------------------------------------------------------
 
+private val svgPathCache = HashMap<String, Path>()
+
 private fun DrawScope.drawSvgPath(
     d: String,
     color: Color,
@@ -278,7 +285,7 @@ private fun DrawScope.drawSvgPath(
     filled: Boolean = false,
 ) {
     val scale = size.minDimension / 24f
-    val path = PathParser().parsePathString(d).toPath()
+    val path = svgPathCache.getOrPut(d) { PathParser().parsePathString(d).toPath() }
     withTransform({
         scale(scale, scale, Offset.Zero)
     }) {
@@ -379,41 +386,13 @@ fun CheckIcon(modifier: Modifier = Modifier.size(16.dp), tint: Color = LocalCont
 }
 
 @Composable
-fun ExternalLinkIcon(modifier: Modifier = Modifier.size(14.5.dp), tint: Color = LocalContentColor.current) {
+fun ExternalLinkIcon(modifier: Modifier = Modifier.size(15.dp), tint: Color = LocalContentColor.current) {
     Canvas(modifier) {
-        val s = size.minDimension / 24f
-        val stroke = 2.15f * s
-        // Square box open on top-right
-        val boxPath = Path().apply {
-            moveTo(11f * s, 5f * s)
-            lineTo(5f * s, 5f * s)
-            lineTo(5f * s, 19f * s)
-            lineTo(19f * s, 19f * s)
-            lineTo(19f * s, 13f * s)
-        }
-        drawPath(
-            path = boxPath,
-            color = tint,
-            style = Stroke(width = stroke, cap = StrokeCap.Round, join = StrokeJoin.Round),
-        )
-        // Diagonal arrow shaft
-        drawLine(
-            color = tint,
-            start = Offset(10f * s, 14f * s),
-            end = Offset(20f * s, 4f * s),
-            strokeWidth = stroke,
-            cap = StrokeCap.Round,
-        )
-        // Arrowhead corner
-        val headPath = Path().apply {
-            moveTo(14.5f * s, 4f * s)
-            lineTo(20f * s, 4f * s)
-            lineTo(20f * s, 9.5f * s)
-        }
-        drawPath(
-            path = headPath,
-            color = tint,
-            style = Stroke(width = stroke, cap = StrokeCap.Round, join = StrokeJoin.Round),
+        // Lucide ExternalLink — cached via drawSvgPath and matched to sibling stroke weight
+        drawSvgPath(
+            "M15 3h6v6M10 14L21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6",
+            tint,
+            strokeWidth = 2f,
         )
     }
 }
@@ -645,12 +624,16 @@ fun EqualizerBars(
     color: Color = MaterialTheme.colorScheme.primary,
     modifier: Modifier = Modifier,
 ) {
-    val infinite = rememberInfiniteTransition(label = "eq")
-    val p1 by infinite.animateFloat(0.25f, 1f, infiniteRepeatable(tween(460), RepeatMode.Reverse), label = "e1")
-    val p2 by infinite.animateFloat(0.95f, 0.28f, infiniteRepeatable(tween(380), RepeatMode.Reverse), label = "e2")
-    val p3 by infinite.animateFloat(0.35f, 0.92f, infiniteRepeatable(tween(520), RepeatMode.Reverse), label = "e3")
-    val p4 by infinite.animateFloat(0.8f, 0.25f, infiniteRepeatable(tween(410), RepeatMode.Reverse), label = "e4")
-    val bars = if (playing) listOf(p1, p2, p3, p4) else listOf(0.28f, 0.28f, 0.28f, 0.28f)
+    val bars = if (playing) {
+        val infinite = rememberInfiniteTransition(label = "eq")
+        val p1 by infinite.animateFloat(0.25f, 1f, infiniteRepeatable(tween(460), RepeatMode.Reverse), label = "e1")
+        val p2 by infinite.animateFloat(0.95f, 0.28f, infiniteRepeatable(tween(380), RepeatMode.Reverse), label = "e2")
+        val p3 by infinite.animateFloat(0.35f, 0.92f, infiniteRepeatable(tween(520), RepeatMode.Reverse), label = "e3")
+        val p4 by infinite.animateFloat(0.8f, 0.25f, infiniteRepeatable(tween(410), RepeatMode.Reverse), label = "e4")
+        listOf(p1, p2, p3, p4)
+    } else {
+        listOf(0.28f, 0.28f, 0.28f, 0.28f)
+    }
 
     Canvas(modifier.size(width = 20.dp, height = 18.dp)) {
         val barW = 3.dp.toPx()

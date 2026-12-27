@@ -85,7 +85,9 @@ export function ReaderView({
   onBack,
   onRetry,
 }: ReaderViewProps) {
-  const siteName = sourceById(article.source)?.name ?? 'Star Reader';
+  const sourceMeta = sourceById(article.source);
+  const siteName = sourceMeta?.name ?? 'Star Reader';
+  const siteShortName = sourceMeta?.shortName ?? siteName;
   const [toast, setToast] = useState<string | null>(null);
   const [readProgress, setReadProgress] = useState(0);
   const [scrollTop, setScrollTop] = useState(0);
@@ -1212,23 +1214,23 @@ export function ReaderView({
                     onToggle={() => onToggleBookmark(bookmarkTarget)}
                   />
                 </div>
-                <div className="flex flex-wrap gap-2">
+                <div className="flex flex-wrap gap-2.5">
                   <button
                     type="button"
                     onClick={() => fetchSummary(false)}
-                    className="spring-morph inline-flex items-center gap-1.5 rounded-full bg-[var(--sr-primary)] px-4 py-2.5 text-xs font-bold text-[var(--sr-on-primary)] active:scale-95"
+                    className="spring-morph inline-flex h-10 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-[var(--sr-primary)] px-4 text-[12.5px] font-bold leading-none text-[var(--sr-on-primary)] active:scale-95"
                   >
-                    <Sparkles className="h-3.5 w-3.5" />
+                    <Sparkles className="h-[15px] w-[15px] shrink-0" />
                     Summarize story
                   </button>
                   <a
                     href={detail.url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="spring-morph inline-flex items-center gap-1.5 rounded-full bg-[var(--sr-surface)] px-4 py-2.5 text-xs font-bold text-[var(--sr-on-surface)] active:scale-95"
+                    className="spring-morph inline-flex h-10 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-[var(--sr-surface)] px-4 text-[12.5px] font-bold leading-none text-[var(--sr-on-surface)] active:scale-95"
                   >
-                    Read on {siteName}
-                    <ExternalLink className="h-3.5 w-3.5" />
+                    Read on {siteShortName}
+                    <ExternalLink className="h-[15px] w-[15px] shrink-0" />
                   </a>
                 </div>
               </div>

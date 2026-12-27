@@ -47,7 +47,7 @@ fun AppRoot(vm: NewsViewModel, isDark: Boolean) {
     val summary by vm.summary.collectAsStateWithLifecycle()
     val summarySheetOpen by vm.summarySheetOpen.collectAsStateWithLifecycle()
 
-    val savedUrls = remember(bookmarks) { bookmarks.map { it.url }.toSet() }
+    val savedUrls = remember(bookmarks) { bookmarks.mapTo(HashSet(bookmarks.size)) { it.url } }
     val updateBannerTag = (updateState as? UpdateState.Available)?.release?.tagName
 
     var lastReader by remember { mutableStateOf<ReaderState?>(null) }

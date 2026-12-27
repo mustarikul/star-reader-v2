@@ -50,19 +50,21 @@ class NewsRepository(private val context: Context) {
 
     /**
      * Quietly saves the first few stories of a freshly loaded chip so they can be read offline.
-     * Gentle on the sites (one at a time, short pauses) and stops at the first failure.
+     * Gentle on the sites (one at a time, short pauses) and stops after two consecutive failures.
      */
     suspend fun prefetch(list: List<Article>, count: Int = PREFETCH_COUNT) {
+        var failures = 0
         for (a in list.take(count)) {
             if (articles.has(a.url)) continue
             delay(400)
             try {
                 val source = Sources.byId(a.source) ?: continue
                 articles.save(a.url, source.loadArticle(a.url))
+                failures = 0
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                return
+                if (++failures >= 2) return
             }
         }
     }

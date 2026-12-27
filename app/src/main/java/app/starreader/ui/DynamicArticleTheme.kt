@@ -1,6 +1,7 @@
 package app.starreader.ui
 
 import android.graphics.Bitmap
+import android.util.LruCache
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
@@ -27,7 +28,7 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
 
-private val articleSeedCache = HashMap<String, Int>()
+private val articleSeedCache = LruCache<String, Int>(64)
 
 private fun hslColor(h: Float, s: Float, l: Float): Color {
     val hue = ((h % 360f) + 360f) % 360f
@@ -99,7 +100,7 @@ private suspend fun extractVibrantSeed(context: android.content.Context, url: St
                 return@withContext null
             }
 
-            articleSeedCache[url] = seed
+            articleSeedCache.put(url, seed)
             seed
         } catch (_: Exception) {
             null
