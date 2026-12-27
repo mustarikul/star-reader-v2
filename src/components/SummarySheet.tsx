@@ -84,7 +84,7 @@ export function SummarySheet({
           </button>
         </div>
 
-        {loading && (
+        {loading && !parsed && (
           <div className="flex items-center gap-4 py-4">
             <LoadingShape />
             <p className="text-base font-medium">Reading the article…</p>
@@ -104,8 +104,15 @@ export function SummarySheet({
           </div>
         )}
 
-        {!loading && !error && parsed && (
+        {parsed && (loading || !error) && (
           <div className="space-y-4">
+            {loading && (
+              <div className="flex items-center gap-2 text-xs font-medium text-[var(--sr-primary)]">
+                <span className="h-2 w-2 animate-pulse rounded-full bg-[var(--sr-primary)]" />
+                <span>Summarising live…</span>
+              </div>
+            )}
+
             <p className="font-editorial animate-pop-in text-[21px] leading-snug font-bold text-balance">
               {parsed.takeaway}
             </p>
@@ -138,17 +145,21 @@ export function SummarySheet({
               </div>
             )}
 
-            <p className="text-xs leading-relaxed text-[var(--sr-on-surface-variant)]">
-              Generated from the article text. Check the original story for anything important.
-            </p>
+            {!loading && (
+              <>
+                <p className="text-xs leading-relaxed text-[var(--sr-on-surface-variant)]">
+                  Generated from the article text. Check the original story for anything important.
+                </p>
 
-            <button
-              type="button"
-              onClick={onRegenerate}
-              className="rounded-full bg-[var(--sr-secondary-container)] px-5 py-2.5 text-sm font-semibold text-[var(--sr-on-secondary-container)] hover:bg-[var(--sr-surface-highest)]"
-            >
-              Summarise again
-            </button>
+                <button
+                  type="button"
+                  onClick={onRegenerate}
+                  className="rounded-full bg-[var(--sr-secondary-container)] px-5 py-2.5 text-sm font-semibold text-[var(--sr-on-secondary-container)] hover:bg-[var(--sr-surface-highest)]"
+                >
+                  Summarise again
+                </button>
+              </>
+            )}
           </div>
         )}
       </div>

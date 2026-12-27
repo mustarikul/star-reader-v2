@@ -29,22 +29,22 @@ object Gemini {
 
     private const val INTERACTIONS_ENDPOINT =
         "https://generativelanguage.googleapis.com/v1beta/interactions"
-    private const val MAX_CHARS = 7_500
+    private const val INTERACTIONS_STREAM_ENDPOINT =
+        "https://generativelanguage.googleapis.com/v1beta/interactions?alt=sse"
+    private const val MAX_CHARS = 4_200
     private const val MAX_ATTEMPTS = 2
-    private const val MAX_RETRY_DELAY_MS = 8_000L
-    private const val MIN_REQUEST_GAP_MS = 900L
+    private const val MAX_RETRY_DELAY_MS = 6_000L
+    private const val MIN_REQUEST_GAP_MS = 250L
 
     private val paceLock = Any()
     @Volatile private var lastRequestStartMs = 0L
 
-    private const val SYSTEM = "You summarise news articles for a busy reader. " +
-        "Use only facts stated in the article; never add outside knowledge. " +
-        "Write plain text with no markdown, no asterisks and no headings. " +
-        "Format exactly: first line is a single-sentence takeaway. Then a blank line. " +
-        "Then 3 to 5 lines that each start with the bullet character \u2022 and a space, " +
-        "giving the key facts (include names, numbers and dates). Then a blank line. " +
-        "Then one final line starting with \"Why it matters: \" and one sentence. " +
-        "Keep the whole answer under 120 words."
+    private const val SYSTEM = "Summarise this news article for a busy reader using only stated facts. " +
+        "Plain text only, no markdown or headings. " +
+        "Format exactly: one takeaway sentence. Blank line. " +
+        "3 to 4 lines starting with \"\u2022 \" (names, numbers, dates). Blank line. " +
+        "One final line starting with \"Why it matters: \". " +
+        "Stay under 95 words."
 
     private class RetryableHttpException(
         val code: Int,
@@ -52,7 +52,13 @@ object Gemini {
         message: String,
     ) : IOException(message)
 
-    suspend fun summarize(apiKey: String, model: String, title: String, blocks: List<Block>): String =
+    suspend fun summarize(
+        apiKey: String,
+        model: String,
+        title: String,
+        blocks: List<Block>,
+        onPartial: ((String) -> Unit)? = null,
+    ): String =
         withContext(Dispatchers.IO) {
             val cleanKey = apiKey.trim()
             if (cleanKey.isEmpty()) throw IOException("Enter a Gemini API key first.")
@@ -65,12 +71,11 @@ object Gemini {
                 currentCoroutineContext().ensureActive()
                 enforceRequestSpacing()
                 try {
-                    return@withContext requestInteraction(cleanKey, activeModel, title.trim(), body)
+                    return@withContext requestInteraction(cleanKey, activeModel, title.trim(), body, onPartial)
                 } catch (e: RetryableHttpException) {
                     lastError = e
                     if (attempt >= MAX_ATTEMPTS) throw e
-                    val waitMs = computeBackoffMs(attempt, e.retryAfterMs)
-                    delay(waitMs)
+                    delay(computeBackoffMs(attempt, e.retryAfterMs))
                 } catch (e: SocketTimeoutException) {
                     lastError = e
                     if (attempt >= MAX_ATTEMPTS) {
@@ -111,10 +116,10 @@ object Gemini {
 
     private fun computeBackoffMs(attempt: Int, retryAfterMs: Long?): Long {
         if (retryAfterMs != null && retryAfterMs > 0L) {
-            return retryAfterMs.coerceIn(500L, MAX_RETRY_DELAY_MS)
+            return retryAfterMs.coerceIn(400L, MAX_RETRY_DELAY_MS)
         }
-        val base = (1_000L shl (attempt - 1)).coerceAtMost(MAX_RETRY_DELAY_MS)
-        val jitter = Random.nextLong(150L, 650L)
+        val base = (700L shl (attempt - 1)).coerceAtMost(MAX_RETRY_DELAY_MS)
+        val jitter = Random.nextLong(100L, 450L)
         return (base + jitter).coerceAtMost(MAX_RETRY_DELAY_MS)
     }
 
@@ -137,7 +142,9 @@ object Gemini {
         model: String,
         title: String,
         body: String,
+        onPartial: ((String) -> Unit)?,
     ): String {
+        val useStream = onPartial != null
         val payload = JSONObject()
             .put("model", model)
             .put("system_instruction", SYSTEM)
@@ -146,23 +153,24 @@ object Gemini {
                 "generation_config",
                 JSONObject().put("thinking_level", "minimal"),
             )
+            .put("stream", useStream)
             .put("store", false)
 
-        val conn = (URL(INTERACTIONS_ENDPOINT).openConnection() as HttpURLConnection).apply {
+        val endpoint = if (useStream) INTERACTIONS_STREAM_ENDPOINT else INTERACTIONS_ENDPOINT
+        val conn = (URL(endpoint).openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"
-            connectTimeout = 12_000
-            readTimeout = 45_000
+            connectTimeout = 8_000
+            readTimeout = 20_000
             doOutput = true
             setRequestProperty("Content-Type", "application/json")
-            setRequestProperty("Accept", "application/json")
+            setRequestProperty("Accept", if (useStream) "text/event-stream, application/json" else "application/json")
             setRequestProperty("x-goog-api-key", apiKey)
         }
         try {
             conn.outputStream.use { it.write(payload.toString().toByteArray(Charsets.UTF_8)) }
             val code = conn.responseCode
-            val stream = if (code in 200..299) conn.inputStream else conn.errorStream
-            val text = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
             if (code !in 200..299) {
+                val text = conn.errorStream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
                 val daily = code == 429 && isDailyQuotaError(text)
                 val msg = errorMessage(code, text, daily)
                 if (!daily && isRetryableStatus(code)) {
@@ -170,10 +178,61 @@ object Gemini {
                 }
                 throw IOException(msg)
             }
+            val contentType = conn.contentType.orEmpty().lowercase(Locale.US)
+            if (useStream && contentType.contains("text/event-stream")) {
+                return readInteractionStream(conn.inputStream.bufferedReader(Charsets.UTF_8), onPartial!!)
+            }
+            val text = conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
             return parseInteraction(text)
         } finally {
             conn.disconnect()
         }
+    }
+
+    private fun readInteractionStream(
+        reader: java.io.BufferedReader,
+        onPartial: (String) -> Unit,
+    ): String {
+        val out = StringBuilder()
+        var lastEmitMs = 0L
+        var fallbackCompletedText: String? = null
+        reader.useLines { lines ->
+            for (rawLine in lines) {
+                val line = rawLine.trim()
+                if (!line.startsWith("data:")) continue
+                val data = line.removePrefix("data:").trim()
+                if (data.isEmpty() || data == "[DONE]") continue
+                val event = runCatching { JSONObject(data) }.getOrNull() ?: continue
+                val eventType = event.optString("event_type").ifBlank { event.optString("type") }
+                if (eventType == "interaction.failed" || eventType == "error") {
+                    val msg = event.optJSONObject("error")?.optString("message")
+                        ?.takeIf { it.isNotBlank() }
+                        ?: "Gemini couldn\u2019t complete this summary. Try again."
+                    throw IOException(msg)
+                }
+                if (eventType == "step.delta" || eventType == "content.delta") {
+                    val delta = event.optJSONObject("delta") ?: continue
+                    if (delta.optString("type") == "text") {
+                        val chunk = delta.optString("text")
+                        if (chunk.isNotEmpty()) {
+                            out.append(chunk)
+                            val now = System.currentTimeMillis()
+                            if (now - lastEmitMs >= 55L) {
+                                lastEmitMs = now
+                                onPartial(out.toString())
+                            }
+                        }
+                    }
+                } else if (eventType == "interaction.completed") {
+                    val direct = event.optJSONObject("interaction")?.optString("output_text")?.trim()
+                        ?: event.optString("output_text").trim()
+                    if (direct.isNotEmpty()) fallbackCompletedText = direct
+                }
+            }
+        }
+        val final = out.toString().trim().ifEmpty { fallbackCompletedText.orEmpty() }
+        if (final.isEmpty()) throw IOException("Gemini returned an empty summary. Try again.")
+        return final
     }
 
     fun isDailyQuotaError(body: String): Boolean {

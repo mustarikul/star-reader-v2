@@ -128,7 +128,7 @@ export function SettingsSheet({
                       : ''}
                   </p>
                   {updateRelease.notes && (
-                    <p className="line-clamp-3 text-xs leading-relaxed opacity-85">{updateRelease.notes}</p>
+                    <p className="whitespace-pre-line text-xs leading-relaxed opacity-85">{updateRelease.notes}</p>
                   )}
                   <div className="flex flex-wrap gap-2">
                     {updateRelease.apkUrl && (

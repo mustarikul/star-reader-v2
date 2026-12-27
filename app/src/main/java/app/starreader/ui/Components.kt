@@ -59,7 +59,10 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Matrix
+import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -71,12 +74,15 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.graphics.shapes.CornerRounding
 import androidx.graphics.shapes.Cubic
 import androidx.graphics.shapes.Morph
 import androidx.graphics.shapes.RoundedPolygon
+import androidx.graphics.shapes.circle
 import androidx.graphics.shapes.pill
 import androidx.graphics.shapes.rectangle
 import androidx.graphics.shapes.star
@@ -117,6 +123,78 @@ private fun fillPath(cubics: List<Cubic>, path: Path) {
         path.cubicTo(c.control0X, c.control0Y, c.control1X, c.control1Y, c.anchor1X, c.anchor1Y)
     }
     path.close()
+}
+
+/**
+ * Reusable M3 Expressive organic polygon shapes & morphs backed by `androidx.graphics.shapes`.
+ * All shapes are normalized to [-1, 1] and mapped cleanly onto any Compose container via [MorphPolygonShape].
+ */
+object ExpressiveShapes {
+    private val circle: RoundedPolygon by lazy {
+        RoundedPolygon.circle(numVertices = 8)
+    }
+    val cookie8: RoundedPolygon by lazy {
+        RoundedPolygon.star(
+            numVerticesPerRadius = 8,
+            innerRadius = 0.84f,
+            rounding = CornerRounding(0.42f),
+        )
+    }
+    val softBurst: RoundedPolygon by lazy {
+        RoundedPolygon.star(
+            numVerticesPerRadius = 10,
+            innerRadius = 0.80f,
+            rounding = CornerRounding(0.28f),
+        )
+    }
+    val clover: RoundedPolygon by lazy {
+        RoundedPolygon.star(
+            numVerticesPerRadius = 4,
+            innerRadius = 0.68f,
+            rounding = CornerRounding(0.55f),
+        )
+    }
+    val badgeMorph: Morph by lazy { Morph(circle, cookie8) }
+    val playMorph: Morph by lazy { Morph(circle, RoundedPolygon.star(numVerticesPerRadius = 6, innerRadius = 0.86f, rounding = CornerRounding(0.46f))) }
+}
+
+/** Compose [Shape] that renders a [Morph] at a given progress (0f..1f), normalized to fill bounds. */
+class MorphPolygonShape(
+    private val morph: Morph,
+    private val progress: Float,
+    private val rotationDegrees: Float = 0f,
+) : Shape {
+    private val path = Path()
+    private val matrix = Matrix()
+
+    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
+        fillPath(morph.asCubics(progress.coerceIn(0f, 1f)), path)
+        matrix.reset()
+        matrix.translate(size.width / 2f, size.height / 2f)
+        if (rotationDegrees != 0f) matrix.rotateZ(rotationDegrees)
+        matrix.scale(size.minDimension / 2f, size.minDimension / 2f, 1f)
+        path.transform(matrix)
+        return Outline.Generic(path)
+    }
+}
+
+/** Compose [Shape] wrapping a static organic [RoundedPolygon] (e.g., clover/softBurst). */
+class PolygonContainerShape(
+    private val polygon: RoundedPolygon,
+    private val rotationDegrees: Float = 0f,
+) : Shape {
+    private val path = Path()
+    private val matrix = Matrix()
+
+    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
+        fillPath(polygon.cubics, path)
+        matrix.reset()
+        matrix.translate(size.width / 2f, size.height / 2f)
+        if (rotationDegrees != 0f) matrix.rotateZ(rotationDegrees)
+        matrix.scale(size.minDimension / 2f, size.minDimension / 2f, 1f)
+        path.transform(matrix)
+        return Outline.Generic(path)
+    }
 }
 
 @Composable

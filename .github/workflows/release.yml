@@ -72,10 +72,33 @@ jobs:
             "$APKSIGNER" verify --print-certs "$APK" | head -n 6
           fi
 
-      - name: Stage release APK
+      - name: Stage release APK and version manifest
         run: |
-          cp app/build/outputs/apk/release/app-release.apk "StarReader-v2.0.${{ env.RELEASE_CODE }}.apk"
-          sha256sum "StarReader-v2.0.${{ env.RELEASE_CODE }}.apk" > "StarReader-v2.0.${{ env.RELEASE_CODE }}.sha256"
+          APK_FILE="StarReader-v2.0.${{ env.RELEASE_CODE }}.apk"
+          cp app/build/outputs/apk/release/app-release.apk "$APK_FILE"
+          sha256sum "$APK_FILE" > "StarReader-v2.0.${{ env.RELEASE_CODE }}.sha256"
+          APK_SIZE=$(stat -c%s "$APK_FILE")
+          TAG="v2.0.${{ env.RELEASE_CODE }}"
+          REPO="${{ github.repository }}"
+          PUBLISHED_AT=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
+          if [ -s RELEASE_NOTES.md ]; then
+            SHORT_NOTES=$(jq -R -s -c '.' < RELEASE_NOTES.md)
+          else
+            SHORT_NOTES=$(git log -n 5 --pretty=format:"• %s" | jq -R -s -c '.')
+          fi
+          cat > version.json <<EOF
+          {
+            "tagName": "${TAG}",
+            "name": "Star Reader ${TAG}",
+            "versionCode": ${{ env.RELEASE_CODE }},
+            "notes": ${SHORT_NOTES},
+            "publishedAt": "${PUBLISHED_AT}",
+            "apkName": "${APK_FILE}",
+            "apkSizeBytes": ${APK_SIZE},
+            "apkUrl": "https://github.com/${REPO}/releases/download/${TAG}/${APK_FILE}",
+            "htmlUrl": "https://github.com/${REPO}/releases/tag/${TAG}"
+          }
+          EOF
 
       - uses: actions/upload-artifact@v4
         with:
@@ -83,14 +106,17 @@ jobs:
           path: |
             StarReader-v2.0.${{ env.RELEASE_CODE }}.apk
             StarReader-v2.0.${{ env.RELEASE_CODE }}.sha256
+            version.json
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v2.0.${{ env.RELEASE_CODE }}
           name: Star Reader v2.0.${{ env.RELEASE_CODE }}
+          body_path: RELEASE_NOTES.md
           generate_release_notes: true
           make_latest: "true"
           files: |
             StarReader-v2.0.${{ env.RELEASE_CODE }}.apk
             StarReader-v2.0.${{ env.RELEASE_CODE }}.sha256
+            version.json

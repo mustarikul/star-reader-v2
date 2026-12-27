@@ -789,7 +789,7 @@ export function ReaderView({
         }
         if (summaryStatus === 'loading') {
           haptics.segmentTick();
-          showToast('Summary is generating in the background…');
+          setSummaryOpen(true);
           return;
         }
       }
@@ -798,18 +798,82 @@ export function ReaderView({
       summaryAbortRef.current?.abort();
       const controller = new AbortController();
       summaryAbortRef.current = controller;
-      setSummaryOpen(false);
+      setSummaryOpen(true);
       setSummaryStatus('loading');
-      setSummarySeen(false);
+      setSummarySeen(true);
       setSummaryError(null);
       setSummaryText(null);
       try {
         const res = await fetch('/api/summarize', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: {
+            'Content-Type': 'application/json',
+            Accept: 'text/event-stream',
+          },
           body: JSON.stringify({ title: detail.title, blocks: detail.blocks }),
           signal: controller.signal,
         });
+
+        const contentType = res.headers.get('content-type') ?? '';
+        if (res.ok && contentType.includes('text/event-stream') && res.body) {
+          const reader = res.body.getReader();
+          const decoder = new TextDecoder();
+          let buffer = '';
+          let full = '';
+          let streamError: string | null = null;
+          let gotDone = false;
+
+          const processBlock = (block: string) => {
+            let eventName = 'message';
+            const dataLines: string[] = [];
+            for (const rawLine of block.split(/\r?\n/)) {
+              if (rawLine.startsWith('event:')) eventName = rawLine.slice(6).trim();
+              else if (rawLine.startsWith('data:')) dataLines.push(rawLine.slice(5).trim());
+            }
+            if (dataLines.length === 0) return;
+            let payload: any = null;
+            try {
+              payload = JSON.parse(dataLines.join('\n'));
+            } catch {
+              return;
+            }
+            if (eventName === 'delta' && typeof payload?.text === 'string' && payload.text) {
+              full += payload.text;
+              setSummaryText(full);
+            } else if (eventName === 'done') {
+              gotDone = true;
+              const finalText = typeof payload?.summary === 'string' ? payload.summary.trim() : full.trim();
+              if (finalText) {
+                full = finalText;
+                setSummaryText(finalText);
+              }
+            } else if (eventName === 'error') {
+              streamError = typeof payload?.error === 'string' ? payload.error : 'Could not generate summary.';
+            }
+          };
+
+          while (true) {
+            const { value, done } = await reader.read();
+            if (controller.signal.aborted) return;
+            if (done) break;
+            buffer += decoder.decode(value, { stream: true });
+            const blocks = buffer.split(/\r?\n\r?\n/);
+            buffer = blocks.pop() ?? '';
+            for (const b of blocks) {
+              if (b.trim()) processBlock(b);
+            }
+          }
+          buffer += decoder.decode();
+          if (buffer.trim()) processBlock(buffer);
+
+          if (controller.signal.aborted) return;
+          if (streamError && !full.trim()) throw new Error(streamError);
+          if (!full.trim() && !gotDone) throw new Error('Gemini returned an empty summary. Try again.');
+          setSummaryStatus('ready');
+          haptics.refreshDone();
+          return;
+        }
+
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || 'Could not generate summary.');
         if (controller.signal.aborted) return;
@@ -822,7 +886,7 @@ export function ReaderView({
         setSummaryStatus('error');
       }
     },
-    [detail, showToast, summaryStatus],
+    [detail, summaryStatus],
   );
 
   const handleShare = async () => {

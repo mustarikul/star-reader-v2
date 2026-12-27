@@ -27,8 +27,8 @@ export function DiscoverView({ onSelectSection }: DiscoverViewProps) {
         </p>
       </div>
 
-      {/* Source toggle */}
-      <div className="no-scrollbar mb-5 flex gap-2 overflow-x-auto pb-1">
+      {/* Source toggle (full-bleed scroll container avoids clipping pressed/selected edge pills) */}
+      <div className="no-scrollbar -mx-4 mb-4 flex gap-2 overflow-x-auto px-4 py-1.5">
         {ALL_SOURCES.map((s) => {
           const selected = s.id === sourceId;
           return (

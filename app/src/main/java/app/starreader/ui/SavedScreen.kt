@@ -1,5 +1,8 @@
 package app.starreader.ui
 
+import androidx.compose.animation.AnimatedVisibilityScope
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -18,6 +21,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.IconButton
@@ -25,6 +29,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -40,16 +45,24 @@ import androidx.compose.ui.unit.sp
 import app.starreader.data.Article
 import app.starreader.data.Sources
 
+@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun SavedScreen(
     bookmarks: List<Article>,
     onOpen: (Article) -> Unit,
     onRemove: (String) -> Unit,
     onClearAll: () -> Unit,
+    onScrollActive: (Boolean) -> Unit = {},
+    sharedScope: SharedTransitionScope? = null,
+    visibilityScope: AnimatedVisibilityScope? = null,
     modifier: Modifier = Modifier,
 ) {
     val view = LocalView.current
     val seen = remember { HashSet<String>() }
+    val listState = rememberLazyListState()
+    LaunchedEffect(listState.isScrollInProgress) {
+        onScrollActive(listState.isScrollInProgress)
+    }
 
     Column(
         modifier = modifier
@@ -138,6 +151,7 @@ fun SavedScreen(
             }
         } else {
             LazyColumn(
+                state = listState,
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 112.dp),
                 verticalArrangement = Arrangement.spacedBy(3.dp),
@@ -148,6 +162,28 @@ fun SavedScreen(
                     val interaction = remember(a.url) { MutableInteractionSource() }
                     val pressed by interaction.collectIsPressedAsState()
                     val scale by animateFloatAsState(if (pressed) 0.985f else 1f, ExpressiveMotion.floatSpatial, label = "svS")
+                    val heroMod = if (sharedScope != null && visibilityScope != null) {
+                        with(sharedScope) {
+                            Modifier.sharedElement(
+                                state = rememberSharedContentState(key = "hero_${a.url}"),
+                                animatedVisibilityScope = visibilityScope,
+                                boundsTransform = { _, _ -> ExpressiveMotion.spatialDefault() },
+                            )
+                        }
+                    } else {
+                        Modifier
+                    }
+                    val titleMod = if (sharedScope != null && visibilityScope != null) {
+                        with(sharedScope) {
+                            Modifier.sharedBounds(
+                                sharedContentState = rememberSharedContentState(key = "title_${a.url}"),
+                                animatedVisibilityScope = visibilityScope,
+                                boundsTransform = { _, _ -> ExpressiveMotion.spatialDefault() },
+                            )
+                        }
+                    } else {
+                        Modifier
+                    }
 
                     Surface(
                         onClick = {
@@ -178,7 +214,7 @@ fun SavedScreen(
                                         url = a.imageUrl,
                                         source = a.source,
                                         hq = false,
-                                        modifier = Modifier.size(64.dp).clip(RoundedCornerShape(18.dp)),
+                                        modifier = Modifier.size(64.dp).clip(RoundedCornerShape(18.dp)).then(heroMod),
                                     )
                                 }
                                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -203,6 +239,7 @@ fun SavedScreen(
                                         color = MaterialTheme.colorScheme.onSurface,
                                         maxLines = 3,
                                         overflow = TextOverflow.Ellipsis,
+                                        modifier = titleMod,
                                     )
                                 }
                             }

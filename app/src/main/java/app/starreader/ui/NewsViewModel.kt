@@ -58,6 +58,7 @@ sealed interface SummaryState {
     data object Hidden : SummaryState
     data object NeedKey : SummaryState
     data object Loading : SummaryState
+    data class Streaming(val partial: String) : SummaryState
     data class Ready(val text: String) : SummaryState
     data class Error(val message: String) : SummaryState
 }
@@ -440,16 +441,15 @@ class NewsViewModel(app: Application) : AndroidViewModel(app) {
         val current = _summary.value
         if (!force && isSameArticle) {
             when (current) {
-                is SummaryState.Ready -> {
-                    _summarySheetOpen.value = true
-                    return
-                }
-                is SummaryState.Error -> {
+                is SummaryState.Ready,
+                is SummaryState.Streaming,
+                is SummaryState.Error,
+                -> {
                     _summarySheetOpen.value = true
                     return
                 }
                 SummaryState.Loading -> {
-                    // Already generating in the background; keep reader uninterrupted.
+                    _summarySheetOpen.value = true
                     return
                 }
                 else -> Unit
@@ -458,10 +458,6 @@ class NewsViewModel(app: Application) : AndroidViewModel(app) {
 
         summaryFor = detail
         summaryJob?.cancel()
-        if (force) {
-            // Dismiss sheet while regenerating so the user can keep reading.
-            _summarySheetOpen.value = false
-        }
         summaryJob = viewModelScope.launch {
             if (!force) {
                 val saved = withContext(Dispatchers.IO) { repo.cachedSummary(detail.url) }
@@ -477,10 +473,18 @@ class NewsViewModel(app: Application) : AndroidViewModel(app) {
                 _summary.value = SummaryState.NeedKey
                 return@launch
             }
-            _summarySheetOpen.value = false
             _summary.value = SummaryState.Loading
+            _summarySheetOpen.value = true
             try {
-                val text = Gemini.summarize(key, geminiModel(), detail.title, detail.blocks)
+                val text = Gemini.summarize(
+                    apiKey = key,
+                    model = geminiModel(),
+                    title = detail.title,
+                    blocks = detail.blocks,
+                    onPartial = { partial ->
+                        _summary.value = SummaryState.Streaming(partial)
+                    },
+                )
                 withContext(Dispatchers.IO) { repo.saveSummary(detail.url, text) }
                 _summary.value = SummaryState.Ready(text)
             } catch (e: CancellationException) {
@@ -499,7 +503,11 @@ class NewsViewModel(app: Application) : AndroidViewModel(app) {
 
     fun openSummarySheet() {
         when (_summary.value) {
-            is SummaryState.Ready, is SummaryState.Error -> _summarySheetOpen.value = true
+            is SummaryState.Ready,
+            is SummaryState.Streaming,
+            SummaryState.Loading,
+            is SummaryState.Error,
+            -> _summarySheetOpen.value = true
             else -> Unit
         }
     }

@@ -209,9 +209,9 @@ fun SettingsSheet(
                             )
                             if (updateState.release.notes.isNotBlank()) {
                                 Text(
-                                    updateState.release.notes.take(280),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f),
+                                    updateState.release.notes,
+                                    style = MaterialTheme.typography.bodySmall.copy(lineHeight = 18.sp),
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.88f),
                                 )
                             }
                             Button(
@@ -252,6 +252,13 @@ fun SettingsSheet(
                                 activeColor = MaterialTheme.colorScheme.primary,
                                 trackColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.45f),
                             )
+                            if (updateState.release.notes.isNotBlank()) {
+                                Text(
+                                    updateState.release.notes,
+                                    style = MaterialTheme.typography.bodySmall.copy(lineHeight = 18.sp),
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.82f),
+                                )
+                            }
                         }
                         is UpdateState.ReadyToInstall -> Row(
                             modifier = Modifier.fillMaxWidth(),

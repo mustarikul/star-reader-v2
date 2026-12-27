@@ -28,13 +28,15 @@ data class ReleaseInfo(
 )
 
 /**
- * Checks GitHub Releases for BuildConfig.GITHUB_REPO and installs newer APKs seamlessly
- * via FileProvider (requires the same signing key across releases).
+ * Checks GitHub Releases for BuildConfig.GITHUB_REPO without hitting api.github.com rate limits:
+ *  1. Primary: static `releases/latest/download/version.json` served via GitHub's release CDN.
+ *  2. Fallback: `releases/latest` web 302 redirect + `expanded_assets/<tag>` HTML.
+ *  3. Optional notes enrichment from `releases.atom` when falling back.
+ * Downloads & installs newer APKs seamlessly via FileProvider.
  */
 object AppUpdater {
     private val ALLOWED_HOSTS = setOf(
         "github.com",
-        "api.github.com",
         "objects.githubusercontent.com",
         "release-assets.githubusercontent.com",
     )
@@ -54,88 +56,106 @@ object AppUpdater {
         val repo = BuildConfig.GITHUB_REPO.trim()
         if (repo.isBlank() || !repo.contains('/')) return@withContext null
 
-        val info = checkViaApi(repo) ?: return@withContext null
+        val info = checkViaVersionJson(repo)
+            ?: checkViaWebRedirect(repo)
+            ?: return@withContext null
+
         val isNewer = info.versionCode > BuildConfig.VERSION_CODE ||
             (info.versionCode == 0 && info.tagName.isNotBlank() && !info.tagName.endsWith(BuildConfig.VERSION_NAME))
         if (isNewer) info else null
     }
 
-    private fun checkViaApi(repo: String): ReleaseInfo? {
-        val endpoint = validateHttpsUrl("https://api.github.com/repos/$repo/releases/latest")
-        val conn = (endpoint.openConnection() as HttpURLConnection).apply {
-            requestMethod = "GET"
-            connectTimeout = 10_000
-            readTimeout = 15_000
-            setRequestProperty("Accept", "application/vnd.github+json")
-            setRequestProperty("User-Agent", "StarReader/${BuildConfig.VERSION_NAME}")
-        }
-        try {
+    /** Follows up to 4 HTTPS redirects restricted to ALLOWED_HOSTS and returns response text or null on 404. */
+    private fun fetchFollowingAllowedRedirects(startUrl: String, accept: String): String? {
+        var current = validateHttpsUrl(startUrl)
+        var redirects = 0
+        while (true) {
+            val conn = (current.openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                instanceFollowRedirects = false
+                connectTimeout = 8_000
+                readTimeout = 12_000
+                setRequestProperty("Accept", accept)
+                setRequestProperty("User-Agent", "StarReader/${BuildConfig.VERSION_NAME}")
+            }
             val code = conn.responseCode
-            if (code == 404) return null
-            // GitHub unauthenticated API rate limit on shared carrier IPs (LTE CGNAT) returns 403/429.
-            if (code == 403 || code == 429) {
-                return checkViaWebRedirect(repo)
+            if (code == 404) {
+                conn.disconnect()
+                return null
             }
-            if (code !in 200..299) throw IOException("GitHub returned HTTP $code")
-            val body = conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
-            val json = JSONObject(body)
-            val tag = json.optString("tag_name").trim()
-            val name = json.optString("name").ifBlank { tag }
-            val notes = json.optString("body").trim()
-            val htmlUrl = json.optString("html_url").trim()
-            val assets = json.optJSONArray("assets") ?: return null
-
-            var apkUrl = ""
-            var apkName = ""
-            var apkSize = 0L
-            for (i in 0 until assets.length()) {
-                val a = assets.getJSONObject(i)
-                val n = a.optString("name")
-                if (n.endsWith(".apk", ignoreCase = true)) {
-                    apkName = n
-                    apkUrl = a.optString("browser_download_url")
-                    apkSize = a.optLong("size", 0L)
-                    break
-                }
+            if (code in 301..308 && redirects < 4) {
+                val loc = conn.getHeaderField("Location").orEmpty()
+                conn.disconnect()
+                if (loc.isBlank()) return null
+                current = validateHttpsUrl(loc)
+                redirects++
+                continue
             }
-            if (apkUrl.isBlank()) return null
-            validateHttpsUrl(apkUrl)
-
-            val remoteCode = VERSION_CODE_REGEX.find(tag)?.groupValues?.get(1)?.toIntOrNull()
-                ?: VERSION_CODE_REGEX.find(apkName.removeSuffix(".apk"))?.groupValues?.get(1)?.toIntOrNull()
-                ?: 0
-
-            return ReleaseInfo(
-                tagName = tag,
-                name = name,
-                versionCode = remoteCode,
-                notes = notes,
-                apkUrl = apkUrl,
-                apkName = apkName,
-                apkSizeBytes = apkSize,
-                htmlUrl = htmlUrl,
-            )
-        } finally {
-            conn.disconnect()
+            if (code !in 200..299) {
+                conn.disconnect()
+                return null
+            }
+            return try {
+                conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+            } finally {
+                conn.disconnect()
+            }
         }
     }
 
-    /** Fallback when api.github.com is rate-limited (403/429): uses GitHub's public web redirect. */
+    /** Primary zero-rate-limit check: reads version.json directly from GitHub's release CDN. */
+    private fun checkViaVersionJson(repo: String): ReleaseInfo? {
+        val body = runCatching {
+            fetchFollowingAllowedRedirects(
+                "https://github.com/$repo/releases/latest/download/version.json",
+                "application/json",
+            )
+        }.getOrNull() ?: return null
+
+        val json = runCatching { JSONObject(body) }.getOrNull() ?: return null
+        val tag = json.optString("tagName").ifBlank { json.optString("tag_name") }.trim()
+        val name = json.optString("name").ifBlank { "Star Reader $tag" }
+        val notes = json.optString("notes").trim()
+        val apkName = json.optString("apkName").trim()
+        val apkSize = json.optLong("apkSizeBytes", 0L)
+        val apkUrl = json.optString("apkUrl").trim()
+        val htmlUrl = json.optString("htmlUrl").ifBlank {
+            "https://github.com/$repo/releases/tag/$tag"
+        }
+        if (tag.isBlank() || apkUrl.isBlank()) return null
+        if (runCatching { validateHttpsUrl(apkUrl) }.isFailure) return null
+
+        val remoteCode = json.optInt("versionCode", 0).takeIf { it > 0 }
+            ?: VERSION_CODE_REGEX.find(tag)?.groupValues?.get(1)?.toIntOrNull()
+            ?: VERSION_CODE_REGEX.find(apkName.removeSuffix(".apk"))?.groupValues?.get(1)?.toIntOrNull()
+            ?: 0
+
+        return ReleaseInfo(
+            tagName = tag,
+            name = name,
+            versionCode = remoteCode,
+            notes = notes,
+            apkUrl = apkUrl,
+            apkName = apkName.ifBlank { apkUrl.substringAfterLast('/') },
+            apkSizeBytes = apkSize,
+            htmlUrl = htmlUrl,
+        )
+    }
+
+    /** Fallback zero-rate-limit check using GitHub's public web redirect + expanded_assets HTML. */
     private fun checkViaWebRedirect(repo: String): ReleaseInfo? {
         val latestUrl = validateHttpsUrl("https://github.com/$repo/releases/latest")
         val conn = (latestUrl.openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
             instanceFollowRedirects = false
-            connectTimeout = 10_000
-            readTimeout = 15_000
+            connectTimeout = 8_000
+            readTimeout = 12_000
             setRequestProperty("User-Agent", "StarReader/${BuildConfig.VERSION_NAME}")
         }
         val tag = try {
             val code = conn.responseCode
             if (code == 404) return null
-            if (code !in 301..308) {
-                throw IOException("GitHub rate-limited this network (HTTP $code). Try again shortly.")
-            }
+            if (code !in 301..308) return null
             val location = conn.getHeaderField("Location").orEmpty()
             val idx = location.indexOf("/releases/tag/")
             if (idx < 0) return null
@@ -145,21 +165,12 @@ object AppUpdater {
         }
         if (tag.isBlank()) return null
 
-        val assetsUrl = validateHttpsUrl("https://github.com/$repo/releases/expanded_assets/$tag")
-        val aConn = (assetsUrl.openConnection() as HttpURLConnection).apply {
-            requestMethod = "GET"
-            connectTimeout = 10_000
-            readTimeout = 15_000
-            setRequestProperty("User-Agent", "StarReader/${BuildConfig.VERSION_NAME}")
-        }
-        val html = try {
-            if (aConn.responseCode !in 200..299) return null
-            aConn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
-        } finally {
-            aConn.disconnect()
-        }
+        val html = fetchFollowingAllowedRedirects(
+            "https://github.com/$repo/releases/expanded_assets/$tag",
+            "text/html",
+        ) ?: return null
 
-        val apkMatch = Regex("""href="(/[^"]+/releases/download/[^"]+\.apk)"""").find(html) ?: return null
+        val apkMatch = Regex("href=\"(/[^\"]+/releases/download/[^\"]+\\.apk)\"").find(html) ?: return null
         val path = apkMatch.groupValues[1]
         val apkUrl = "https://github.com$path"
         validateHttpsUrl(apkUrl)
@@ -168,16 +179,43 @@ object AppUpdater {
             ?: VERSION_CODE_REGEX.find(apkName.removeSuffix(".apk"))?.groupValues?.get(1)?.toIntOrNull()
             ?: 0
 
+        val atomNotes = runCatching { fetchNotesFromAtom(repo, tag) }.getOrNull().orEmpty()
+
         return ReleaseInfo(
             tagName = tag,
             name = "Star Reader $tag",
             versionCode = remoteCode,
-            notes = "",
+            notes = atomNotes,
             apkUrl = apkUrl,
             apkName = apkName,
             apkSizeBytes = 0L,
             htmlUrl = "https://github.com/$repo/releases/tag/$tag",
         )
+    }
+
+    /** Optional release-notes lookup via GitHub's public Atom feed (no API limit). */
+    private fun fetchNotesFromAtom(repo: String, tag: String): String {
+        val xml = fetchFollowingAllowedRedirects(
+            "https://github.com/$repo/releases.atom",
+            "application/atom+xml",
+        ) ?: return ""
+        val entryRegex = Regex("<entry>[\\s\\S]*?</entry>")
+        for (match in entryRegex.findAll(xml)) {
+            val entry = match.value
+            if (!entry.contains("/releases/tag/$tag")) continue
+            val content = Regex("<content[^>]*>([\\s\\S]*?)</content>").find(entry)?.groupValues?.get(1) ?: return ""
+            return content
+                .replace("&lt;", "<")
+                .replace("&gt;", ">")
+                .replace("&amp;", "&")
+                .replace("&quot;", "\"")
+                .replace("&#39;", "'")
+                .replace(Regex("<[^>]+>"), " ")
+                .replace(Regex("\\s+"), " ")
+                .trim()
+                .take(400)
+        }
+        return ""
     }
 
     /** Downloads the release APK to cacheDir/updates/ while reporting progress (0f..1f). */

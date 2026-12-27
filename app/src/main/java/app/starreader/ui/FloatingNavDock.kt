@@ -2,6 +2,7 @@ package app.starreader.ui
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -23,6 +25,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 
@@ -32,19 +35,39 @@ fun FloatingNavDock(
     activeTab: MainTab,
     savedCount: Int,
     hasUpdate: Boolean,
+    scrollActive: Boolean = false,
     onSelect: (MainTab) -> Unit,
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val view = LocalView.current
+    val dockCorner by animateDpAsState(
+        targetValue = if (scrollActive) 22.dp else 32.dp,
+        animationSpec = ExpressiveMotion.dpSpatialFast,
+        label = "dockCorner",
+    )
+    val dockScale by animateFloatAsState(
+        targetValue = if (scrollActive) 0.965f else 1f,
+        animationSpec = ExpressiveMotion.floatSpatial,
+        label = "dockScale",
+    )
+    val dockElevation by animateDpAsState(
+        targetValue = if (scrollActive) 8.dp else 14.dp,
+        animationSpec = ExpressiveMotion.dpSpatialFast,
+        label = "dockElev",
+    )
     Surface(
         modifier = modifier
             .navigationBarsPadding()
-            .padding(bottom = 14.dp),
-        shape = CircleShape,
+            .padding(bottom = 14.dp)
+            .graphicsLayer {
+                scaleX = dockScale
+                scaleY = dockScale
+            },
+        shape = RoundedCornerShape(dockCorner.coerceAtLeast(0.dp)),
         color = MaterialTheme.colorScheme.surfaceContainerHighest,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
-        shadowElevation = 14.dp,
+        shadowElevation = dockElevation.coerceAtLeast(0.dp),
         tonalElevation = 0.dp,
     ) {
         Row(

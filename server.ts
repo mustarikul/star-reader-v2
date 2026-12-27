@@ -1223,8 +1223,8 @@ app.post('/api/summarize', async (req: Request, res: Response) => {
     for (const b of blocks) {
       const line = `${b.bullet ? '• ' : ''}${String(b.text ?? '').trim()}`;
       if (!line) continue;
-      if (body && body.length + 1 + line.length > 7_500) break;
-      body = body ? `${body}\n${line}` : line.slice(0, 7_500);
+      if (body && body.length + 1 + line.length > 4_200) break;
+      body = body ? `${body}\n${line}` : line.slice(0, 4_200);
     }
     if (!body) {
       res.status(400).json({ error: 'This article does not have enough text to summarise.' });
@@ -1232,6 +1232,51 @@ app.post('/api/summarize', async (req: Request, res: Response) => {
     }
 
     const ai = getGemini();
+    const wantsStream = String(req.headers.accept ?? '').includes('text/event-stream');
+
+    if (wantsStream) {
+      res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
+      res.setHeader('Cache-Control', 'no-cache, no-transform');
+      res.setHeader('Connection', 'keep-alive');
+      res.flushHeaders?.();
+      try {
+        const stream = await ai.interactions.create({
+          model: 'gemini-helium',
+          system_instruction: SUMMARIZE_SYSTEM,
+          input: `Title: ${title}\n\n${body}`,
+          generation_config: { thinking_level: 'minimal' },
+          stream: true,
+          store: false,
+        });
+        let full = '';
+        for await (const event of stream as any) {
+          if (event?.event_type === 'step.delta' && event?.delta?.type === 'text' && event.delta.text) {
+            full += event.delta.text;
+            res.write(`event: delta\ndata: ${JSON.stringify({ text: event.delta.text })}\n\n`);
+          }
+        }
+        if (!full.trim()) {
+          res.write(`event: error\ndata: ${JSON.stringify({ error: 'Gemini returned an empty summary. Try again.' })}\n\n`);
+        } else {
+          res.write(`event: done\ndata: ${JSON.stringify({ summary: full.trim() })}\n\n`);
+        }
+      } catch (err: any) {
+        const status = typeof err?.status === 'number' ? err.status : 500;
+        const daily = status === 429 && isDailyQuotaError(err);
+        const message = daily
+          ? 'Daily Gemini summary limit reached. Try again tomorrow.'
+          : status === 429
+            ? 'Gemini rate limit reached. Wait a minute and try again.'
+            : err instanceof Error
+              ? err.message
+              : 'Could not generate summary.';
+        res.write(`event: error\ndata: ${JSON.stringify({ error: message })}\n\n`);
+      } finally {
+        res.end();
+      }
+      return;
+    }
+
     const retryable = new Set([429, 500, 502, 503, 504]);
     let interaction: any = null;
     let lastErr: any = null;
@@ -1257,8 +1302,8 @@ app.post('/api/summarize', async (req: Request, res: Response) => {
         const retrySec = Number(retryAfterHeader);
         const waitMs =
           Number.isFinite(retrySec) && retrySec > 0
-            ? Math.min(6_000, Math.max(500, retrySec * 1_000))
-            : Math.min(6_000, 900 * Math.pow(2, attempt - 1) + Math.floor(Math.random() * 400));
+            ? Math.min(6_000, Math.max(400, retrySec * 1_000))
+            : Math.min(6_000, 700 * Math.pow(2, attempt - 1) + Math.floor(Math.random() * 350));
         await new Promise((r) => setTimeout(r, waitMs));
       }
     }
@@ -1410,40 +1455,88 @@ app.post('/api/tts', async (req: Request, res: Response) => {
   }
 });
 
-// GET /api/releases/latest — checks GitHub Releases for the Star Reader repo
+// GET /api/releases/latest — checks GitHub Releases without hitting api.github.com limits
+let releaseCache: { at: number; payload: { repo: string; release: any } } | null = null;
+const RELEASE_CACHE_TTL_MS = 10 * 60 * 1_000;
+
 app.get('/api/releases/latest', async (_req: Request, res: Response) => {
+  const repo = 'mustarikul/star-reader-v2';
+  if (releaseCache && Date.now() - releaseCache.at < RELEASE_CACHE_TTL_MS) {
+    res.json(releaseCache.payload);
+    return;
+  }
+  const ua = { 'User-Agent': 'StarReader-Preview/2.0' };
   try {
-    const repo = 'mustarikul/star-reader-v2';
-    const r = await fetch(`https://api.github.com/repos/${repo}/releases/latest`, {
-      headers: {
-        Accept: 'application/vnd.github+json',
-        'User-Agent': 'StarReader-Preview/2.0',
-      },
+    // 1. Primary: static version.json manifest via GitHub's release CDN (no API limit)
+    const cdnRes = await fetch(`https://github.com/${repo}/releases/latest/download/version.json`, {
+      headers: { ...ua, Accept: 'application/json' },
+      redirect: 'follow',
     });
-    if (r.status === 404) {
-      res.json({ repo, release: null });
+    if (cdnRes.ok) {
+      const json = (await cdnRes.json()) as any;
+      const tag = String(json.tagName ?? json.tag_name ?? '').trim();
+      if (tag) {
+        const payload = {
+          repo,
+          release: {
+            tagName: tag,
+            name: String(json.name ?? `Star Reader ${tag}`),
+            notes: String(json.notes ?? '').trim(),
+            publishedAt: String(json.publishedAt ?? ''),
+            htmlUrl: String(json.htmlUrl ?? `https://github.com/${repo}/releases/tag/${tag}`),
+            apkName: json.apkName ? String(json.apkName) : null,
+            apkSizeBytes: Number(json.apkSizeBytes ?? 0),
+            apkUrl: json.apkUrl ? String(json.apkUrl) : null,
+          },
+        };
+        releaseCache = { at: Date.now(), payload };
+        res.json(payload);
+        return;
+      }
+    }
+
+    // 2. Fallback: public web redirect + expanded_assets HTML (no API limit)
+    const redirRes = await fetch(`https://github.com/${repo}/releases/latest`, {
+      headers: ua,
+      redirect: 'manual',
+    });
+    const loc = redirRes.headers.get('location') ?? '';
+    const idx = loc.indexOf('/releases/tag/');
+    if (idx < 0) {
+      const payload = { repo, release: null };
+      releaseCache = { at: Date.now(), payload };
+      res.json(payload);
       return;
     }
-    if (!r.ok) {
-      res.status(502).json({ error: `GitHub returned HTTP ${r.status}` });
-      return;
+    const tag = loc.slice(idx + '/releases/tag/'.length).split(/[?#]/)[0].trim();
+    const assetsRes = await fetch(`https://github.com/${repo}/releases/expanded_assets/${encodeURIComponent(tag)}`, {
+      headers: ua,
+    });
+    let apkUrl: string | null = null;
+    let apkName: string | null = null;
+    if (assetsRes.ok) {
+      const html = await assetsRes.text();
+      const match = html.match(/href="(\/[^"]+\/releases\/download\/[^"]+\.apk)"/);
+      if (match) {
+        apkUrl = `https://github.com${match[1]}`;
+        apkName = match[1].split('/').pop() ?? null;
+      }
     }
-    const json = (await r.json()) as any;
-    const assets = Array.isArray(json.assets) ? json.assets : [];
-    const apk = assets.find((a: any) => String(a?.name ?? '').toLowerCase().endsWith('.apk')) ?? null;
-    res.json({
+    const payload = {
       repo,
       release: {
-        tagName: String(json.tag_name ?? ''),
-        name: String(json.name ?? json.tag_name ?? ''),
-        notes: String(json.body ?? '').trim(),
-        publishedAt: String(json.published_at ?? ''),
-        htmlUrl: String(json.html_url ?? ''),
-        apkName: apk ? String(apk.name) : null,
-        apkSizeBytes: apk ? Number(apk.size ?? 0) : 0,
-        apkUrl: apk ? String(apk.browser_download_url ?? '') : null,
+        tagName: tag,
+        name: `Star Reader ${tag}`,
+        notes: '',
+        publishedAt: '',
+        htmlUrl: `https://github.com/${repo}/releases/tag/${tag}`,
+        apkName,
+        apkSizeBytes: 0,
+        apkUrl,
       },
-    });
+    };
+    releaseCache = { at: Date.now(), payload };
+    res.json(payload);
   } catch (err) {
     res.status(502).json({
       error: err instanceof Error ? err.message : 'Could not check GitHub Releases.',

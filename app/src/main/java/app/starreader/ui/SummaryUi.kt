@@ -151,6 +151,61 @@ fun SummarySheet(
                     )
                 }
 
+                is SummaryState.Streaming -> {
+                    val p = remember(shown.partial) { parseSummary(shown.partial) }
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text(
+                            p.takeaway,
+                            style = MaterialTheme.typography.headlineSmall.copy(
+                                fontFamily = FrauncesFamily,
+                                fontSize = 21.sp,
+                                lineHeight = 28.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = (-0.45).sp,
+                            ),
+                        )
+                        if (p.bullets.isNotEmpty()) {
+                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                p.bullets.forEach { b ->
+                                    Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                                        Box(
+                                            Modifier
+                                                .padding(top = 8.dp)
+                                                .size(10.dp)
+                                                .clip(RoundedCornerShape(3.dp))
+                                                .background(MaterialTheme.colorScheme.primary),
+                                        )
+                                        Text(
+                                            b,
+                                            style = MaterialTheme.typography.bodyLarge.copy(
+                                                fontFamily = FrauncesFamily,
+                                                fontSize = 16.sp,
+                                                lineHeight = 25.6.sp,
+                                                letterSpacing = (-0.05).sp,
+                                            ),
+                                            modifier = Modifier.weight(1f),
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                        p.why?.takeIf { it.isNotBlank() }?.let { why ->
+                            Surface(
+                                shape = RoundedCornerShape(24.dp),
+                                color = MaterialTheme.colorScheme.tertiaryContainer,
+                                contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Text(
+                                    why,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    modifier = Modifier.padding(16.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+
                 is SummaryState.Ready -> {
                     val p = remember(shown.text) { parseSummary(shown.text) }
                     StaggeredItem(0) {

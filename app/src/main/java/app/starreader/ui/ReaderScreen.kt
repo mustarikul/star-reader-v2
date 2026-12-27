@@ -8,6 +8,9 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.AnimatedVisibilityScope
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
@@ -150,6 +153,7 @@ private val ReaderLineHeightStyle = LineHeightStyle(
     trim = LineHeightStyle.Trim.None,
 )
 
+@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun ReaderScreen(
     state: ReaderState,
@@ -163,6 +167,9 @@ fun ReaderScreen(
     onToggleBookmark: (Article) -> Unit,
     onFontScale: (Float) -> Unit,
     onRetry: () -> Unit,
+    interactive: Boolean = true,
+    sharedScope: SharedTransitionScope? = null,
+    visibilityScope: AnimatedVisibilityScope? = null,
 ) {
     val context = LocalContext.current
     val view = LocalView.current
@@ -359,7 +366,12 @@ fun ReaderScreen(
     }
 
     val sState = summary.state
-    val summarySheetOpen = summary.sheetOpen && (sState is SummaryState.Ready || sState is SummaryState.Error)
+    val summarySheetOpen = summary.sheetOpen && (
+        sState is SummaryState.Loading ||
+            sState is SummaryState.Streaming ||
+            sState is SummaryState.Ready ||
+            sState is SummaryState.Error
+        )
     val summaryBlur by animateDpAsState(
         targetValue = if (summarySheetOpen) 10.dp else 0.dp,
         animationSpec = ExpressiveMotion.effectsDefault(),
@@ -367,12 +379,12 @@ fun ReaderScreen(
     )
     var summarySeen by remember(url) { mutableStateOf(false) }
     LaunchedEffect(sState) {
-        if (sState is SummaryState.Loading) summarySeen = false
+        if (sState is SummaryState.Loading || sState is SummaryState.Streaming) summarySeen = false
         if (sState is SummaryState.Ready && summary.sheetOpen) summarySeen = true
     }
     var prevSummaryState by remember(url) { mutableStateOf<SummaryState>(SummaryState.Hidden) }
     LaunchedEffect(sState) {
-        if (prevSummaryState is SummaryState.Loading && sState is SummaryState.Ready) {
+        if ((prevSummaryState is SummaryState.Loading || prevSummaryState is SummaryState.Streaming) && sState is SummaryState.Ready) {
             ExpressiveHaptics.refreshDone(view)
         }
         prevSummaryState = sState
@@ -389,7 +401,7 @@ fun ReaderScreen(
                 Modifier
                     .fillMaxSize()
                     .then(if (summaryBlur > 0.1.dp) Modifier.blur(summaryBlur) else Modifier)
-                    .nestedScroll(readConnection),
+                    .then(if (interactive) Modifier.nestedScroll(readConnection) else Modifier),
             ) {
                 when (state) {
                     is ReaderState.Ready -> {
@@ -397,8 +409,7 @@ fun ReaderScreen(
                         val triggerSummary: () -> Unit = {
                             ExpressiveHaptics.confirm(view)
                             when (sState) {
-                                SummaryState.Loading ->
-                                    Toast.makeText(context, "Summary is generating in the background\u2026", Toast.LENGTH_SHORT).show()
+                                SummaryState.Loading, is SummaryState.Streaming -> summary.onOpenSheet()
                                 is SummaryState.Ready -> {
                                     summarySeen = true
                                     summary.onOpenSheet()
@@ -418,6 +429,9 @@ fun ReaderScreen(
                             listState = listState,
                             narratedIndex = if (listening) narration.state.index else null,
                             overscrollOffsetY = overscrollY.value,
+                            interactive = interactive,
+                            sharedScope = sharedScope,
+                            visibilityScope = visibilityScope,
                             onOpenSummary = triggerSummary,
                             onToggleBookmark = toggleBookmark,
                             onOpenSite = { openInBrowser(context, url) },
@@ -435,6 +449,7 @@ fun ReaderScreen(
                             narration = narration,
                             onListen = listen,
                             hidden = capsuleHidden && !listening,
+                            scrollActive = listState.isScrollInProgress,
                             modifier = Modifier.align(Alignment.BottomCenter),
                         )
                     }
@@ -538,7 +553,12 @@ fun ReaderScreen(
                                 Column {
                                     Text(
                                         ready?.detail?.title ?: siteName,
-                                        style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp),
+                                        style = MaterialTheme.typography.labelLarge.copy(
+                                            fontFamily = FrauncesFamily,
+                                            fontWeight = FontWeight.Bold,
+                                            letterSpacing = (-0.3).sp,
+                                            fontSize = 13.5.sp,
+                                        ),
                                         color = MaterialTheme.colorScheme.onSurface,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
@@ -554,7 +574,12 @@ fun ReaderScreen(
                         }
 
                         if (bookmarkArticle != null) {
-                            val bmShape = if (isBookmarked) RoundedCornerShape(15.dp) else CircleShape
+                            val topBmMorph by animateFloatAsState(
+                                targetValue = if (isBookmarked) 1f else 0f,
+                                animationSpec = ExpressiveMotion.bouncy(),
+                                label = "topBmMorph",
+                            )
+                            val bmShape = remember(topBmMorph) { MorphPolygonShape(ExpressiveShapes.badgeMorph, topBmMorph) }
                             val bmBg = if (isBookmarked) MaterialTheme.colorScheme.primary else btnBg
                             val bmFg = if (isBookmarked) MaterialTheme.colorScheme.onPrimary else btnFg
                             IconButton(
@@ -702,7 +727,7 @@ private fun Modifier.readerPopIn(delayMs: Long = 0L): Modifier {
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalSharedTransitionApi::class)
 @Composable
 private fun ExpressiveArticleBody(
     detail: ArticleDetail,
@@ -715,6 +740,9 @@ private fun ExpressiveArticleBody(
     listState: LazyListState,
     narratedIndex: Int?,
     overscrollOffsetY: Float,
+    interactive: Boolean,
+    sharedScope: SharedTransitionScope? = null,
+    visibilityScope: AnimatedVisibilityScope? = null,
     onOpenSummary: () -> Unit,
     onToggleBookmark: () -> Unit,
     onOpenSite: () -> Unit,
@@ -766,8 +794,32 @@ private fun ExpressiveArticleBody(
         lastTarget = target
     }
 
+    val heroSharedMod = if (sharedScope != null && visibilityScope != null) {
+        with(sharedScope) {
+            Modifier.sharedElement(
+                state = rememberSharedContentState(key = "hero_${detail.url}"),
+                animatedVisibilityScope = visibilityScope,
+                boundsTransform = { _, _ -> ExpressiveMotion.spatialDefault() },
+            )
+        }
+    } else {
+        Modifier
+    }
+    val titleSharedMod = if (sharedScope != null && visibilityScope != null) {
+        with(sharedScope) {
+            Modifier.sharedBounds(
+                sharedContentState = rememberSharedContentState(key = "title_${detail.url}"),
+                animatedVisibilityScope = visibilityScope,
+                boundsTransform = { _, _ -> ExpressiveMotion.spatialDefault() },
+            )
+        }
+    } else {
+        Modifier
+    }
+
     LazyColumn(
         state = listState,
+        userScrollEnabled = interactive,
         modifier = Modifier
             .fillMaxSize()
             .graphicsLayer { translationY = overscrollOffsetY },
@@ -791,7 +843,7 @@ private fun ExpressiveArticleBody(
                             url = detail.imageUrl!!,
                             source = detail.source,
                             hq = true,
-                            modifier = Modifier.fillMaxSize(),
+                            modifier = Modifier.fillMaxSize().then(heroSharedMod),
                         )
                         Box(
                             Modifier.matchParentSize().background(
@@ -853,15 +905,15 @@ private fun ExpressiveArticleBody(
                                 detail.title,
                                 style = MaterialTheme.typography.headlineLarge.copy(
                                     fontFamily = FrauncesFamily,
-                                    fontWeight = FontWeight.ExtraBold,
+                                    fontWeight = if (narratedIndex == -1) FontWeight.Bold else FontWeight.ExtraBold,
                                     fontSize = 28.sp,
                                     lineHeight = 31.4.sp,
-                                    letterSpacing = (-0.78).sp,
+                                    letterSpacing = if (narratedIndex == -1) (-0.52).sp else (-0.78).sp,
                                     platformStyle = ReaderPlatformStyle,
                                     lineHeightStyle = ReaderLineHeightStyle,
                                 ),
                                 color = MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.readerPopIn(0L).readAlong(narratedIndex == -1),
+                                modifier = Modifier.readerPopIn(0L).readAlong(narratedIndex == -1).then(titleSharedMod),
                             )
                             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f))
                             Row(
@@ -987,7 +1039,11 @@ private fun ExpressiveArticleBody(
                 }
                 else -> Text(
                     b.text,
-                    style = bodyStyle,
+                    style = if (active) {
+                        bodyStyle.copy(fontWeight = FontWeight.Medium, letterSpacing = (-0.16).sp)
+                    } else {
+                        bodyStyle
+                    },
                     color = MaterialTheme.colorScheme.onSurface,
                     modifier = padMod,
                 )
@@ -1019,7 +1075,12 @@ private fun ExpressiveArticleBody(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
-                        val bmShape = if (isBookmarked) RoundedCornerShape(15.dp) else CircleShape
+                        val endBmMorph by animateFloatAsState(
+                            targetValue = if (isBookmarked) 1f else 0f,
+                            animationSpec = ExpressiveMotion.bouncy(),
+                            label = "endBmMorph",
+                        )
+                        val bmShape = remember(endBmMorph) { MorphPolygonShape(ExpressiveShapes.badgeMorph, endBmMorph) }
                         IconButton(
                             onClick = onToggleBookmark,
                             modifier = Modifier
@@ -1323,6 +1384,7 @@ private fun ReaderFloatingCapsule(
     narration: NarrationControls,
     onListen: () -> Unit,
     hidden: Boolean,
+    scrollActive: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val listening = narration.state.status != NarrationStatus.Idle
@@ -1336,9 +1398,18 @@ private fun ReaderFloatingCapsule(
         label = "capsuleHide",
     )
     val corner by animateDpAsState(
-        targetValue = if (listening) 32.dp else 40.dp,
+        targetValue = when {
+            listening -> 32.dp
+            scrollActive -> 24.dp
+            else -> 40.dp
+        },
         animationSpec = ExpressiveMotion.dpSpatialFast,
         label = "capsuleCorner",
+    )
+    val capsuleScale by animateFloatAsState(
+        targetValue = if (scrollActive && !listening) 0.965f else 1f,
+        animationSpec = ExpressiveMotion.floatSpatial,
+        label = "capsuleScale",
     )
 
     Surface(
@@ -1346,14 +1417,18 @@ private fun ReaderFloatingCapsule(
         color = if (listening) MaterialTheme.colorScheme.surfaceContainerHighest
         else MaterialTheme.colorScheme.secondaryContainer,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
-        shadowElevation = 14.dp,
+        shadowElevation = if (scrollActive && !listening) 8.dp else 14.dp,
         tonalElevation = 0.dp,
         modifier = modifier
             .navigationBarsPadding()
             .padding(horizontal = 12.dp, vertical = 14.dp)
             .widthIn(max = 368.dp)
             .onSizeChanged { capsuleHeightPx = it.height.toFloat() }
-            .graphicsLayer { translationY = slideY },
+            .graphicsLayer {
+                translationY = slideY
+                scaleX = capsuleScale
+                scaleY = capsuleScale
+            },
     ) {
         AnimatedContent(
             targetState = listening,
@@ -1394,7 +1469,7 @@ private fun ReadCapsuleControls(
     val lisPressed by lisInteraction.collectIsPressedAsState()
     val lisScale by animateFloatAsState(if (lisPressed) 0.94f else 1f, ExpressiveMotion.floatSpatial, label = "lisS")
 
-    val summaryLoading = summaryState is SummaryState.Loading
+    val summaryLoading = summaryState is SummaryState.Loading || summaryState is SummaryState.Streaming
     val summaryReady = summaryState is SummaryState.Ready && !summarySeen
 
     Row(
@@ -1726,20 +1801,17 @@ private fun PlayPauseButton(playing: Boolean, onClick: () -> Unit) {
         animationSpec = ExpressiveMotion.bouncy(),
         label = "playScale",
     )
-    val corner by animateDpAsState(
-        targetValue = when {
-            pressed -> 14.dp
-            playing -> 18.dp
-            else -> 28.dp
-        },
-        animationSpec = ExpressiveMotion.dpSpatialFast,
-        label = "playCorner",
+    val playMorph by animateFloatAsState(
+        targetValue = if (playing) 1f else 0f,
+        animationSpec = ExpressiveMotion.bouncy(),
+        label = "playMorph",
     )
     val width by animateDpAsState(
         targetValue = if (playing) 66.dp else 56.dp,
         animationSpec = ExpressiveMotion.dpSpatialFast,
         label = "playWidth",
     )
+    val playShape = remember(playMorph) { MorphPolygonShape(ExpressiveShapes.playMorph, playMorph) }
     val bg by animateColorAsState(
         targetValue = if (pressed) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.primary,
         animationSpec = ExpressiveMotion.effectsFast(),
@@ -1755,7 +1827,7 @@ private fun PlayPauseButton(playing: Boolean, onClick: () -> Unit) {
             .height(54.dp)
             .width(width.coerceAtLeast(48.dp))
             .graphicsLayer { scaleX = scale; scaleY = scale }
-            .clip(RoundedCornerShape(corner.coerceAtLeast(0.dp)))
+            .clip(playShape)
             .background(bg)
             .clickable(interactionSource = interaction, indication = null, onClick = onClick),
         contentAlignment = Alignment.Center,

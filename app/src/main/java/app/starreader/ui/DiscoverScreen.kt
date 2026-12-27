@@ -21,6 +21,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -28,6 +29,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -53,21 +55,32 @@ fun DiscoverScreen(
     val view = LocalView.current
     var sourceId by remember { mutableStateOf(Sources.all.first().id) }
     val source = Sources.byId(sourceId) ?: Sources.all.first()
+    val listState = rememberLazyListState()
+    val scrolled by remember {
+        derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 36 }
+    }
 
     LazyColumn(
+        state = listState,
         modifier = modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.surface)
             .statusBarsPadding()
             .tabEnter(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 112.dp),
+        contentPadding = PaddingValues(top = 24.dp, bottom = 112.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(bottom = 2.dp)) {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 2.dp),
+            ) {
                 Text(
                     "Discover",
-                    style = MaterialTheme.typography.displaySmall,
+                    style = MaterialTheme.typography.displaySmall.copy(
+                        fontWeight = if (scrolled) FontWeight.Bold else FontWeight.ExtraBold,
+                        letterSpacing = if (scrolled) (-0.45).sp else (-1.01).sp,
+                    ),
                     color = MaterialTheme.colorScheme.onSurface,
                 )
                 Text(
@@ -84,7 +97,8 @@ fun DiscoverScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .horizontalScroll(rememberScrollState())
-                    .padding(bottom = 6.dp),
+                    // Full-bleed inner padding prevents bounceOnSelect overshoot from cropping first/last pill
+                    .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 8.dp),
             ) {
                 Sources.all.forEach { s ->
                     val selected = s.id == sourceId
@@ -116,14 +130,16 @@ fun DiscoverScreen(
         }
 
         itemsIndexed(source.categories, key = { _, c -> "${source.id}_${c.label}" }) { idx, cat ->
-            CategoryExpressiveCard(
-                category = cat,
-                accentIndex = idx,
-                onOpen = {
-                    ExpressiveHaptics.cardTap(view)
-                    onSelectSection(it)
-                },
-            )
+            Box(Modifier.padding(horizontal = 16.dp)) {
+                CategoryExpressiveCard(
+                    category = cat,
+                    accentIndex = idx,
+                    onOpen = {
+                        ExpressiveHaptics.cardTap(view)
+                        onSelectSection(it)
+                    },
+                )
+            }
         }
     }
 }
