@@ -797,7 +797,7 @@ private fun ExpressiveArticleBody(
     val heroSharedMod = if (sharedScope != null && visibilityScope != null) {
         with(sharedScope) {
             Modifier.sharedElement(
-                state = rememberSharedContentState(key = "hero_${detail.url}"),
+                sharedContentState = rememberSharedContentState(key = "hero_${detail.url}"),
                 animatedVisibilityScope = visibilityScope,
                 boundsTransform = { _, _ -> ExpressiveMotion.spatialDefault() },
             )

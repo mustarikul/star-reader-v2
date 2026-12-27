@@ -165,7 +165,7 @@ fun SavedScreen(
                     val heroMod = if (sharedScope != null && visibilityScope != null) {
                         with(sharedScope) {
                             Modifier.sharedElement(
-                                state = rememberSharedContentState(key = "hero_${a.url}"),
+                                sharedContentState = rememberSharedContentState(key = "hero_${a.url}"),
                                 animatedVisibilityScope = visibilityScope,
                                 boundsTransform = { _, _ -> ExpressiveMotion.spatialDefault() },
                             )

@@ -728,7 +728,7 @@ private fun FeatureSpotlightCard(
     val heroMod = if (sharedScope != null && visibilityScope != null) {
         with(sharedScope) {
             Modifier.sharedElement(
-                state = rememberSharedContentState(key = "hero_${article.url}"),
+                sharedContentState = rememberSharedContentState(key = "hero_${article.url}"),
                 animatedVisibilityScope = visibilityScope,
                 boundsTransform = { _, _ -> ExpressiveMotion.spatialDefault() },
             )
@@ -865,7 +865,7 @@ private fun GroupedStoryRow(
     val heroMod = if (sharedScope != null && visibilityScope != null) {
         with(sharedScope) {
             Modifier.sharedElement(
-                state = rememberSharedContentState(key = "hero_${article.url}"),
+                sharedContentState = rememberSharedContentState(key = "hero_${article.url}"),
                 animatedVisibilityScope = visibilityScope,
                 boundsTransform = { _, _ -> ExpressiveMotion.spatialDefault() },
             )
